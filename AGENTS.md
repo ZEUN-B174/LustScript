@@ -1,0 +1,123 @@
+# AGENTS.md — LustScript (`.ah`) AI 에이전트 작업 가이드
+
+이 저장소는 단일 파일 파이썬 인터프리터 `LustScript.py`로 실행되는 커스텀 언어 **LustScript (`.ah`) v2.1 Full-Immersion Edition** 프로젝트입니다.
+`.ah` 스크립트를 작성하거나 `LustScript.py`를 수정할 때, **파이썬/JS 문법을 섞어 쓰지 말고 반드시 아래 규칙을 준수**하세요.
+
+---
+
+## 1. 저장소 구조 및 실행·검증 명령
+
+```text
+LustScript.py          # 단일 파일 인터프리터 (표준 라이브러리 전용, 외부 의존성 없음)
+AGENTS.md              # AI 에이전트용 압축 규칙서 (본 파일)
+README.md              # 사람용 프로젝트 소개 및 치트시트
+docs/01~07-*.md        # 주제별 상세 문법 레퍼런스
+hello.ah               # 최소 Hello World
+hello_world.ah         # 풀 기능 Hello World
+velvet_trial.ah        # 대화형 턴제 시뮬레이터 (swallow 표준입력 사용)
+```
+
+```bash
+python LustScript.py                    # 내장 v2.1 종합 데모 + 외부 모듈 데모 실행
+python LustScript.py <script.ah>        # .ah 파일 실행
+python LustScript.py --quiet <file.ah>  # whisper() 디버그 로그 비활성화
+python LustScript.py --repl             # 대화형 REPL
+```
+
+### 필수 검증 규칙
+- `.ah` 파일을 생성·수정했다면 반드시 `python LustScript.py <파일.ah>`로 직접 실행해 **종료 코드 0** 및 의도치 않은 `[WARNING]`(`NoAftercareWarning`, `StickyLeakWarning`) 미발생을 확인하세요.
+- `LustScript.py`를 수정했다면:
+  1. 단일 파일·외부 의존성 0개 원칙과 파이썬 내장 메서드 누수 차단 원칙을 유지하세요.
+  2. `python LustScript.py`, `python LustScript.py hello.ah`, `python LustScript.py hello_world.ah`를 모두 실행해 회귀가 없는지 확인하세요.
+  3. 문법·메서드·예외·표준 모듈이 바뀌면 `README.md`, `docs/`, `AGENTS.md`를 함께 동기화하세요.
+
+---
+
+## 2. AI가 가장 자주 틀리는 절대 금지 사항 (Hard Rules)
+
+1. **파이썬/JS 내장 메서드 호출 금지**: `.append()`, `.pop()`, `.push()`, `.map()`, `.filter()`, `.strip()`, `.split()`, `.upper()`, `.lower()`, `.replace()`, `.join()`, `.keys()`, `.values()`, `.items()`, `.get()`, `.copy()`, `.reverse()`, `len()` 등은 **전부 차단되어 `LustRuntimeError`**가 발생합니다. 반드시 4절의 LustScript 전용 메서드와 `depth()`만 쓰세요.
+2. **`+` 이종 타입 결합 금지**: `"점수: " + 10`은 `LustTypeError`입니다. 반드시 `"점수: " + (10 roleplay_as String)`으로 명시 형변환하세요. (`+`는 숫자+숫자, 문자열+문자열, 리스트+리스트, 딕셔너리+딕셔너리만 허용)
+3. **불리언 산술/비교 금지**: `hard`/`soft`는 `+`, `-`, `*`, `/`, `%`, `<`, `<=`, `>`, `>=`, 단항 `-`, `harder`/`gentler`에 사용할 수 없습니다(`LustTypeError`).
+4. **같은 블록 내 `climax` 뒤 코드 금지**: `climax` 실행 시 같은 블록에 후속 문장이 남아 있으면 **`PrematureClimaxError`**가 발생합니다. 조기 반환은 반드시 `tease (...) { climax x }`처럼 하위 블록의 마지막 문장으로 작성하세요.
+5. **줄바꿈 규칙 준수**:
+   - 함수 호출 `fn(a)`, 인덱싱 `arr[0]`, 증감 `x harder`/`x gentler`, 반환값 있는 `climax expr`는 **반드시 같은 줄**에 이어 써야 합니다. (`climax` 뒤 줄바꿈 시 `dry` 반환)
+   - `.` 메서드 체이닝은 여러 줄에 걸쳐 쓸 수 있습니다.
+6. **`aftercare` 생략 금지**: `foreplay { ... } aftercare`로 닫아야 합니다(생략 시 `NoAftercareWarning`).
+7. **`raw` 블록 외부 저수준 호출 금지**: `leash`, `yank`, `stretch`, `drain`은 반드시 `raw { ... }` 안에서만 호출하세요(`RawRequiredError`). `stretch()`로 할당한 힙은 `drain(ptr)` 또는 `maid()`로 정리해야 합니다(누락 시 `StickyLeakWarning`).
+8. **예약어를 식별자로 사용 금지**: 아래 42개 키워드는 변수·함수·필드 이름으로 쓸 수 없습니다(`LustSyntaxError`).
+   > `foreplay`, `aftercare`, `touch`, `chastity`, `hard`, `soft`, `dry`, `tease`, `rough`, `thrust`, `caress`, `in`, `deeper`, `safeword`, `harder`, `gentler`, `position`, `climax`, `one_night`, `beg`, `punish`, `spank`, `raw`, `leash`, `yank`, `roleplay_as`, `role`, `dom`, `sub`, `contract`, `submits_to`, `obey`, `exposed`, `intimate`, `locked`, `crave`, `kneel`, `invite`, `as`, `and`, `or`, `not`
+9. **딕셔너리 안전 규칙**: 없는 키에 `d[k]` 접근/증감/`unfasten(k)` 시 `HardLimitError`가 발생합니다(안전 조회는 `d.peek(k, default)` 또는 `d.into(k)`). 키는 `String`/`Number`/`Bool`/`dry`만 허용됩니다(그 외 `TabooKeyError`).
+10. **정조대(`collar`) 주의**: `col.collar()`(인자 없음)는 **영구 잠금**이라 절대 풀 수 없습니다. 다시 풀려면 반드시 열쇠를 넘겨 `col.collar("key")` → `col.uncollar("key")`를 쓰세요(`hard`와 `1`은 다른 열쇠로 구분).
+
+---
+
+## 3. 핵심 문법 압축 요약
+
+- **주석 / 세미콜론**: `// ...`, `# ...`, `/* ... */` / `;` 선택
+- **변수 / 상수**: `touch x = 1` (`touch x`는 `dry` 초기화), `chastity C = 1` (초기화 필수, 재할당 시 `ChastityViolationError`)
+- **리터럴 / Falsy**: `hard`(True), `soft`(False), `dry`(None), `[...]`, `{k: v}` / Falsy는 `dry`, `soft`, `0`, `0.0`, `""`, `[]`, `{}`뿐
+- **연산자**: 논리 `and`/`&&`, `or`/<code>&#124;&#124;</code>(단락 평가, 피연산자 값 반환), `not`/`!`; 비교 `==`, `!=`, `<`, `<=`, `>`, `>=`; 산술 `+`, `-`, `*`, `/`(실수), `%`; 형변환 `expr roleplay_as String|Number|Bool|List`; 증감 문장 `target harder`(+1) / `target gentler`(-1)
+- **제어문**:
+  - `tease cond { ... } rough tease cond2 { ... } rough { ... }`
+  - `thrust cond { ... }` (최대 10,000회 초과 시 `IgnoredSafewordException`)
+  - `caress x in iter { ... }` / `caress a, b in iter { ... }` (List·String: `(idx, val)`, Dict: `(key, val)`)
+  - `deeper` (`continue`), `safeword` (`break`)
+- **함수 / 람다 / 데코레이터**:
+  - `position fn(a, b) { climax a + b }` (기본 반환 `dry`)
+  - `one_night(x) -> expr` / `one_night(x) -> { ... }` / `one_night(x) -> {"k": x}` (렉시컬 클로저 지원)
+  - `@gag` (`moan` 음소거, 하위 호출·`crave`에 전파; `whimper`/`whisper`는 유지), `@blindfold` (탈출하는 `LustRuntimeError`를 `BlindfoldedError`로 은폐)
+- **예외 처리**: `beg { ... } punish (err) { ... }` (`LustRuntimeError` 하위 포착, `err`는 문자열), `spank expr` (`SpankError` 발생)
+
+---
+
+## 4. 내장 함수 및 전용 메서드 전체 목록
+
+### 전역 내장 함수 (11개, 모두 `chastity`)
+- `moan(*args)` (stdout), `whimper(*args)` (stderr `[whimper]`), `whisper(*args)` (stdout `[whisper]`, `--quiet` 시 숨김)
+- `swallow(prompt="")` (stdin → String), `refractory(ms)` (sleep ms), `depth(str|list|dict)` (길이)
+- `stretch(val=dry)` (`raw` 전용 힙 할당), `drain(heap_ptr)` (`raw` 전용 힙 해제), `maid()` (잔여 힙 일괄 회수, `raw` 밖 가능)
+- `cuffs()` (뮤텍스 생성), `orgy(workers=2)` (스레드 풀 생성)
+
+### List 메서드 (17개)
+- 변이(잠금 검사): `slide_in(*items) -> len`, `pull_out([idx]) -> val`, `flip() -> self`
+- 조회/변환: `dress_up(fn)`(map), `seduce(fn)`(filter), `climax_into(fn, init)`(reduce), `stroke(fn)`(forEach), `holds(x)`, `spot(x)`(없으면 -1), `tie_together(sep=", ")`, `peel(start=0, end=dry)`, `edge(count=1)`(끝 `count`개 제외, 빈 리스트 `DryPullOutError`), `depth()`
+- 잠금/복제: `collar([key]) -> self`, `uncollar(key) -> self`, `is_collared() -> Bool`, `spoil() -> uncollared copy`
+
+### Dict 메서드 (14개)
+- 변이(잠금 검사): `unfasten(k) -> val` (없으면 `HardLimitError`), `dominate(other) -> self`
+- 조회/변환: `kinks()`(키 리스트), `desires()`(값 리스트), `pairs()`(`[k, v]` 리스트), `into(k)`(포함 여부), `peek(k, default=dry)`, `entangle(other)`(비파괴 병합), `confess(fn)`(`fn(k, v)` 필터), `depth()`
+- 잠금/복제: `collar([key]) -> self`, `uncollar(key) -> self`, `is_collared() -> Bool`, `spoil() -> uncollared copy`
+
+### String 메서드 (12개)
+- `scream()`(upper), `purr()`(lower), `undress(chars=dry)`(strip), `tear(sep=dry)`(split → List), `roleplay(old, new)`(replace), `hides(sub)`, `foreplays_with(prefix)`, `finishes_with(suffix)`, `peel(start=0, end=dry)`, `gag_text(mask="*")`, `tease_repeat(n)`, `depth()`
+
+---
+
+## 5. OOP · 비동기 · 동시성 · 모듈
+
+### OOP (`dom role`, `role`, `contract`)
+- 선언: `dom role Base { ... }`, `role Child sub Base submits_to C1, C2 { ... }`
+- 생성자: `position init(...) { ... }` (`init` 없이 인자 전달 시 `LustTypeError`). 메서드 내부 `self.new_f = v`는 `exposed` 동적 필드 생성(외부에서 미선언 필드 대입은 `LustRuntimeError`).
+- 접근 제어(기본 `exposed`, 멤버당 최대 1개): `exposed`(공개), `intimate`(상속 내부), `locked`(본 클래스 전용, `(owner_class, name)`으로 **상속 간 완전 격리**). 위반 시 `BoundaryViolationError`.
+- `obey`: 상위 `dom`에 오버라이드 가능한(비-`locked`) 메서드가 없으면 `DisobedienceError`. 부모 호출은 `master.method(...)`.
+- `contract Name { [exposed] [crave] position m(a, b) }`: `role` 선언 시 즉시 검증(존재, `exposed`, 인자 수 일치, `crave` 여부) → 위반 시 `ContractBreachError`.
+
+### `raw` 메모리 · `crave`/`kneel` 비동기 · `cuffs`/`orgy` 동시성
+- `raw { touch p = leash(x); yank(p) = 1; touch h = stretch(v); drain(h) }` — Use-After-Free / Double Free / 잘못된 포인터는 `BarebackSegfault`.
+- `crave position fn(...) { ... }` 호출 시 `LustPromise` 반환 (`.status`는 `"aching"`/`"satisfied"`/`"ruined"`, `.is_aching()`, `.is_satisfied()`, `.is_ruined()`, `.then(cb)`, `.on_ruin(cb)`).
+- `kneel p` (단일 대기) / `kneel [p1, p2]` (전부 `LustPromise`인 비어 있지 않은 리스트 병렬 대기 → 결과 `LustList`).
+- `cuffs()`: `.tie_up(timeout=2.0)`, `.untie()` (셀프 데드락·타임아웃·비소유자 해제는 `TangledBondageError`).
+- `orgy(n)`: `.dispatch(fn, *args)`, `.finish() -> LustList` (`finish()` 후 풀 종료됨).
+
+### 모듈 시스템 (`invite`) & 표준 모듈
+- `invite "path" [as alias]`: `as` 생략 시 기본 모듈명(파일 스템)으로 `chastity` 바인딩. 상대 경로는 현재 `.ah` 파일 디렉터리 기준, `.ah` 확장자 자동 보완. 최상위 선언 전체 export, 경로 캐싱, 순환 참조 시 `CircularInviteError`.
+- **`"std/pleasure"`** (17): `PI`, `E`, `GOLDEN_RATIO`, `bare`, `root`, `climax_pow`, `floor_me`, `ceiling`, `smooth`, `bottom`, `peak`, `edge(v, lo, hi)`, `wave`, `rhythm`, `whim`, `roulette(a, b)`, `pick(list)`
+- **`"std/afterglow"`** (6): `pulse`, `pulse_ms`, `timestamp`, `is_midnight`, `linger(ms)`, `elapsed_ms(start_ms)`
+
+---
+
+## 6. 커스텀 예외 (21종) & 경고 (2종)
+
+- **예외**: `LustError` > `LustSyntaxError` | `LustRuntimeError` > `LustNameError`, `LustTypeError` (`TabooKeyError`), `TooDeepError`, `DryPullOutError`, `HardLimitError`, `ChastityViolationError`, `PrematureClimaxError`, `IgnoredSafewordException`, `BarebackSegfault`, `RawRequiredError`, `TangledBondageError`, `SpankError`, `BoundaryViolationError`, `ContractBreachError`, `DisobedienceError`, `RuinedPromiseError`, `ModuleInviteError` (`CircularInviteError`), `BlindfoldedError`
+- **경고 (`stderr`)**: `NoAftercareWarning`, `StickyLeakWarning`
+- 더 자세한 예제와 설명이 필요할 때만 `docs/01-basics.md` ~ `docs/07-errors-and-repl.md`를 참조하세요.

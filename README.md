@@ -103,6 +103,7 @@ foreplay {
 .
 ├── LustScript.py        # 단일 파일 인터프리터 (렉서, 파서, 실행기, 표준 모듈, REPL)
 ├── README.md            # 프로젝트 소개 및 1페이지 치트시트
+├── AGENTS.md            # AI 코딩 에이전트용 압축 문법·규칙 가이드
 ├── docs/                # 주제별 상세 문법 가이드
 │   ├── 01-basics.md
 │   ├── 02-control-and-functions.md

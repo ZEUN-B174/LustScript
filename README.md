@@ -1,0 +1,117 @@
+# LustScript (`.ah`) v2.1 — Full-Immersion Edition
+
+컴퓨터공학의 핵심 개념(렉시컬 스코프, 클로저, 데코레이터, 가상 포인터·힙 메모리, OOP·인터페이스·접근 제어, 비동기 Promise, 뮤텍스·스레드 풀, 모듈 시스템)을 **LustScript** 어휘와 세계관으로 구현한 단일 파일 재귀 하강(Recursive-Descent) 인터프리터입니다.
+
+- **단일 파일 · 무의존성**: Python 표준 라이브러리만 사용하며 별도 패키지 설치가 필요 없습니다.
+- **완전한 몰입(Full-Immersion)**: 파이썬 내장 메서드의 누수를 차단하고 리스트·딕셔너리·문자열 전용 메서드와 21종의 커스텀 예외를 제공합니다.
+- **실용적인 실행 환경**: `.ah` 스크립트 실행, 내장 종합 데모, 중괄호 자동 균형을 지원하는 대화형 REPL을 제공합니다.
+
+---
+
+## 빠른 시작 (Quick Start)
+
+### 요구 사항
+- Python 3.9 이상 (외부 패키지 불필요)
+
+### 실행 방법
+
+```bash
+# 1) 내장 v2.1 종합 데모 실행 (모든 핵심 기능 시연)
+python LustScript.py
+
+# 2) .ah 스크립트 파일 실행
+python LustScript.py hello.ah
+
+# 3) whisper 디버그 로그 끄고 실행
+python LustScript.py --quiet hello_world.ah
+
+# 4) 대화형 REPL 실행 (종료: exit 또는 quit)
+python LustScript.py --repl
+```
+
+### 첫 번째 프로그램 (`hello.ah`)
+
+```lustscript
+foreplay {
+    moan("Hello, World!")
+} aftercare
+```
+
+> `foreplay { ... }` 뒤에 `aftercare`를 생략해도 실행은 되지만, 종료 시 `NoAftercareWarning` 경고가 출력됩니다.
+
+---
+
+## 한눈에 보는 키워드 치트시트
+
+다른 언어(Python / JavaScript / C++)와 대응시켜 보면 문법이 바로 잡힙니다.
+
+| 개념 | 일반 언어 | LustScript | 비고 |
+| --- | --- | --- | --- |
+| 프로그램 시작/마무리 | `main() { ... }` | `foreplay { ... } aftercare` | `aftercare` 생략 시 경고 |
+| 변수 / 상수 | `let` / `const` | `touch` / `chastity` | `chastity`는 초기화 필수 |
+| 불리언 / Null | `true` / `false` / `null` | `hard` / `soft` / `dry` | |
+| 조건문 | `if` / `else if` / `else` | `tease` / `rough tease` / `rough` | |
+| 반복문 | `while` / `for ... in` | `thrust` / `caress ... in` | `thrust` 최대 10,000회 |
+| 흐름 제어 | `continue` / `break` | `deeper` / `safeword` | |
+| 증감 연산 | `x++` / `x--` | `x harder` / `x gentler` | 같은 줄에 작성 |
+| 함수 / 반환 | `def` / `return` | `position` / `climax` | 도달 불가 코드 시 에러 |
+| 익명 함수 (람다) | `x => expr` | `one_night(x) -> expr` | `{ ... }` 블록 본문 가능 |
+| 데코레이터 | `@decorator` | `@gag`, `@blindfold` | 음소거 / 에러 은폐 |
+| 예외 처리 / 발생 | `try` / `catch` / `throw` | `beg` / `punish (e)` / `spank` | |
+| 출력 / 에러 / 디버그 | `print` / `stderr` / `debug` | `moan` / `whimper` / `whisper` | `--quiet` 시 `whisper` 숨김 |
+| 입력 / 대기 / 길이 | `input` / `sleep` / `len` | `swallow` / `refractory(ms)` / `depth` | `.depth()` 메서드도 지원 |
+| 형변환 | `str(x)`, `int(x)` | `x roleplay_as String` | `String`, `Number`, `Bool`, `List` |
+| 클래스 / 상속 | `class` / `extends` | `dom role`, `role` / `sub` | `self`, `master`(super) |
+| 인터페이스 / 오버라이드 | `interface` / `implements` / `@Override` | `contract` / `submits_to` / `obey` | 계약 위반 시 에러 |
+| 접근 제어자 | `public` / `protected` / `private` | `exposed` / `intimate` / `locked` | `locked`는 상속 간 완전 격리 |
+| 비동기 / 대기 | `async def` / `await` | `crave position` / `kneel` | 리스트 병렬 `kneel [...]` 지원 |
+| 포인터 / 가상 힙 | `unsafe`, `&x`, `*p`, `malloc`/`free` | `raw { ... }`, `leash`, `yank`, `stretch`/`drain` | `maid()`로 미해제 일괄 회수 |
+| 뮤텍스 / 스레드 풀 | `Mutex` / `ThreadPool` | `cuffs()` / `orgy(n)` | `tie_up`/`untie`, `dispatch`/`finish` |
+| 모듈 불러오기 | `import "mod" as m` | `invite "mod" as m` | 내장 `std/pleasure`, `std/afterglow` |
+
+---
+
+## 상세 가이드 목차
+
+주제별로 정리된 공식 문서를 순서대로 읽거나 필요한 파트만 찾아보세요.
+
+1. **[기초 문법](docs/01-basics.md)** — `foreplay`/`aftercare`, 변수·상수, 리터럴·타입, 연산자 우선순위, `roleplay_as`, 입출력 내장 함수
+2. **[제어문 · 함수 · 데코레이터 · 예외 처리](docs/02-control-and-functions.md)** — `tease`/`rough`, `thrust`, `caress`, `position`/`climax`, `one_night`, `@gag`/`@blindfold`, `beg`/`punish`/`spank`
+3. **[컬렉션 · 문자열 메서드 & 정조대(`collar`)](docs/03-collections-and-strings.md)** — `List`/`Dict`/`String` 전용 메서드 전체 목록, 파이썬 메서드 대체표, `collar`/`uncollar` 불변 잠금
+4. **[객체지향 (Role · 상속 · Contract · 접근 제어)](docs/04-oop.md)** — `dom role`/`role`, `init`, `sub`/`obey`/`master`, `exposed`/`intimate`/`locked` 격리, `contract`/`submits_to`
+5. **[심화 런타임 (`raw` 메모리 · 비동기 · 동시성)](docs/05-advanced-runtime.md)** — 가상 힙과 포인터(`leash`/`yank`/`stretch`/`drain`/`maid`), 비동기 Promise(`crave`/`kneel`/`.then()`/`.on_ruin()`), 멀티스레드(`cuffs`/`orgy`)
+6. **[모듈 시스템(`invite`)과 표준 모듈](docs/06-modules-and-stdlib.md)** — 외부 `.ah` 파일 불러오기, 캐싱·순환 참조 감지, `std/pleasure` 및 `std/afterglow` 전체 API
+7. **[에러 · 경고 사전 & CLI/REPL 가이드](docs/07-errors-and-repl.md)** — 21종 예외 계층도와 해결법, 경고 메시지, REPL 사용법, 자주 하는 실수(Gotchas)
+
+---
+
+## 동봉 예제 파일
+
+저장소 루트에 바로 실행해 볼 수 있는 예제들이 포함되어 있습니다.
+
+| 파일 | 난이도 | 주요 내용 | 실행 명령 |
+| --- | --- | --- | --- |
+| [`hello.ah`](hello.ah) | 입문 | 최소 구조의 Hello World | `python LustScript.py hello.ah` |
+| [`hello_world.ah`](hello_world.ah) | 중급 | OOP, `contract`, `@gag`, 비동기 `crave`/`kneel`, `collar`, `raw` 포인터를 총동원한 Hello World | `python LustScript.py hello_world.ah` |
+| [`velvet_trial.ah`](velvet_trial.ah) | 종합 | 대화형 턴제 시뮬레이터 (`swallow` 입력, `orgy`/`cuffs` 결산, 가상 힙 기록, 멀티 엔딩) | `python LustScript.py velvet_trial.ah` |
+
+---
+
+## 프로젝트 구조
+
+```text
+.
+├── LustScript.py        # 단일 파일 인터프리터 (렉서, 파서, 실행기, 표준 모듈, REPL)
+├── README.md            # 프로젝트 소개 및 1페이지 치트시트
+├── docs/                # 주제별 상세 문법 가이드
+│   ├── 01-basics.md
+│   ├── 02-control-and-functions.md
+│   ├── 03-collections-and-strings.md
+│   ├── 04-oop.md
+│   ├── 05-advanced-runtime.md
+│   ├── 06-modules-and-stdlib.md
+│   └── 07-errors-and-repl.md
+├── hello.ah             # 최소 Hello World 예제
+├── hello_world.ah       # 풀 기능 활용 Hello World 예제
+└── velvet_trial.ah      # 대화형 턴제 게임 예제
+```

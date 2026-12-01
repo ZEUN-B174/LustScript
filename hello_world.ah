@@ -1,0 +1,82 @@
+// ============================================================
+// Hello, World! — LustScript (.ah) 과몰입 에디션
+// ============================================================
+
+chastity TARGET = "World"
+
+contract GreetingRitual {
+    crave position fetch_part(word, delay_ms)
+    position deliver(message)
+}
+
+dom role BaseGreeter {
+    locked touch secret_bang = "!"
+
+    exposed position get_bang() {
+        climax secret_bang
+    }
+
+    exposed position deliver(message) {
+        moan(message)
+    }
+}
+
+role HelloGreeter sub BaseGreeter submits_to GreetingRitual {
+    // @gag: 내부 moan 출력이 강제로 음소거됨 (잡음 원천 봉쇄)
+    @gag
+    exposed position cleanse(raw_text) {
+        moan("으읍...! (이 메시지는 재갈 때문에 출력되지 않습니다)")
+        climax raw_text.undress()
+    }
+
+    crave exposed position fetch_part(word, delay_ms) {
+        refractory(delay_ms)
+        climax self.cleanse(word)
+    }
+
+    obey exposed position deliver(message) {
+        whisper("최종 출력 의식 개시...")
+        master.deliver(message)
+    }
+}
+
+foreplay {
+    touch greeter = HelloGreeter()
+
+    // 1) chastity 상수 보호 확인
+    beg {
+        TARGET = "Goodbye"
+    } punish (err) {
+        whimper("상수 변조 차단 ->", err)
+    }
+
+    // 2) 비동기(crave)로 단어 조각 병렬 준비 + .then() 체이닝
+    touch p_hello = greeter.fetch_part("   Hello   ", 80)
+    touch p_world = greeter.fetch_part("  " + TARGET + "  ", 50)
+        .then(one_night(w) -> w.roleplay("world", "World"))
+    touch parts = kneel [p_hello, p_world]
+
+    // 3) 정조대(collar) + 컬렉션 메서드로 "Hello, World" 조립
+    parts.slide_in("불청객")
+    parts.collar("hello_key")
+
+    beg {
+        parts.slide_in("침입자")
+    } punish (err) {
+        whimper("컬렉션 정조대 차단 ->", err)
+    }
+
+    parts.uncollar("hello_key")
+    touch greeting = parts.edge().tie_together(", ")
+
+    // 4) raw 블록에서 포인터(leash/yank)와 가상 힙(stretch/drain)으로 "!" 부착
+    raw {
+        touch p_greeting = leash(greeting)
+        touch p_bang = stretch(greeter.get_bang())
+        yank(p_greeting) = yank(p_greeting) + yank(p_bang)
+        drain(p_bang)
+    }
+
+    // 5) 최종 출력
+    greeter.deliver(greeting)
+} aftercare

@@ -1,0 +1,320 @@
+// ============================================================
+// Velvet Trial (velvet_trial.ah)
+// LustScript 기반 인터랙티브 턴제 시련 시뮬레이터
+// ============================================================
+
+contract TrialMaster {
+    position prepare_round(round_num)
+    crave position set_mood(task_name, delay_ms)
+}
+
+dom role ManorDom {
+    exposed touch house = "Velvet Manor"
+    intimate touch base_intensity = 12
+    locked touch dom_note = "끝까지 버텨낸 건 제법 기특하군. 오늘 밤은 특별히 포상을 주지."
+
+    position init(master_name) {
+        self.master_name = master_name
+    }
+
+    crave exposed position set_mood(task_name, delay_ms) {
+        refractory(delay_ms)
+        climax "[세팅 완료] " + task_name
+    }
+
+    exposed position prepare_round(round_num) {
+        touch r_str = round_num roleplay_as String
+        moan("\n[" + self.master_name + " @ " + house + "] 제 " + r_str + " 라운드를 시작한다.")
+        climax base_intensity + (round_num * 3)
+    }
+
+    exposed position share_note() {
+        climax dom_note
+    }
+}
+
+role VelvetDom sub ManorDom submits_to TrialMaster {
+    locked touch favor = 0
+
+    obey position init(master_name, motto) {
+        master.init(master_name)
+        self.motto = motto
+    }
+
+    obey exposed position prepare_round(round_num) {
+        touch power = master.prepare_round(round_num)
+        moan("  \"" + self.motto + "\" (이번 라운드 압박 강도:", power, ")")
+        climax power
+    }
+
+    exposed position reward_favor(amount) {
+        favor = favor + amount
+        climax favor
+    }
+
+    exposed position get_favor() {
+        climax favor
+    }
+
+    // @gag: 내부 moan 출력이 강제로 음소거됨
+    @gag
+    exposed position gagged_endure(player_name) {
+        moan(player_name + ": 으읍...! 잠깐만...!")
+        climax "재갈을 문 채 소리 한 번 못 내고 침묵으로 버텨냈다."
+    }
+
+    // @blindfold: 실패 시 에러 위치와 상세 원인이 은폐됨
+    @blindfold
+    exposed position blind_roulette(roll) {
+        tease (roll < 45) {
+            spank "어둠 속에서 예기치 못한 채찍이 날아들었다!"
+        }
+        climax "어둠 속에서 의외의 부드러운 손길과 포상이 돌아왔다! (+35 순응도)"
+    }
+}
+
+position next_seed(seed) {
+    climax (seed * 1103515245 + 12345) % 2147483647
+}
+
+position clamp_zero(val) {
+    tease (val < 0) {
+        climax 0
+    }
+    climax val
+}
+
+position clamp_range(val, low, high) {
+    tease (val < low) {
+        climax low
+    }
+    tease (val > high) {
+        climax high
+    }
+    climax val
+}
+
+position show_status(round_num, max_rounds, stamina, composure, obedience) {
+    touch r_txt = (round_num roleplay_as String) + "/" + (max_rounds roleplay_as String)
+    moan("------------------------------------------------------------")
+    moan(" [라운드 " + r_txt + "] 체력:", stamina, "| 이성:", composure, "| 순응도:", obedience, "/ 100")
+    moan("------------------------------------------------------------")
+}
+
+foreplay {
+    moan("============================================================")
+    moan("              VELVET MANOR : 심야의 시련 (.ah)              ")
+    moan("============================================================")
+
+    touch player = swallow("도전자의 이름을 입력하세요 (엔터 시 '아리하'): ").strip()
+    tease (len(player) == 0) {
+        player = "아리하"
+    }
+
+    chastity max_rounds = 5
+    chastity target_obedience = 100
+
+    touch stamina = 100
+    touch composure = 100
+    touch obedience = 0
+    touch used_safeword = soft
+    touch rng_seed = (len(player) * 7919) + 4242
+    touch memory_logs = []
+
+    touch dom_master = VelvetDom("아르카나", "규율을 지키는 자에게만 자비가 허락된다.")
+
+    // 비동기 병렬 연출 (crave + .then + kneel 리스트 대기)
+    moan("\n" + player + " 님을 맞이할 방을 준비하는 중...")
+    touch p1 = dom_master.set_mood("벨벳 커튼 닫기", 150)
+    touch p2 = dom_master.set_mood("촛불 점화", 100)
+    touch p3 = dom_master.set_mood("규율서 펼치기", 130).then(one_night(msg) -> msg + " (봉인 해제)")
+    whisper("비동기 준비 상태:", p1.status, "/", p2.status, "/", p3.status)
+
+    touch ready_list = kneel [p1, p2, p3]
+    touch idx = 0
+    thrust (idx < len(ready_list)) {
+        moan(" ", ready_list[idx])
+        idx harder
+    }
+
+    // 메인 게임 루프
+    touch round_num = 1
+    thrust (round_num <= max_rounds and stamina > 0 and composure > 0) {
+        touch power = dom_master.prepare_round(round_num)
+        show_status(round_num, max_rounds, stamina, composure, obedience)
+
+        moan("  [1] 고분고분 따르기   (안정적 순응도 상승 / 체력 소모)")
+        moan("  [2] 재갈 물고 버티기  (@gag 음소거 인내 / 높은 순응도 / 큰 소모)")
+        moan("  [3] 눈가리개 룰렛     (@blindfold 하이리스크 도박)")
+        moan("  [4] 숨 고르기         (체력·이성 회복 / 순응도 소폭 하락)")
+        moan("  [safeword]            (즉시 시련 중단 후 에프터케어로 이동)")
+
+        touch r_str = round_num roleplay_as String
+        touch valid_choice = soft
+
+        thrust (not valid_choice) {
+            beg {
+                touch cmd = swallow("\n선택 (1-4 또는 safeword) > ").strip().lower()
+
+                tease (cmd == "safeword") {
+                    moan("\n  [SAFEWORD 발동] 모든 지시가 즉시 중단되었습니다.")
+                    used_safeword = hard
+                    valid_choice = hard
+                } rough tease (cmd == "1") {
+                    touch gain = 20 + (round_num * 2)
+                    raw {
+                        touch p_sta = leash(stamina)
+                        touch p_obe = leash(obedience)
+                        yank(p_sta) = yank(p_sta) - power
+                        yank(p_obe) = yank(p_obe) + gain
+                        touch log_ptr = stretch("R" + r_str + ": 고분고분 지시를 따름 (순응도 +" + (gain roleplay_as String) + ")")
+                        memory_logs = memory_logs + [log_ptr]
+                    }
+                    dom_master.reward_favor(10)
+                    moan("  -> 고개를 숙이고 순순히 지시를 따랐다. (순응도 +", gain, ", 체력 -", power, ")")
+                    valid_choice = hard
+                } rough tease (cmd == "2") {
+                    touch gag_res = dom_master.gagged_endure(player)
+                    moan("  ->", gag_res)
+                    raw {
+                        touch p_sta = leash(stamina)
+                        touch p_com = leash(composure)
+                        touch p_obe = leash(obedience)
+                        yank(p_sta) = yank(p_sta) - (power + 6)
+                        yank(p_com) = yank(p_com) - 14
+                        yank(p_obe) = yank(p_obe) + 32
+                        yank(p_obe) harder
+                        touch log_ptr = stretch("R" + r_str + ": @gag 상태로 침묵 인내 (순응도 +33)")
+                        memory_logs = memory_logs + [log_ptr]
+                    }
+                    dom_master.reward_favor(20)
+                    moan("  -> 순응도가 크게 올랐지만 체력과 이성이 적잖이 깎였다.")
+                    valid_choice = hard
+                } rough tease (cmd == "3") {
+                    rng_seed = next_seed(rng_seed)
+                    touch roll = rng_seed % 100
+                    moan("  -> 눈가리개를 쓴 채 숨을 죽이고 기다린다...")
+                    refractory(250)
+
+                    beg {
+                        touch win_msg = dom_master.blind_roulette(roll)
+                        moan("  -> [성공]", win_msg)
+                        raw {
+                            touch p_obe = leash(obedience)
+                            touch p_com = leash(composure)
+                            yank(p_obe) = yank(p_obe) + 35
+                            yank(p_com) = yank(p_com) + 5
+                            touch log_ptr = stretch("R" + r_str + ": @blindfold 룰렛 대성공 (순응도 +35)")
+                            memory_logs = memory_logs + [log_ptr]
+                        }
+                        dom_master.reward_favor(25)
+                    } punish (blind_err) {
+                        whimper("  [BLINDFOLD]", blind_err)
+                        moan("  -> 시야가 가려져 영문도 모른 채 강한 처벌을 받아냈다...")
+                        raw {
+                            touch p_sta = leash(stamina)
+                            touch p_com = leash(composure)
+                            touch p_obe = leash(obedience)
+                            yank(p_sta) = yank(p_sta) - (power + 10)
+                            yank(p_com) = yank(p_com) - 18
+                            yank(p_obe) = yank(p_obe) + 10
+                            touch log_ptr = stretch("R" + r_str + ": @blindfold 룰렛 실패 (원인 불명 처벌)")
+                            memory_logs = memory_logs + [log_ptr]
+                        }
+                    }
+                    valid_choice = hard
+                } rough tease (cmd == "4") {
+                    raw {
+                        touch p_sta = leash(stamina)
+                        touch p_com = leash(composure)
+                        touch p_obe = leash(obedience)
+                        yank(p_sta) = yank(p_sta) + 18
+                        yank(p_com) = yank(p_com) + 16
+                        yank(p_obe) = yank(p_obe) - 5
+                        touch log_ptr = stretch("R" + r_str + ": 잠시 숨을 고르며 컨디션 회복")
+                        memory_logs = memory_logs + [log_ptr]
+                    }
+                    moan("  -> 깊게 숨을 들이쉬며 체력(+18)과 이성(+16)을 회복했다. (순응도 -5)")
+                    valid_choice = hard
+                } rough {
+                    spank "허용되지 않은 입력입니다. 1-4 또는 safeword를 입력하세요."
+                }
+            } punish (input_err) {
+                whimper(input_err)
+            }
+        }
+
+        tease (used_safeword) {
+            safeword
+        }
+
+        stamina = clamp_range(stamina, 0, 100)
+        composure = clamp_range(composure, 0, 100)
+        obedience = clamp_zero(obedience)
+
+        tease (obedience >= target_obedience) {
+            moan("\n  ★ 목표 순응도 100 달성! 마스터가 만족스럽게 고개를 끄덕입니다.")
+            safeword
+        }
+
+        round_num harder
+    }
+
+    // 멀티스레드 풀(orgy) + 뮤텍스(cuffs)로 최종 점수 정산
+    moan("\n============================================================")
+    moan("                      시련 결과 및 결산                     ")
+    moan("============================================================")
+
+    touch score_lock = cuffs()
+    touch maids = orgy(2)
+    touch total_score = (obedience * 2) + dom_master.get_favor()
+
+    maids.dispatch(one_night() -> {
+        refractory(80)
+        score_lock.tie_up()
+        total_score = total_score + stamina
+        whisper("메이드 A: 잔여 체력 보너스 합산 완료")
+        score_lock.untie()
+    })
+    maids.dispatch(one_night() -> {
+        refractory(60)
+        score_lock.tie_up()
+        total_score = total_score + composure
+        whisper("메이드 B: 잔여 이성 보너스 합산 완료")
+        score_lock.untie()
+    })
+    maids.finish()
+
+    tease (used_safeword) {
+        moan("  [엔딩: 안전한 휴식] 세이프워드가 존중되어 즉시 시련을 마쳤습니다.")
+        moan("  따뜻한 담요와 캐모마일 티가 준비되어 있습니다,", player, "님.")
+    } rough tease (obedience >= target_obedience) {
+        moan("  [엔딩: 완벽한 복종] 축하합니다,", player, "님! 모든 시련을 훌륭히 통과했습니다.")
+        moan("  마스터의 비밀 쪽지 -> \"" + dom_master.share_note() + "\"")
+    } rough tease (stamina <= 0 or composure <= 0) {
+        moan("  [엔딩: 한계 돌파] 체력이나 이성이 바닥나 그 자리에 주저앉고 말았습니다.")
+        moan("  마스터가 조용히 시련을 멈추고 부축해 일으킵니다.")
+    } rough {
+        moan("  [엔딩: 미완의 밤] 5라운드가 모두 지났지만 순응도가 조금 모자랐습니다.")
+        moan("  다음 밤에는 조금 더 대담한 선택이 필요할지도 모릅니다.")
+    }
+
+    moan("\n  최종 스탯 -> 체력:", stamina, "| 이성:", composure, "| 순응도:", obedience)
+    moan("  마스터 호감도:", dom_master.get_favor(), "| 종합 점수:", total_score)
+
+    // 가상 힙에 기록해 둔 라운드 흔적 회상 및 drain / maid 정리
+    moan("\n[오늘 밤의 기록 회상]")
+    raw {
+        touch log_i = 0
+        thrust (log_i < len(memory_logs)) {
+            touch ptr = memory_logs[log_i]
+            moan(" -", yank(ptr))
+            drain(ptr)
+            log_i harder
+        }
+        // 에프터케어 메이드가 마무리로 치울 찻잔 흔적 1개
+        touch teacup = stretch("식어가는 캐모마일 티 찻잔")
+    }
+    maid()
+    moan("============================================================")
+} aftercare

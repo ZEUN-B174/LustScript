@@ -1,42 +1,53 @@
-#!/usr/bin/env python3
 """
-LustScript (.ah) Interpreter
-============================
+LustScript (.ah) Interpreter v2.0
+=================================
 컴퓨터공학의 핵심 개념과 심화 문법을 LustScript 어휘로 구현한
 단일 파일 재귀 하강(Recursive-Descent) 인터프리터입니다.
 
 지원 기능:
 - 프로그램 구조: foreplay { ... } aftercare (누락 시 NoAftercareWarning)
 - 변수/상수: touch / chastity (재할당 시 ChastityViolationError)
-- 리터럴/형변환: hard, soft, dry, roleplay_as (String / Number / Bool)
+- 리터럴/컬렉션/형변환: hard, soft, dry, 리스트([...]), 딕셔너리({k: v}), roleplay_as
+- 컬렉션/문자열 내장 메서드:
+  - List: push, pop, map, filter, reduce, each, contains, index_of, join, slice, reverse, length
+  - Dict: keys, values, entries, has, get, remove, merge, update, length
+  - String: upper, lower, trim, split, replace, contains, starts_with, ends_with, slice, length
 - 제어문: tease / rough, thrust (무한루프 감지 시 IgnoredSafewordException), deeper, safeword
 - 증감 연산: harder (++), gentler (--)
 - 함수/클로저: position, climax (도달 불가 코드 감지 시 PrematureClimaxError), one_night (람다)
 - 데코레이터: @gag (moan 음소거), @blindfold (에러 위치 및 원인 은폐)
 - 예외 처리: beg / punish / spank
-- 입출력/유틸: moan, whimper, whisper, swallow, refractory(ms)
+- 입출력/유틸: moan, whimper, whisper, swallow, refractory(ms), len
 - 가상 raw 메모리: raw { ... }, leash(var), yank(ptr), stretch(val), drain(ptr), maid()
   (해제된 메모리 접근 시 BarebackSegfault, 미해제 종료 시 StickyLeakWarning)
 - 동시성/동기화: cuffs (tie_up / untie, 데드락 시 TangledBondageError), orgy (스레드 풀)
 - 객체지향/상속: dom role / role / sub, contract / submits_to, obey, master, self,
-  접근 제어자 exposed / intimate / locked (위반 시 BoundaryViolationError, ContractBreachError, DisobedienceError)
-- 비동기/프라미스: crave position, kneel expr (단일/리스트 병렬 대기),
+  접근 제어자 exposed / intimate / locked (상속 간 locked 필드 완전 격리 지원,
+  위반 시 BoundaryViolationError, ContractBreachError, DisobedienceError)
+- 비동기/프라미스: crave position (공용 스레드 풀 기반), kneel expr (단일/리스트 병렬 대기),
   Promise 상태(aching / satisfied / ruined), .then() / .on_ruin() 체이닝
+- 모듈 시스템: invite "module.ah" [as alias], 내장 표준 모듈("std/math", "std/time"),
+  모듈 캐싱 및 순환 참조 감지(CircularInviteError)
 
 사용법:
-  python lustscript.py                # 내장 종합 데모 실행
-  python lustscript.py script.ah      # .ah 파일 실행
-  python lustscript.py --repl         # 대화형 REPL 모드 실행
+  python LustScript.py                # 내장 종합 데모 실행
+  python LustScript.py script.ah      # .ah 파일 실행
+  python LustScript.py --repl         # 대화형 REPL 모드 실행
 """
 
 from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import datetime
+import math as py_math
+import random as py_random
 import sys
+import tempfile
 import threading
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
@@ -114,6 +125,14 @@ class RuinedPromiseError(LustRuntimeError):
     """crave 비동기 작업이 ruined 상태로 실패했을 때 발생."""
 
 
+class ModuleInviteError(LustRuntimeError):
+    """invite로 모듈을 불러오지 못했을 때 발생."""
+
+
+class CircularInviteError(ModuleInviteError):
+    """모듈들이 서로를 순환 invite할 때 발생."""
+
+
 class BlindfoldedError(LustRuntimeError):
     """@blindfold 데코레이터가 적용된 함수에서 예외가 탈출할 때 스택/원인을 가림."""
 
@@ -178,6 +197,8 @@ KEYWORDS = {
     "locked": "LOCKED",
     "crave": "CRAVE",
     "kneel": "KNEEL",
+    "invite": "INVITE",
+    "as": "AS",
     "and": "AND",
     "or": "OR",
     "not": "NOT",
@@ -202,6 +223,7 @@ SINGLE_CHAR_TOKENS = {
     "]": "RBRACKET",
     ",": "COMMA",
     ".": "DOT",
+    ":": "COLON",
     ";": "SEMICOLON",
     "+": "PLUS",
     "-": "MINUS",
@@ -254,15 +276,12 @@ class Lexer:
             if ch in (" ", "\t", "\r", "\n"):
                 self._advance()
             elif ch == "/" and self._peek(1) == "/":
-                # 한 줄 주석 (// ...)
                 while self.pos < self.length and self._peek() != "\n":
                     self._advance()
             elif ch == "#":
-                # 한 줄 주석 (# ...)
                 while self.pos < self.length and self._peek() != "\n":
                     self._advance()
             elif ch == "/" and self._peek(1) == "*":
-                # 블록 주석 (/* ... */)
                 start_line = self.line
                 self._advance()
                 self._advance()
@@ -280,7 +299,7 @@ class Lexer:
                 break
 
     def _read_string(self, quote: str, start_line: int, start_col: int) -> Token:
-        self._advance()  # 여는 따옴표 소비
+        self._advance()
         chars: List[str] = []
         escapes = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", '"': '"', "'": "'"}
         while self.pos < self.length and self._peek() != quote:
@@ -294,7 +313,7 @@ class Lexer:
                 chars.append(ch)
         if self.pos >= self.length:
             raise LustSyntaxError("닫히지 않은 문자열 리터럴입니다.", start_line)
-        self._advance()  # 닫는 따옴표 소비
+        self._advance()
         return Token("STRING", "".join(chars), start_line, start_col)
 
     def _read_number(self, start_line: int, start_col: int) -> Token:
@@ -348,6 +367,68 @@ class Lexer:
 
         tokens.append(Token("EOF", None, self.line, self.col))
         return tokens
+
+
+def count_brace_balance(source: str) -> int:
+    """
+    REPL 입력 버퍼의 중괄호({ / }) 균형을 계산합니다.
+    문자열 리터럴과 주석(//, #, /* ... */) 내부의 중괄호는 무시하며,
+    닫히지 않은 블록 주석이 남아 있으면 양수(1 이상)를 반환해 계속 입력받도록 합니다.
+    """
+    balance = 0
+    i = 0
+    n = len(source)
+    in_string: Optional[str] = None
+    in_block_comment = False
+
+    while i < n:
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < n else "\0"
+
+        if in_block_comment:
+            if ch == "*" and nxt == "/":
+                in_block_comment = False
+                i += 2
+            else:
+                i += 1
+            continue
+
+        if in_string is not None:
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == in_string:
+                in_string = None
+            i += 1
+            continue
+
+        # 일반 코드 구간
+        if ch in ('"', "'"):
+            in_string = ch
+            i += 1
+        elif ch == "/" and nxt == "/":
+            i += 2
+            while i < n and source[i] != "\n":
+                i += 1
+        elif ch == "#":
+            i += 1
+            while i < n and source[i] != "\n":
+                i += 1
+        elif ch == "/" and nxt == "*":
+            in_block_comment = True
+            i += 2
+        elif ch == "{":
+            balance += 1
+            i += 1
+        elif ch == "}":
+            balance -= 1
+            i += 1
+        else:
+            i += 1
+
+    if in_block_comment:
+        return max(balance, 1)
+    return balance
 
 
 # =============================================================================
@@ -449,6 +530,13 @@ class RawBlockStmt:
 
 
 @dataclass
+class InviteStmt:
+    module_path: str
+    alias: Optional[str]
+    line: int
+
+
+@dataclass
 class CravePositionDecl:
     name: str
     params: List[str]
@@ -526,6 +614,12 @@ class LiteralExpr:
 @dataclass
 class ListExpr:
     elements: List[Any]
+    line: int
+
+
+@dataclass
+class DictExpr:
+    pairs: List[Tuple[Any, Any]]
     line: int
 
 
@@ -637,6 +731,37 @@ class Parser:
         while self._match("SEMICOLON"):
             pass
 
+    def _looks_like_dict_literal(self) -> bool:
+        """현재 토큰이 '{'일 때 딕셔너리 리터럴인지 코드 블록인지 선행 탐색합니다."""
+        if not self._check("LBRACE"):
+            return False
+        i = self.pos + 1
+        if i >= len(self.tokens) or self.tokens[i].kind == "RBRACE":
+            return False
+        stmt_starters = {
+            "FOREPLAY", "TOUCH", "CHASTITY", "TEASE", "THRUST", "DEEPER",
+            "SAFEWORD", "POSITION", "CLIMAX", "BEG", "SPANK", "RAW",
+            "CONTRACT", "DOM", "ROLE", "CRAVE", "INVITE", "AT",
+        }
+        if self.tokens[i].kind in stmt_starters:
+            return False
+        depth = 0
+        while i < len(self.tokens):
+            kind = self.tokens[i].kind
+            if kind in ("LPAREN", "LBRACKET", "LBRACE"):
+                depth += 1
+            elif kind in ("RPAREN", "RBRACKET", "RBRACE"):
+                if depth == 0:
+                    return False
+                depth -= 1
+            elif depth == 0:
+                if kind == "COLON":
+                    return True
+                if kind in ("SEMICOLON", "EOF"):
+                    return False
+            i += 1
+        return False
+
     def parse(self) -> Program:
         stmts: List[Any] = []
         self._skip_semicolons()
@@ -656,7 +781,6 @@ class Parser:
         return stmts
 
     def _parse_statement(self) -> Any:
-        # 데코레이터(@gag, @blindfold 등)와 crave(비동기)를 순서 무관하게 수집
         start_line = self._current().line
         decorators: List[str] = []
         is_async = False
@@ -716,6 +840,8 @@ class Parser:
             self.pos += 1
             body = self._parse_block()
             return RawBlockStmt(body, tok.line)
+        if tok.kind == "INVITE":
+            return self._parse_invite()
         if tok.kind == "CONTRACT":
             return self._parse_contract()
         if tok.kind in ("DOM", "ROLE"):
@@ -734,14 +860,22 @@ class Parser:
         if self._current().kind in ("HARDER", "GENTLER") and self._current().line == self._previous().line:
             op_tok = self._current()
             self.pos += 1
-            if not isinstance(expr, (VarExpr, YankExpr, MemberExpr)):
+            if not isinstance(expr, (VarExpr, YankExpr, MemberExpr, IndexExpr)):
                 raise LustSyntaxError(
-                    f"'{op_tok.value}' 연산은 변수, 객체 필드, 또는 yank(포인터)에만 사용할 수 있습니다.",
+                    f"'{op_tok.value}' 연산은 변수, 객체 필드, 인덱스, 또는 yank(포인터)에만 사용할 수 있습니다.",
                     op_tok.line,
                 )
             return PostfixMutateStmt(expr, op_tok.value, op_tok.line)
 
         return ExprStmt(expr, tok.line)
+
+    def _parse_invite(self) -> InviteStmt:
+        tok = self._expect("INVITE", "'invite'가 필요합니다.")
+        path_tok = self._expect("STRING", "invite 뒤에는 모듈 경로 문자열이 필요합니다.")
+        alias: Optional[str] = None
+        if self._match("AS"):
+            alias = self._expect("IDENT", "'as' 뒤에 모듈 별칭(식별자)이 필요합니다.").value
+        return InviteStmt(module_path=path_tok.value, alias=alias, line=tok.line)
 
     def _parse_foreplay(self) -> ForeplayStmt:
         tok = self._expect("FOREPLAY", "'foreplay'가 필요합니다.")
@@ -798,7 +932,6 @@ class Parser:
 
     def _parse_climax(self) -> ClimaxStmt:
         tok = self._expect("CLIMAX", "'climax'가 필요합니다.")
-        # 같은 줄에 반환할 표현식이 있으면 파싱, 없으면 dry(None) 반환
         if (
             self._check("RBRACE")
             or self._check("EOF")
@@ -881,7 +1014,6 @@ class Parser:
             is_override = False
             is_async = False
 
-            # @데코레이터, 접근 제어자(exposed/intimate/locked), obey, crave를 유연한 순서로 수집
             while True:
                 if self._match("AT"):
                     decorators.append(self._expect("IDENT", "데코레이터 이름이 필요합니다.").value)
@@ -1044,6 +1176,22 @@ class Parser:
                 break
         return expr
 
+    def _parse_dict(self) -> DictExpr:
+        tok = self._expect("LBRACE", "딕셔너리를 여는 '{'가 필요합니다.")
+        pairs: List[Tuple[Any, Any]] = []
+        if not self._check("RBRACE"):
+            while True:
+                key = self._parse_expression()
+                self._expect("COLON", "딕셔너리 키 뒤에 ':'가 필요합니다.")
+                val = self._parse_expression()
+                pairs.append((key, val))
+                if not self._match("COMMA"):
+                    break
+                if self._check("RBRACE"):
+                    break
+        self._expect("RBRACE", "딕셔너리를 닫는 '}'가 필요합니다.")
+        return DictExpr(pairs, tok.line)
+
     def _parse_primary(self) -> Any:
         tok = self._current()
 
@@ -1087,8 +1235,13 @@ class Parser:
             self._expect("RPAREN", "')'가 필요합니다.")
             self._expect("ARROW", "one_night 매개변수 뒤에 '->'가 필요합니다.")
             if self._check("LBRACE"):
+                if self._looks_like_dict_literal():
+                    return OneNightExpr(params, self._parse_dict(), False, tok.line)
                 return OneNightExpr(params, self._parse_block(), True, tok.line)
             return OneNightExpr(params, self._parse_expression(), False, tok.line)
+
+        if self._check("LBRACE"):
+            return self._parse_dict()
 
         if self._match("LBRACKET"):
             elements: List[Any] = []
@@ -1113,7 +1266,7 @@ class Parser:
 
 
 # =============================================================================
-# 5. 런타임 객체 (환경, 가상 힙/포인터, 함수, 수갑, 스레드풀)
+# 5. 런타임 객체 (환경, 가상 힙/포인터, 함수, 모듈, 수갑, 스레드풀, OOP)
 # =============================================================================
 
 @dataclass
@@ -1142,7 +1295,6 @@ class Environment:
             self.cells[name] = VariableCell(value=value, is_const=is_const)
 
     def enclosing_class(self) -> Optional[LustRole]:
-        """현재 스코프를 감싸는 가장 가까운 role 클래스를 반환합니다."""
         env: Optional[Environment] = self
         while env is not None:
             if env.bound_class is not None:
@@ -1192,6 +1344,23 @@ class Environment:
                 f"잠겨 있는 상수 '{name}'에 억지로 손을 댔습니다.", line
             )
         cell.value = value
+
+
+class LustModule:
+    """invite로 불러온 모듈 네임스페이스 객체."""
+
+    def __init__(self, name: str, exports: Dict[str, Any], source: str = "<builtin>") -> None:
+        self.name = name
+        self.exports = exports
+        self.source = source
+
+    def get_attr(self, attr: str, line: Optional[int] = None) -> Any:
+        if attr in self.exports:
+            return self.exports[attr]
+        raise LustNameError(f"모듈 '{self.name}'에 '{attr}' 멤버가 없습니다.", line)
+
+    def __repr__(self) -> str:
+        return f"<module '{self.name}' ({self.source})>"
 
 
 class VarPointer:
@@ -1310,8 +1479,7 @@ class LustCuffs:
             raise TangledBondageError(
                 "이미 본인이 채워둔 수갑(cuffs)을 또 잠그려다 스스로 얽혔습니다 (Self-Deadlock)."
             )
-        acquired = self._lock.acquire(timeout=timeout)
-        if not acquired:
+        if not self._lock.acquire(timeout=timeout):
             raise TangledBondageError(
                 "다른 partner가 수갑(cuffs)을 풀어주지 않아 데드락 타임아웃이 발생했습니다."
             )
@@ -1372,9 +1540,9 @@ class LustFunction:
 
 
 class LustPromise:
-    """crave 비동기 함수가 반환하는 프라미스 객체 (상태: aching / satisfied / ruined)."""
+    """공용 비동기 스레드 풀에서 실행되는 프라미스 객체 (aching / satisfied / ruined)."""
 
-    def __init__(self, name: str, interpreter: Any) -> None:
+    def __init__(self, name: str, interpreter: Interpreter) -> None:
         self.name = name
         self._interpreter = interpreter
         self._lock = threading.Lock()
@@ -1414,7 +1582,6 @@ class LustPromise:
             self._event.set()
 
     def await_result(self, line: Optional[int] = None) -> Any:
-        """kneel 연산자가 호출하여 프라미스가 완료될 때까지 대기합니다."""
         self._event.wait()
         with self._lock:
             if self._status == "satisfied":
@@ -1425,13 +1592,11 @@ class LustPromise:
         raise RuinedPromiseError(f"비동기 작업 '{self.name}'이(가) 망쳐졌습니다: {err}", line)
 
     def then(self, callback: Any) -> LustPromise:
-        """프라미스가 satisfied 상태가 되면 후속 콜백을 실행하는 새 프라미스를 반환합니다."""
         chained = LustPromise(name=f"{self.name}.then", interpreter=self._interpreter)
         parent_gag = self._interpreter._get_gag_depth()
 
         def runner() -> None:
-            self._interpreter._tls.gag_depth = parent_gag
-            self._interpreter._tls.raw_depth = 0
+            self._interpreter._reset_tls(gag_depth=parent_gag)
             try:
                 val = self.await_result()
                 res = self._interpreter.call_function(callback, [val], None)
@@ -1442,18 +1607,18 @@ class LustPromise:
                 chained._ruin(exc)
             except Exception as exc:
                 chained._ruin(RuinedPromiseError(f"then 체이닝 중 오류: {exc}"))
+            finally:
+                self._interpreter._reset_tls()
 
-        threading.Thread(target=runner, daemon=True).start()
+        self._interpreter._submit_async(runner)
         return chained
 
     def on_ruin(self, callback: Any) -> LustPromise:
-        """프라미스가 ruined 상태가 되었을 때 복구 콜백을 실행하는 새 프라미스를 반환합니다."""
         chained = LustPromise(name=f"{self.name}.on_ruin", interpreter=self._interpreter)
         parent_gag = self._interpreter._get_gag_depth()
 
         def runner() -> None:
-            self._interpreter._tls.gag_depth = parent_gag
-            self._interpreter._tls.raw_depth = 0
+            self._interpreter._reset_tls(gag_depth=parent_gag)
             try:
                 val = self.await_result()
                 chained._satisfy(val)
@@ -1469,8 +1634,10 @@ class LustPromise:
                     chained._ruin(RuinedPromiseError(f"on_ruin 복구 중 오류: {exc2}"))
             except Exception as exc:
                 chained._ruin(RuinedPromiseError(f"on_ruin 처리 중 오류: {exc}"))
+            finally:
+                self._interpreter._reset_tls()
 
-        threading.Thread(target=runner, daemon=True).start()
+        self._interpreter._submit_async(runner)
         return chained
 
     def __repr__(self) -> str:
@@ -1487,15 +1654,13 @@ class FieldSlot:
 @dataclass
 class RoleMethod:
     fn: LustFunction
-    visibility: str  # "exposed" | "intimate" | "locked"
+    visibility: str
     owner_class: LustRole
     is_override: bool
 
 
 @dataclass
 class LustContract:
-    """role이 반드시 이행해야 하는 규약(interface)."""
-
     name: str
     methods: List[ContractMethodSig]
 
@@ -1532,7 +1697,6 @@ class LustRole:
         return False
 
     def lineage(self) -> List[LustRole]:
-        """최상위 dom부터 현재 role까지의 상속 계보를 순서대로 반환합니다."""
         chain: List[LustRole] = []
         cur: Optional[LustRole] = self
         while cur is not None:
@@ -1555,8 +1719,6 @@ class LustRole:
 
 
 class BoundMethod:
-    """인스턴스에 바인딩된 role 메서드."""
-
     def __init__(self, instance: LustInstance, method: RoleMethod) -> None:
         self.instance = instance
         self.method = method
@@ -1566,8 +1728,6 @@ class BoundMethod:
 
 
 class MasterProxy:
-    """자식 role 메서드 안에서 상위 dom 메서드를 호출하기 위한 master(super) 프록시."""
-
     def __init__(self, instance: LustInstance, current_role: LustRole) -> None:
         self.instance = instance
         self.current_role = current_role
@@ -1597,11 +1757,16 @@ class MasterProxy:
 
 
 class LustInstance:
-    """role로부터 생성된 인스턴스 객체."""
+    """
+    role 인스턴스 객체.
+    locked 필드는 (owner_class, name) 키로 별도 격리 저장하여
+    상속 계층 간 같은 이름의 locked 필드가 서로 덮어쓰지 않도록 보장합니다.
+    """
 
     def __init__(self, role: LustRole) -> None:
         self.role = role
         self.fields: Dict[str, FieldSlot] = {}
+        self.locked_fields: Dict[Tuple[LustRole, str], FieldSlot] = {}
 
     def _check_access(
         self,
@@ -1628,6 +1793,13 @@ class LustInstance:
                 line,
             )
 
+    def _find_any_locked_slot(self, name: str) -> Optional[FieldSlot]:
+        for owner in reversed(self.role.lineage()):
+            slot = self.locked_fields.get((owner, name))
+            if slot is not None:
+                return slot
+        return None
+
     def resolve_field_cell(
         self,
         name: str,
@@ -1635,15 +1807,28 @@ class LustInstance:
         line: Optional[int] = None,
         optional: bool = False,
     ) -> Optional[VariableCell]:
+        # 1) 호출자 클래스 자신의 locked 필드가 최우선 (이름 충돌 완전 격리)
+        if caller_class is not None:
+            own_locked = self.locked_fields.get((caller_class, name))
+            if own_locked is not None:
+                return own_locked.cell
+
+        # 2) exposed / intimate 필드 탐색
         slot = self.fields.get(name)
-        if slot is None:
-            if optional:
-                return None
-            raise LustRuntimeError(
-                f"'{self.role.name}' 인스턴스에 필드 '{name}'가 없습니다.", line
-            )
-        self._check_access(name, slot.visibility, slot.owner, caller_class, line)
-        return slot.cell
+        if slot is not None:
+            self._check_access(name, slot.visibility, slot.owner, caller_class, line)
+            return slot.cell
+
+        # 3) 다른 클래스(상위 dom 등) 소유의 locked 필드 접근 시도 -> 경계 위반 에러
+        foreign_locked = self._find_any_locked_slot(name)
+        if foreign_locked is not None:
+            self._check_access(name, "locked", foreign_locked.owner, caller_class, line)
+
+        if optional:
+            return None
+        raise LustRuntimeError(
+            f"'{self.role.name}' 인스턴스에 필드 '{name}'가 없습니다.", line
+        )
 
     def lookup_method(
         self,
@@ -1665,9 +1850,8 @@ class LustInstance:
     def get_attr(
         self, name: str, caller_class: Optional[LustRole], line: Optional[int] = None
     ) -> Any:
-        if name in self.fields:
-            cell = self.resolve_field_cell(name, caller_class, line)
-            assert cell is not None
+        cell = self.resolve_field_cell(name, caller_class, line, optional=True)
+        if cell is not None:
             return cell.value
         method = self.lookup_method(name, caller_class, line, optional=True)
         if method is not None:
@@ -1683,9 +1867,8 @@ class LustInstance:
         caller_class: Optional[LustRole],
         line: Optional[int] = None,
     ) -> None:
-        if name in self.fields:
-            cell = self.resolve_field_cell(name, caller_class, line)
-            assert cell is not None
+        cell = self.resolve_field_cell(name, caller_class, line, optional=True)
+        if cell is not None:
             if cell.is_const:
                 raise ChastityViolationError(
                     f"잠겨 있는 상수 필드 '{self.role.name}.{name}'에 억지로 손을 댔습니다.",
@@ -1693,7 +1876,7 @@ class LustInstance:
                 )
             cell.value = value
             return
-        # 클래스 메서드 내부에서는 self.새필드 = 값 형태의 동적 필드 생성 허용
+
         if caller_class is not None and self.role.is_sub_of(caller_class):
             self.fields[name] = FieldSlot(
                 cell=VariableCell(value=value, is_const=False),
@@ -1715,7 +1898,6 @@ class LustInstance:
 # =============================================================================
 
 def format_lust_value(value: Any) -> str:
-    """파이썬 값을 LustScript 표현 문자열로 변환합니다."""
     if value is True:
         return "hard"
     if value is False:
@@ -1724,6 +1906,12 @@ def format_lust_value(value: Any) -> str:
         return "dry"
     if isinstance(value, list):
         return "[" + ", ".join(format_lust_value(v) for v in value) + "]"
+    if isinstance(value, dict):
+        items = [
+            f"{repr(k) if isinstance(k, str) else format_lust_value(k)}: {format_lust_value(v)}"
+            for k, v in value.items()
+        ]
+        return "{" + ", ".join(items) + "}"
     return str(value)
 
 
@@ -1732,23 +1920,47 @@ def is_truthy(value: Any) -> bool:
         return False
     if isinstance(value, (int, float)) and value == 0:
         return False
-    if isinstance(value, (str, list)) and len(value) == 0:
+    if isinstance(value, (str, list, dict)) and len(value) == 0:
         return False
     return True
 
 
+def ensure_dict_key(key: Any, line: Optional[int] = None) -> Any:
+    if isinstance(key, (str, int, float, bool)) or key is None:
+        return key
+    raise LustTypeError(
+        f"딕셔너리 키로 사용할 수 없는 타입입니다: {type(key).__name__}", line
+    )
+
+
 class Interpreter:
-    """AST를 순회하며 LustScript 코드를 실제로 실행합니다."""
+    """AST를 순회하며 LustScript 코드를 실행합니다."""
 
     MAX_THRUST_ITERATIONS = 10_000
 
-    def __init__(self, debug: bool = True) -> None:
+    def __init__(self, debug: bool = True, async_workers: int = 64) -> None:
         self.debug = debug
         self.heap = VirtualHeap()
         self.global_env = Environment()
         self._io_lock = threading.Lock()
-        self._tls = threading.local()  # 스레드별 @gag 깊이 및 raw 블록 깊이 관리
+        self._module_lock = threading.RLock()
+        self._tls = threading.local()
+        self._async_pool = concurrent.futures.ThreadPoolExecutor(
+            max_workers=async_workers, thread_name_prefix="lust-async"
+        )
+        self._module_cache: Dict[str, LustModule] = {}
+        self._loading_modules: set[str] = set()
+        self._file_stack: List[Path] = []
         self._register_builtins()
+        self._register_std_modules()
+
+    def _reset_tls(self, gag_depth: int = 0) -> None:
+        self._tls.gag_depth = gag_depth
+        self._tls.raw_depth = 0
+        self._tls.class_stack = []
+
+    def _submit_async(self, fn: Callable[[], None]) -> None:
+        self._async_pool.submit(fn)
 
     def _get_gag_depth(self) -> int:
         return getattr(self._tls, "gag_depth", 0)
@@ -1786,7 +1998,7 @@ class Interpreter:
     def _register_builtins(self) -> None:
         def builtin_moan(*args: Any) -> None:
             if self._get_gag_depth() > 0:
-                return  # @gag 데코레이터가 적용되어 음소거됨
+                return
             self._emit_stdout(" ".join(format_lust_value(a) for a in args))
 
         def builtin_whimper(*args: Any) -> None:
@@ -1798,8 +2010,7 @@ class Interpreter:
         def builtin_whisper(*args: Any) -> None:
             if not self.debug:
                 return
-            msg = " ".join(format_lust_value(a) for a in args)
-            self._emit_stdout(f"[whisper] {msg}")
+            self._emit_stdout(f"[whisper] {' '.join(format_lust_value(a) for a in args)}")
 
         def builtin_swallow(prompt: str = "") -> str:
             with self._io_lock:
@@ -1830,9 +2041,9 @@ class Interpreter:
             return LustOrgy(workers, self)
 
         def builtin_len(target: Any) -> int:
-            if isinstance(target, (str, list)):
+            if isinstance(target, (str, list, dict)):
                 return len(target)
-            raise LustTypeError("len()은 문자열이나 리스트에만 사용할 수 있습니다.")
+            raise LustTypeError("len()은 문자열, 리스트, 딕셔너리에만 사용할 수 있습니다.")
 
         builtins: Dict[str, Callable[..., Any]] = {
             "moan": builtin_moan,
@@ -1850,13 +2061,220 @@ class Interpreter:
         for name, fn in builtins.items():
             self.global_env.define(name, fn, is_const=True)
 
+    def _register_std_modules(self) -> None:
+        self._module_cache["std/math"] = LustModule(
+            name="math",
+            source="<std/math>",
+            exports={
+                "PI": py_math.pi,
+                "E": py_math.e,
+                "abs": abs,
+                "sqrt": py_math.sqrt,
+                "pow": py_math.pow,
+                "floor": py_math.floor,
+                "ceil": py_math.ceil,
+                "round": round,
+                "min": min,
+                "max": max,
+                "clamp": lambda v, lo, hi: max(lo, min(hi, v)),
+                "sin": py_math.sin,
+                "cos": py_math.cos,
+                "rand": py_random.random,
+                "rand_int": py_random.randint,
+            },
+        )
+        self._module_cache["std/time"] = LustModule(
+            name="time",
+            source="<std/time>",
+            exports={
+                "now": time.time,
+                "now_ms": lambda: int(time.time() * 1000),
+                "format_iso": lambda: datetime.datetime.now().isoformat(timespec="seconds"),
+            },
+        )
+
+    def _resolve_builtin_member(self, obj: Any, attr: str, line: int) -> Any:
+        """리스트, 딕셔너리, 문자열의 내장 메서드를 바인딩해 반환합니다."""
+        if isinstance(obj, list):
+            if attr == "push":
+                def _push(*items: Any) -> int:
+                    obj.extend(items)
+                    return len(obj)
+                return _push
+            if attr == "pop":
+                def _pop(*args: Any) -> Any:
+                    if not obj:
+                        raise LustRuntimeError("빈 리스트에서 pop()을 호출할 수 없습니다.", line)
+                    if not args:
+                        return obj.pop()
+                    if len(args) == 1 and isinstance(args[0], int):
+                        try:
+                            return obj.pop(args[0])
+                        except IndexError:
+                            raise LustRuntimeError(f"인덱스 범위를 벗어났습니다: {args[0]}", line)
+                    raise LustTypeError("pop()의 인자는 생략하거나 정수 인덱스 1개여야 합니다.", line)
+                return _pop
+            if attr == "map":
+                return lambda fn: [self.call_function(fn, [x], line) for x in obj]
+            if attr == "filter":
+                return lambda fn: [x for x in obj if is_truthy(self.call_function(fn, [x], line))]
+            if attr == "reduce":
+                def _reduce(fn: Any, initial: Any) -> Any:
+                    acc = initial
+                    for x in obj:
+                        acc = self.call_function(fn, [acc, x], line)
+                    return acc
+                return _reduce
+            if attr == "each":
+                def _each(fn: Any) -> None:
+                    for x in obj:
+                        self.call_function(fn, [x], line)
+                return _each
+            if attr == "contains":
+                return lambda item: item in obj
+            if attr == "index_of":
+                def _index_of(item: Any) -> int:
+                    try:
+                        return obj.index(item)
+                    except ValueError:
+                        return -1
+                return _index_of
+            if attr == "join":
+                return lambda sep=", ": str(sep).join(format_lust_value(x) for x in obj)
+            if attr == "slice":
+                return lambda start=0, end=None: obj[start:end]
+            if attr == "reverse":
+                def _reverse() -> List[Any]:
+                    obj.reverse()
+                    return obj
+                return _reverse
+            if attr == "length":
+                return lambda: len(obj)
+
+        if isinstance(obj, dict):
+            if attr == "keys":
+                return lambda: list(obj.keys())
+            if attr == "values":
+                return lambda: list(obj.values())
+            if attr == "entries":
+                return lambda: [[k, v] for k, v in obj.items()]
+            if attr == "has":
+                return lambda k: ensure_dict_key(k, line) in obj
+            if attr == "get":
+                return lambda k, default=None: obj.get(ensure_dict_key(k, line), default)
+            if attr == "remove":
+                def _remove(k: Any) -> Any:
+                    key = ensure_dict_key(k, line)
+                    if key not in obj:
+                        raise LustRuntimeError(f"딕셔너리에 키 '{key}'가 없습니다.", line)
+                    return obj.pop(key)
+                return _remove
+            if attr == "merge":
+                def _merge(other: Any) -> Dict[Any, Any]:
+                    if not isinstance(other, dict):
+                        raise LustTypeError("merge()에는 딕셔너리를 넘겨야 합니다.", line)
+                    return {**obj, **other}
+                return _merge
+            if attr == "update":
+                def _update(other: Any) -> Dict[Any, Any]:
+                    if not isinstance(other, dict):
+                        raise LustTypeError("update()에는 딕셔너리를 넘겨야 합니다.", line)
+                    obj.update(other)
+                    return obj
+                return _update
+            if attr == "length":
+                return lambda: len(obj)
+
+        if isinstance(obj, str):
+            if attr == "upper":
+                return obj.upper
+            if attr == "lower":
+                return obj.lower
+            if attr == "trim":
+                return obj.strip
+            if attr == "split":
+                return lambda sep=None: obj.split(sep)
+            if attr == "replace":
+                return lambda old, new: obj.replace(str(old), str(new))
+            if attr == "contains":
+                return lambda sub: str(sub) in obj
+            if attr == "starts_with":
+                return lambda prefix: obj.startswith(str(prefix))
+            if attr == "ends_with":
+                return lambda suffix: obj.endswith(str(suffix))
+            if attr == "slice":
+                return lambda start=0, end=None: obj[start:end]
+            if attr == "length":
+                return lambda: len(obj)
+
+        return None
+
+    def _load_module(self, raw_path: str, line: int) -> LustModule:
+        with self._module_lock:
+            if raw_path in self._module_cache:
+                return self._module_cache[raw_path]
+
+            base_dir = self._file_stack[-1].parent if self._file_stack else Path.cwd()
+            candidate = Path(raw_path)
+            if not candidate.is_absolute():
+                candidate = base_dir / candidate
+            if not candidate.exists() and candidate.suffix != ".ah":
+                with_ext = candidate.with_suffix(".ah")
+                if with_ext.exists():
+                    candidate = with_ext
+
+            if not candidate.exists() or not candidate.is_file():
+                raise ModuleInviteError(
+                    f"모듈을 찾을 수 없습니다: '{raw_path}' (탐색 경로: {candidate})", line
+                )
+
+            resolved = str(candidate.resolve())
+            if resolved in self._module_cache:
+                return self._module_cache[resolved]
+            if resolved in self._loading_modules:
+                raise CircularInviteError(
+                    f"순환 모듈 invite가 감지되었습니다: '{candidate.name}'", line
+                )
+
+            self._loading_modules.add(resolved)
+            self._file_stack.append(candidate.resolve())
+            try:
+                source = candidate.read_text(encoding="utf-8")
+                tokens = Lexer(source).tokenize()
+                program = Parser(tokens).parse()
+                mod_env = Environment(parent=self.global_env)
+                for stmt in program.statements:
+                    self.exec_stmt(stmt, mod_env)
+                exports = {k: cell.value for k, cell in mod_env.cells.items()}
+                module_obj = LustModule(
+                    name=candidate.stem, exports=exports, source=str(candidate.name)
+                )
+                self._module_cache[resolved] = module_obj
+                return module_obj
+            except OSError as err:
+                raise ModuleInviteError(f"모듈 읽기 실패 ('{raw_path}'): {err}", line)
+            finally:
+                self._loading_modules.discard(resolved)
+                self._file_stack.pop()
+
     # --- 실행 진입점 ---
 
-    def run(self, source: str, check_leaks: bool = True) -> None:
-        tokens = Lexer(source).tokenize()
-        program = Parser(tokens).parse()
-        for stmt in program.statements:
-            self.exec_stmt(stmt, self.global_env)
+    def run(
+        self,
+        source: str,
+        check_leaks: bool = True,
+        file_path: Optional[Path] = None,
+    ) -> None:
+        if file_path is not None:
+            self._file_stack.append(file_path.resolve())
+        try:
+            tokens = Lexer(source).tokenize()
+            program = Parser(tokens).parse()
+            for stmt in program.statements:
+                self.exec_stmt(stmt, self.global_env)
+        finally:
+            if file_path is not None:
+                self._file_stack.pop()
 
         if check_leaks:
             leaks = self.heap.leaked_count()
@@ -1874,7 +2292,6 @@ class Interpreter:
             try:
                 self.exec_stmt(stmt, env)
             except _ClimaxSignal as sig:
-                # 현재 블록에서 직접 호출된 climax 뒤에 문장이 더 남아 있다면 PrematureClimaxError!
                 if isinstance(stmt, ClimaxStmt) and idx < len(stmts) - 1:
                     next_line = getattr(stmts[idx + 1], "line", stmt.line)
                     raise PrematureClimaxError(
@@ -1892,6 +2309,17 @@ class Interpreter:
                     "NoAftercareWarning",
                     "foreplay 블록 끝에 aftercare가 누락되었습니다. 끝났으면 뒤처리까지 확실히 하세요.",
                 )
+            return
+
+        if isinstance(stmt, InviteStmt):
+            mod = self._load_module(stmt.module_path, stmt.line)
+            bind_name = stmt.alias or mod.name
+            if not bind_name.isidentifier():
+                raise ModuleInviteError(
+                    f"모듈 이름 '{bind_name}'을(를) 식별자로 바인딩할 수 없습니다. 'as 별칭'을 지정하세요.",
+                    stmt.line,
+                )
+            env.define(bind_name, mod, is_const=True)
             return
 
         if isinstance(stmt, VarDecl):
@@ -1912,12 +2340,17 @@ class Interpreter:
             elif isinstance(stmt.target, IndexExpr):
                 container = self.eval_expr(stmt.target.obj, env)
                 idx = self.eval_expr(stmt.target.index, env)
-                if not isinstance(container, list) or not isinstance(idx, int):
-                    raise LustTypeError("리스트의 정수 인덱스에만 대입할 수 있습니다.", stmt.line)
-                try:
-                    container[idx] = val
-                except IndexError:
-                    raise LustRuntimeError(f"인덱스 범위를 벗어났습니다: {idx}", stmt.line)
+                if isinstance(container, list):
+                    if not isinstance(idx, int) or isinstance(idx, bool):
+                        raise LustTypeError("리스트의 정수 인덱스에만 대입할 수 있습니다.", stmt.line)
+                    try:
+                        container[idx] = val
+                    except IndexError:
+                        raise LustRuntimeError(f"인덱스 범위를 벗어났습니다: {idx}", stmt.line)
+                elif isinstance(container, dict):
+                    container[ensure_dict_key(idx, stmt.line)] = val
+                else:
+                    raise LustTypeError("리스트 또는 딕셔너리 인덱스에만 대입할 수 있습니다.", stmt.line)
             elif isinstance(stmt.target, MemberExpr):
                 obj = self.eval_expr(stmt.target.obj, env)
                 if not isinstance(obj, LustInstance):
@@ -1949,6 +2382,27 @@ class Interpreter:
                 if not isinstance(cur, (int, float)) or isinstance(cur, bool):
                     raise LustTypeError(f"'{stmt.op}'는 숫자 필드에만 사용할 수 있습니다.", stmt.line)
                 obj.set_field(stmt.target.attr, cur + delta, self._current_class(), stmt.line)
+            elif isinstance(stmt.target, IndexExpr):
+                container = self.eval_expr(stmt.target.obj, env)
+                idx = self.eval_expr(stmt.target.index, env)
+                if isinstance(container, list) and isinstance(idx, int) and not isinstance(idx, bool):
+                    try:
+                        cur = container[idx]
+                    except IndexError:
+                        raise LustRuntimeError(f"인덱스 범위를 벗어났습니다: {idx}", stmt.line)
+                    if not isinstance(cur, (int, float)) or isinstance(cur, bool):
+                        raise LustTypeError(f"'{stmt.op}'는 숫자 요소에만 사용할 수 있습니다.", stmt.line)
+                    container[idx] = cur + delta
+                elif isinstance(container, dict):
+                    key = ensure_dict_key(idx, stmt.line)
+                    if key not in container:
+                        raise LustRuntimeError(f"딕셔너리에 키 '{key}'가 없습니다.", stmt.line)
+                    cur = container[key]
+                    if not isinstance(cur, (int, float)) or isinstance(cur, bool):
+                        raise LustTypeError(f"'{stmt.op}'는 숫자 값에만 사용할 수 있습니다.", stmt.line)
+                    container[key] = cur + delta
+                else:
+                    raise LustTypeError("증감 연산은 리스트 또는 딕셔너리 요소에만 가능합니다.", stmt.line)
             return
 
         if isinstance(stmt, TeaseStmt):
@@ -2019,8 +2473,7 @@ class Interpreter:
             return
 
         if isinstance(stmt, ContractDecl):
-            contract = LustContract(name=stmt.name, methods=stmt.methods)
-            env.define(stmt.name, contract, is_const=False)
+            env.define(stmt.name, LustContract(name=stmt.name, methods=stmt.methods), is_const=False)
             return
 
         if isinstance(stmt, CravePositionDecl):
@@ -2052,8 +2505,7 @@ class Interpreter:
                 c_obj = env.get(cname, stmt.line)
                 if not isinstance(c_obj, LustContract):
                     raise LustTypeError(
-                        f"'{cname}'은(는) 복종 가능한 contract가 아닙니다.",
-                        stmt.line,
+                        f"'{cname}'은(는) 복종 가능한 contract가 아닙니다.", stmt.line
                     )
                 contracts.append(c_obj)
 
@@ -2066,7 +2518,6 @@ class Interpreter:
                 is_dom=stmt.is_dom,
             )
 
-            # 메서드 등록 및 obey(오버라이드) 검증
             for mdecl in stmt.methods:
                 if mdecl.is_override:
                     parent_method = parent_role.find_method(mdecl.name) if parent_role else None
@@ -2092,7 +2543,6 @@ class Interpreter:
                     is_override=mdecl.is_override,
                 )
 
-            # submits_to로 지정한 contract 규약 이행 여부 검증
             for contract in contracts:
                 for sig in contract.methods:
                     found = role_obj.find_method(sig.name)
@@ -2137,6 +2587,13 @@ class Interpreter:
         if isinstance(expr, ListExpr):
             return [self.eval_expr(el, env) for el in expr.elements]
 
+        if isinstance(expr, DictExpr):
+            result: Dict[Any, Any] = {}
+            for k_expr, v_expr in expr.pairs:
+                k = ensure_dict_key(self.eval_expr(k_expr, env), expr.line)
+                result[k] = self.eval_expr(v_expr, env)
+            return result
+
         if isinstance(expr, VarExpr):
             return env.get(expr.name, expr.line)
 
@@ -2150,21 +2607,18 @@ class Interpreter:
                 raise LustTypeError("단항 '-'는 숫자에만 적용할 수 있습니다.", expr.line)
 
         if isinstance(expr, BinaryExpr):
-            # 단락 평가 (Short-circuit)
             if expr.op == "and":
                 left = self.eval_expr(expr.left, env)
                 return self.eval_expr(expr.right, env) if is_truthy(left) else left
             if expr.op == "or":
                 left = self.eval_expr(expr.left, env)
                 return left if is_truthy(left) else self.eval_expr(expr.right, env)
-
             left = self.eval_expr(expr.left, env)
             right = self.eval_expr(expr.right, env)
             return self._eval_binary(expr.op, left, right, expr.line)
 
         if isinstance(expr, CastExpr):
-            val = self.eval_expr(expr.expr, env)
-            return self._eval_cast(val, expr.target_type, expr.line)
+            return self._eval_cast(self.eval_expr(expr.expr, env), expr.target_type, expr.line)
 
         if isinstance(expr, MemberExpr):
             obj = self.eval_expr(expr.obj, env)
@@ -2172,6 +2626,11 @@ class Interpreter:
                 return obj.get_attr(expr.attr, self._current_class(), expr.line)
             if isinstance(obj, MasterProxy):
                 return obj.get_attr(expr.attr, expr.line)
+            if isinstance(obj, LustModule):
+                return obj.get_attr(expr.attr, expr.line)
+            builtin_member = self._resolve_builtin_member(obj, expr.attr, expr.line)
+            if builtin_member is not None:
+                return builtin_member
             if hasattr(obj, expr.attr) and not expr.attr.startswith("_"):
                 return getattr(obj, expr.attr)
             raise LustRuntimeError(
@@ -2182,7 +2641,6 @@ class Interpreter:
             val = self.eval_expr(expr.expr, env)
             if isinstance(val, LustPromise):
                 return val.await_result(expr.line)
-            # 프라미스 리스트를 kneel하면 모두 완료될 때까지 병렬 대기 (Promise.all 동작)
             if isinstance(val, list) and val and all(isinstance(item, LustPromise) for item in val):
                 return [item.await_result(expr.line) for item in val]
             return val
@@ -2190,12 +2648,17 @@ class Interpreter:
         if isinstance(expr, IndexExpr):
             obj = self.eval_expr(expr.obj, env)
             idx = self.eval_expr(expr.index, env)
-            if not isinstance(obj, (list, str)) or not isinstance(idx, int):
-                raise LustTypeError("인덱스 접근은 리스트/문자열과 정수 조합만 가능합니다.", expr.line)
-            try:
-                return obj[idx]
-            except IndexError:
-                raise LustRuntimeError(f"인덱스 범위를 벗어났습니다: {idx}", expr.line)
+            if isinstance(obj, dict):
+                key = ensure_dict_key(idx, expr.line)
+                if key not in obj:
+                    raise LustRuntimeError(f"딕셔너리에 키 '{key}'가 없습니다.", expr.line)
+                return obj[key]
+            if isinstance(obj, (list, str)) and isinstance(idx, int) and not isinstance(idx, bool):
+                try:
+                    return obj[idx]
+                except IndexError:
+                    raise LustRuntimeError(f"인덱스 범위를 벗어났습니다: {idx}", expr.line)
+            raise LustTypeError("인덱스 접근은 리스트/문자열(정수) 또는 딕셔너리(키)에만 가능합니다.", expr.line)
 
         if isinstance(expr, LeashExpr):
             self._require_raw("leash()", expr.line)
@@ -2241,7 +2704,6 @@ class Interpreter:
         if isinstance(callee, LustRole):
             inst = LustInstance(callee)
             stack = self._get_class_stack()
-            # 상위 dom부터 하위 sub 순서대로 필드 초기값 평가
             for role_cls in callee.lineage():
                 stack.append(role_cls)
                 try:
@@ -2254,11 +2716,15 @@ class Interpreter:
                     init_env.define("master", MasterProxy(inst, role_cls), is_const=True)
                     for fdecl in role_cls.field_decls:
                         val = self.eval_expr(fdecl.init, init_env)
-                        inst.fields[fdecl.name] = FieldSlot(
+                        slot = FieldSlot(
                             cell=VariableCell(value=val, is_const=fdecl.is_const),
                             visibility=fdecl.visibility,
                             owner=role_cls,
                         )
+                        if fdecl.visibility == "locked":
+                            inst.locked_fields[(role_cls, fdecl.name)] = slot
+                        else:
+                            inst.fields[fdecl.name] = slot
                 finally:
                     stack.pop()
 
@@ -2301,8 +2767,7 @@ class Interpreter:
                 parent_gag = self._get_gag_depth()
 
                 def async_method_runner() -> None:
-                    self._tls.gag_depth = parent_gag + (1 if is_gagged else 0)
-                    self._tls.raw_depth = 0
+                    self._reset_tls(gag_depth=parent_gag + (1 if is_gagged else 0))
                     stack = self._get_class_stack()
                     stack.append(method.owner_class)
                     try:
@@ -2311,16 +2776,13 @@ class Interpreter:
                     except _ClimaxSignal as sig:
                         promise._satisfy(sig.value)
                     except LustRuntimeError as exc:
-                        if is_blindfolded:
-                            promise._ruin(BlindfoldedError())
-                        else:
-                            promise._ruin(exc)
+                        promise._ruin(BlindfoldedError() if is_blindfolded else exc)
                     except Exception as exc:
                         promise._ruin(RuinedPromiseError(f"비동기 메서드 실행 중 오류: {exc}", line))
                     finally:
-                        stack.pop()
+                        self._reset_tls()
 
-                threading.Thread(target=async_method_runner, daemon=True).start()
+                self._submit_async(async_method_runner)
                 return promise
 
             stack = self._get_class_stack()
@@ -2354,9 +2816,6 @@ class Interpreter:
 
             is_gagged = "gag" in callee.decorators
             is_blindfolded = "blindfold" in callee.decorators
-            # 접근 권한(locked/intimate)은 "누가 호출했는가"가 아니라
-            # "이 함수가 어디서 선언되었는가"(렉시컬 role)를 기준으로 판정한다.
-            # (전역 함수가 role 메서드 안에서 호출되었다고 해서 권한을 물려받으면 안 된다.)
             lexical_cls = callee.closure.enclosing_class()
 
             if callee.is_async:
@@ -2364,8 +2823,7 @@ class Interpreter:
                 parent_gag = self._get_gag_depth()
 
                 def async_fn_runner() -> None:
-                    self._tls.gag_depth = parent_gag + (1 if is_gagged else 0)
-                    self._tls.raw_depth = 0
+                    self._reset_tls(gag_depth=parent_gag + (1 if is_gagged else 0))
                     stack = self._get_class_stack()
                     stack.append(lexical_cls)
                     try:
@@ -2377,21 +2835,17 @@ class Interpreter:
                     except _ClimaxSignal as sig:
                         promise._satisfy(sig.value)
                     except LustRuntimeError as exc:
-                        if is_blindfolded:
-                            promise._ruin(BlindfoldedError())
-                        else:
-                            promise._ruin(exc)
+                        promise._ruin(BlindfoldedError() if is_blindfolded else exc)
                     except Exception as exc:
                         promise._ruin(RuinedPromiseError(f"비동기 함수 실행 중 오류: {exc}", line))
                     finally:
-                        stack.pop()
+                        self._reset_tls()
 
-                threading.Thread(target=async_fn_runner, daemon=True).start()
+                self._submit_async(async_fn_runner)
                 return promise
 
             stack = self._get_class_stack()
             stack.append(lexical_cls)
-
             if is_gagged:
                 self._tls.gag_depth = self._get_gag_depth() + 1
 
@@ -2428,12 +2882,13 @@ class Interpreter:
             return left == right
         if op == "!=":
             return left != right
-
         if op == "+":
             if isinstance(left, str) and isinstance(right, str):
                 return left + right
             if isinstance(left, list) and isinstance(right, list):
                 return left + right
+            if isinstance(left, dict) and isinstance(right, dict):
+                return {**left, **right}
             if (
                 isinstance(left, (int, float))
                 and isinstance(right, (int, float))
@@ -2442,10 +2897,8 @@ class Interpreter:
             ):
                 return left + right
             raise LustTypeError(
-                "더하기(+)는 같은 타입(숫자/문자열/리스트)끼리만 가능합니다. roleplay_as를 사용해 보세요.",
-                line,
+                "더하기(+)는 같은 타입(숫자/문자열/리스트/딕셔너리)끼리만 가능합니다.", line
             )
-
         if op in ("-", "*", "/", "%", "<", "<=", ">", ">="):
             if (
                 isinstance(left, (int, float))
@@ -2474,7 +2927,6 @@ class Interpreter:
                 if op == ">=":
                     return left >= right
             raise LustTypeError(f"연산자 '{op}'는 숫자끼리만 사용할 수 있습니다.", line)
-
         raise LustRuntimeError(f"지원하지 않는 연산자입니다: '{op}'", line)
 
     def _eval_cast(self, val: Any, target: str, line: int) -> Any:
@@ -2490,379 +2942,136 @@ class Interpreter:
         if target == "Bool":
             return is_truthy(val)
         raise LustTypeError(
-            f"알 수 없는 roleplay_as 대상 타입입니다: '{target}' (String, Number, Bool 지원)",
-            line,
+            f"알 수 없는 roleplay_as 대상 타입입니다: '{target}' (String, Number, Bool 지원)", line
         )
 
 
 # =============================================================================
-# 7. 내장 데모 코드 및 CLI / REPL 실행기
+# 7. v2.0 업그레이드 종합 데모 및 CLI / REPL 실행기
 # =============================================================================
 
 DEMO_CODE = r"""
-// ============================================================
-// LustScript (.ah) 종합 시연 스크립트
-// ============================================================
+invite "std/math" as math
+invite "std/time" as clock
 
-@gag
-position silent_confession(msg) {
-    moan("이 로그는 재갈(@gag)이 물려 있어서 절대 출력되지 않습니다:", msg)
-    climax "음소거 상태 정상 완료"
-}
-
-@blindfold
-position secret_punishment() {
-    spank "절대 노출되면 안 되는 내부 오류"
-}
-
-position premature_test() {
-    climax "너무 일찍 끝남"
-    moan("이 줄은 도달할 수 없으므로 PrematureClimaxError가 발생합니다.")
-}
-
-foreplay {
-    moan("=== [1] 기본 문법, thrust 루프, safeword 탈출 ===")
-    chastity limit = 3
-    touch count = 1
-    touch active = hard
-
-    thrust (active) {
-        moan("현재 강도:", count)
-        count harder
-
-        tease (count > limit) {
-            moan("한계 도달! safeword로 루프를 중단합니다.")
-            safeword
-        }
-    }
-
-    moan("\n=== [2] chastity 상수 위반 감지 ===")
-    beg {
-        limit = 999
-    } punish (err) {
-        whimper("포착됨 ->", err)
-    }
-
-    moan("\n=== [3] 데코레이터(@gag, @blindfold) & PrematureClimaxError ===")
-    touch gag_result = silent_confession("들리나요?")
-    moan("@gag 함수 반환값:", gag_result)
-
-    beg {
-        secret_punishment()
-    } punish (err) {
-        whimper("@blindfold 포착 ->", err)
-    }
-
-    beg {
-        premature_test()
-    } punish (err) {
-        whimper("조기 종료 포착 ->", err)
-    }
-
-    moan("\n=== [4] 가상 raw 메모리, leash/yank 포인터, BarebackSegfault ===")
-    touch stamina = 100
-    raw {
-        touch ptr = leash(stamina)
-        yank(ptr) gentler
-        yank(ptr) gentler
-        moan("포인터로 직접 깎은 stamina:", stamina)
-
-        touch heap_ptr = stretch("뜨거운 힙 데이터")
-        moan("stretch 후 yank 결과:", yank(heap_ptr))
-        drain(heap_ptr)
-
-        beg {
-            moan(yank(heap_ptr))
-        } punish (err) {
-            whimper("Use-After-Free 포착 ->", err)
-        }
-
-        // maid() 시연을 위해 일부러 미해제 블록 1개 생성
-        touch temp_leak = stretch("치워야 할 흔적")
-    }
-    maid()
-
-    moan("\n=== [5] 멀티스레드 풀(orgy), 수갑(cuffs), 일회용 함수(one_night) ===")
-    touch guard = cuffs()
-    touch pool = orgy(3)
-    touch done_count = 0
-
-    touch i = 1
-    thrust (i <= 3) {
-        touch partner_id = i
-        pool.dispatch(one_night() -> {
-            guard.tie_up()
-            done_count harder
-            touch badge = partner_id roleplay_as String
-            moan("파트너 #" + badge + " 작업 완료 (누적 완료:", done_count, ")")
-            refractory(30)
-            guard.untie()
-        })
-        i harder
-    }
-    pool.finish()
-
-    whisper("디버그 로그: 메인 시연이 깔끔하게 종료되었습니다.")
-} aftercare
-
-// ============================================================
-// [6] 객체지향(dom role / sub / contract / submits_to / obey / master) 시연
-// ============================================================
-
-contract Obedience {
-    position serve(order)
-}
-
-dom role DomBase {
-    exposed touch house = "Velvet Manor"
-    intimate touch discipline_level = 10
-    locked touch dom_secret = "상위 dom만의 비밀"
-
-    position init(title) {
-        self.title = title
-    }
-
-    exposed position issue(order) {
-        moan("[DomBase:" + house + "] 명령 하달 ->", order)
-        climax "완료(" + order + ")"
-    }
-
-    exposed position reveal_dom_secret() {
-        climax dom_secret
+dom role DomVault {
+    locked touch secret = "상위 Dom의 진짜 비밀"
+    exposed position read_dom_secret() {
+        climax secret
     }
 }
 
-role Servant sub DomBase submits_to Obedience {
-    locked touch stamina = 100
-    intimate touch guard = cuffs()
-
-    obey position init(title, code_name) {
-        master.init(title)
-        self.code_name = code_name
+role SubVault sub DomVault {
+    // v2.0 버그 수정: 자식도 같은 이름의 locked 필드를 선언해도 부모 필드를 덮어쓰지 않음!
+    locked touch secret = "하위 Sub만의 독립 비밀"
+    exposed position read_sub_secret() {
+        climax secret
     }
+}
 
-    @gag
-    exposed position silent_check() {
-        moan("재갈(@gag) 때문에 이 메서드 출력은 음소거됩니다.")
-        climax "음소거 메서드 완료"
-    }
-
-    obey position issue(order) {
-        moan("[Servant:" + self.code_name + "] 지시를 받듭니다 (규율 강도:", discipline_level, ")")
-        climax master.issue(order)
-    }
-
-    exposed position serve(order) {
-        guard.tie_up()
-        touch res = self.issue(order)
-        raw {
-            touch ptr = leash(stamina)
-            yank(ptr) gentler
-        }
-        moan("[Servant:" + self.code_name + "] 처리 결과:", res, "/ 남은 stamina:", stamina)
-        guard.untie()
-        climax res
-    }
-
-    exposed position peek_parent_secret() {
-        climax dom_secret
-    }
+crave position async_double(n) {
+    refractory(40)
+    climax n * 2
 }
 
 foreplay {
-    moan("\n=== [6] 객체지향: dom/sub 상속, contract, obey, master, 접근 제어 ===")
-    touch worker = Servant("수습", "Luna")
-    worker.serve("차 준비")
-    moan("Servant @gag 메서드 반환:", worker.silent_check())
-    moan("DomBase 공개 메서드로 비밀 확인:", worker.reveal_dom_secret())
-
-    // 외부에서 locked / intimate 멤버 접근 시 BoundaryViolationError
+    moan("=== [1] v2.0 OOP 버그 수정: 상속 간 locked 필드 완전 격리 ===")
+    touch v = SubVault()
+    moan("부모 locked secret:", v.read_dom_secret())
+    moan("자식 locked secret:", v.read_sub_secret())
     beg {
-        moan(worker.stamina)
+        moan(v.secret)
     } punish (err) {
         whimper("외부 locked 접근 차단 ->", err)
     }
 
-    beg {
-        moan(worker.discipline_level)
-    } punish (err) {
-        whimper("외부 intimate 접근 차단 ->", err)
-    }
+    moan("\n=== [2] 딕셔너리({k: v}) & 컬렉션/문자열 내장 메서드 ===")
+    touch profile = {"name": "  luna  ", "score": 10, "tags": ["dom", "async"]}
+    profile["score"] harder
+    profile["name"] = profile["name"].trim().upper()
+    profile["tags"].push("dict")
+    moan("프로필 딕셔너리:", profile)
+    moan("키 목록:", profile.keys(), "/ 길이:", len(profile))
+    moan("병합 결과:", profile + {"active": hard})
 
-    // 자식(sub)에서 부모(dom)의 locked 필드 접근 시 BoundaryViolationError
-    beg {
-        worker.peek_parent_secret()
-    } punish (err) {
-        whimper("자식의 부모 locked 접근 차단 ->", err)
-    }
+    touch nums = [1, 2, 3, 4, 5]
+    touch evens_sq = nums.filter(one_night(x) -> x % 2 == 0).map(one_night(x) -> x * x)
+    touch total = nums.reduce(one_night(acc, x) -> acc + x, 0)
+    moan("짝수 제곱:", evens_sq, "/ 합계:", total, "/ join:", evens_sq.join(" + "))
 
-    // contract 규약 미이행 시 ContractBreachError
-    beg {
-        role Rebel sub DomBase submits_to Obedience {
-            exposed position ignore() {
-                moan("계약 따위 무시한다")
-            }
-        }
-    } punish (err) {
-        whimper("계약 위반 포착 ->", err)
-    }
+    moan("\n=== [3] 표준 모듈 invite (std/math, std/time) & 공용 비동기 풀 ===")
+    moan("PI 반올림:", math.round(math.PI, 4), "/ clamp(150, 0, 100):", math.clamp(150, 0, 100))
+    moan("현재 시각:", clock.format_iso())
 
-    // 부모에 없는 메서드에 obey 선언 시 DisobedienceError
-    beg {
-        role Confused sub DomBase {
-            obey position nonexistent() {
-                moan("없는 메서드 오버라이드")
-            }
-        }
-    } punish (err) {
-        whimper("잘못된 obey 포착 ->", err)
-    }
-} aftercare
+    touch jobs = [async_double(10), async_double(20), async_double(30)]
+    touch results = kneel jobs
+    moan("공용 풀 병렬 비동기 결과:", results)
 
-// ============================================================
-// [7] 비동기(crave / kneel) 및 Promise(aching / satisfied / ruined) 시연
-// ============================================================
-
-contract AsyncObedience {
-    crave position serve(order)
-}
-
-dom role AsyncDomBase {
-    crave exposed position issue(order) {
-        refractory(100)
-        climax "승인완료(" + order + ")"
-    }
-}
-
-role AsyncServant sub AsyncDomBase submits_to AsyncObedience {
-    locked touch stamina = 100
-    intimate touch guard = cuffs()
-
-    position init(code_name) {
-        self.code_name = code_name
-    }
-
-    @gag
-    crave exposed position silent_async() {
-        refractory(40)
-        moan("재갈(@gag)이 물려 있어 비동기 작업 중에도 이 로그는 숨겨집니다.")
-        climax "조용히 충족됨"
-    }
-
-    crave exposed position serve(order) {
-        guard.tie_up()
-        beg {
-            tease (order == "금지된 명령") {
-                spank "규율 위반 명령은 수행할 수 없습니다"
-            }
-            touch res = kneel master.issue(order)
-            raw {
-                touch ptr = leash(stamina)
-                yank(ptr) gentler
-            }
-            moan("[AsyncServant:" + self.code_name + "] 비동기 처리 완료:", res, "/ 남은 stamina:", stamina)
-            guard.untie()
-            climax res
-        } punish (err) {
-            guard.untie()
-            spank err
-        }
-    }
-}
-
-crave position brew_elixir(label, delay_ms) {
-    refractory(delay_ms)
-    climax label + " 준비 완료"
-}
-
-foreplay {
-    moan("\n=== [7] 비동기: crave / kneel / aching·satisfied·ruined ===")
-
-    // 1) 병렬 실행과 aching -> satisfied 상태 전이
-    touch p1 = brew_elixir("벨벳 와인", 120)
-    touch p2 = brew_elixir("다크 에스프레소", 80)
-    moan("호출 직후 프라미스 상태:", p1.status, "/", p2.status)
-
-    // 프라미스 리스트를 kneel하면 동시에 모두 완료될 때까지 대기
-    touch drinks = kneel [p1, p2]
-    moan("병렬 kneel 결과:", drinks)
-    moan("완료 후 프라미스 상태:", p1.status, "/", p2.status)
-
-    // 2) .then() 체이닝
-    touch chained = brew_elixir("시그니처 칵테일", 60).then(one_night(msg) -> msg + " -> 서빙됨")
-    moan("then 체이닝 결과:", kneel chained)
-
-    // 3) 객체지향 + 비동기 + cuffs + raw 포인터 + @gag 통합
-    touch maid_bot = AsyncServant("Noir")
-    touch job_a = maid_bot.serve("촛불 점화")
-    touch job_b = maid_bot.serve("음악 재생")
-    moan("AsyncServant 병렬 완료:", kneel [job_a, job_b])
-    moan("AsyncServant @gag 비동기 반환:", kneel maid_bot.silent_async())
-
-    // 4) 실패 시 ruined 상태 전이 및 beg/punish·on_ruin 처리
-    touch bad_job = maid_bot.serve("금지된 명령")
-    beg {
-        kneel bad_job
-    } punish (err) {
-        whimper("ruined 프라미스 포착 ->", err, "/ 상태:", bad_job.status)
-    }
-
-    touch recovered = maid_bot.serve("금지된 명령").on_ruin(one_night(e) -> "복구됨(" + e + ")")
-    moan("on_ruin 복구 결과:", kneel recovered)
-
-    // 5) contract의 crave 비동기 규약을 일반 동기 메서드로 구현 시 ContractBreachError
-    beg {
-        role LazyServant sub AsyncDomBase submits_to AsyncObedience {
-            exposed position serve(order) {
-                climax "동기 메서드라 규약 위반"
-            }
-        }
-    } punish (err) {
-        whimper("비동기 계약 위반 포착 ->", err)
-    }
-} aftercare
-"""
-
-WARNING_DEMO_CODE = r"""
-// aftercare 누락 및 메모리 미해제 경고 시연
-foreplay {
-    moan("\n=== [8] 경고(NoAftercareWarning / StickyLeakWarning) 시연 ===")
+    moan("\n=== [4] raw 메모리 + maid() + 포인터 ===")
+    touch hp = 50
     raw {
-        touch forgotten = stretch("drain하지 않고 방치한 메모리")
+        touch p = leash(hp)
+        yank(p) gentler
+        touch h = stretch({"msg": "힙 속 딕셔너리"})
+        moan("포인터 hp:", hp, "/ 힙 데이터:", yank(h))
+        drain(h)
     }
-}
+} aftercare
 """
+
+
+def run_module_file_demo(interp: Interpreter) -> None:
+    """임시 .ah 파일을 만들어 파일 모듈 invite 및 순환 참조 감지를 시연합니다."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        (tmp_path / "helper.ah").write_text(
+            'chastity GREETING = "외부 모듈에서 초대됨"\n'
+            'position fancy(name) { climax GREETING + " -> " + name.upper() }\n',
+            encoding="utf-8",
+        )
+        (tmp_path / "cycle_a.ah").write_text('invite "cycle_b.ah"\n', encoding="utf-8")
+        (tmp_path / "cycle_b.ah").write_text('invite "cycle_a.ah"\n', encoding="utf-8")
+        main_ah = tmp_path / "main.ah"
+        main_ah.write_text(
+            'invite "helper" as helper\n'
+            'foreplay {\n'
+            '    moan("\\n=== [5] 외부 .ah 파일 모듈 invite & 순환 참조 감지 ===")\n'
+            '    moan(helper.fancy("velvet"))\n'
+            '    beg {\n'
+            '        invite "cycle_a"\n'
+            '    } punish (err) {\n'
+            '        whimper("순환 invite 차단 ->", err)\n'
+            '    }\n'
+            '} aftercare\n',
+            encoding="utf-8",
+        )
+        interp.run(main_ah.read_text(encoding="utf-8"), file_path=main_ah)
 
 
 def run_repl() -> None:
-    """대화형 LustScript REPL을 실행합니다."""
+    """문자열/주석을 무시하는 정확한 중괄호 카운터가 적용된 대화형 REPL."""
     interp = Interpreter(debug=True)
-    print("LustScript (.ah) Interactive REPL")
+    print("LustScript (.ah) v2.0 Interactive REPL")
     print("종료하려면 'exit' 또는 'quit'을 입력하세요.\n")
 
     buffer: List[str] = []
-    brace_depth = 0
 
     while True:
         try:
-            prompt = "... " if brace_depth > 0 else "ah> "
+            prompt = "... " if buffer else "ah> "
             line = input(prompt)
         except (EOFError, KeyboardInterrupt):
             print("\nREPL을 종료합니다.")
             break
 
-        stripped = line.strip()
-        if brace_depth == 0 and stripped in ("exit", "quit"):
+        if not buffer and line.strip() in ("exit", "quit"):
             print("뒤처리 완료. REPL을 종료합니다.")
             break
 
         buffer.append(line)
-        brace_depth += line.count("{") - line.count("}")
-
-        if brace_depth <= 0:
-            code = "\n".join(buffer)
+        code = "\n".join(buffer)
+        if count_brace_balance(code) <= 0:
             buffer.clear()
-            brace_depth = 0
             if not code.strip():
                 continue
             try:
@@ -2872,7 +3081,7 @@ def run_repl() -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="LustScript (.ah) 파이썬 인터프리터")
+    parser = argparse.ArgumentParser(description="LustScript (.ah) v2.0 파이썬 인터프리터")
     parser.add_argument("file", nargs="?", help="실행할 .ah 소스 파일 경로")
     parser.add_argument("--repl", action="store_true", help="대화형 REPL 모드 시작")
     parser.add_argument("--quiet", action="store_true", help="whisper 디버그 로그 비활성화")
@@ -2883,27 +3092,26 @@ def main() -> None:
         return
 
     if args.file:
+        path = Path(args.file)
         try:
-            with open(args.file, "r", encoding="utf-8") as f:
-                source = f.read()
+            source = path.read_text(encoding="utf-8")
         except OSError as err:
             print(f"파일을 읽을 수 없습니다: {err}", file=sys.stderr)
             sys.exit(1)
 
         interp = Interpreter(debug=not args.quiet)
         try:
-            interp.run(source)
+            interp.run(source, file_path=path)
         except LustError as err:
             print(err, file=sys.stderr)
             sys.exit(1)
         return
 
-    # 인자가 없으면 내장 종합 데모 실행
-    print("인자가 지정되지 않아 LustScript 내장 종합 데모를 실행합니다.\n")
+    print("인자가 지정되지 않아 LustScript v2.0 내장 종합 데모를 실행합니다.\n")
     interp = Interpreter(debug=not args.quiet)
     try:
         interp.run(DEMO_CODE)
-        interp.run(WARNING_DEMO_CODE)
+        run_module_file_demo(interp)
     except LustError as err:
         print(err, file=sys.stderr)
         sys.exit(1)

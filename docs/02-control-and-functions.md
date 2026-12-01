@@ -73,6 +73,39 @@ foreplay {
 } aftercare
 ```
 
+### 정수 범위 표현식: `edging` / `all_the_way` / `pace`
+숫자 횟수 반복이나 연속된 정수 리스트 생성을 위해 두 가지 범위 연산자와 선택적 보폭 지정자(`pace`)를 제공합니다. 범위 표현식은 일반 **리스트(`List`)**로 평가되므로 `caress` 순회는 물론 변수 대입과 리스트 메서드 체이닝에도 바로 사용할 수 있습니다.
+
+| 문법 | 의미 | 예시 | 결과 |
+| --- | --- | --- | --- |
+| `start edging end` | 끝값 **직전까지** 애태우기 (`[start, end)`, `start..end`) | `0 edging 5` | `[0, 1, 2, 3, 4]` |
+| `start all_the_way end` | 끝값까지 **끝까지 포함** (`[start, end]`, `start..=end`) | `1 all_the_way 5` | `[1, 2, 3, 4, 5]` |
+| `... pace step` | 증감 보폭 지정 (0이 아닌 정수, 음수 역순 가능) | `5 all_the_way 1 pace -1` | `[5, 4, 3, 2, 1]` |
+
+- `start`, `end`, `pace` 값은 모두 **정수(불리언 제외)**여야 합니다(`LustTypeError`). `pace 0`은 `LustRuntimeError`가 발생합니다.
+- 기본 보폭은 `+1`이므로 `pace` 없이 `5 edging 0`처럼 시작값이 끝값보다 크면 빈 리스트 `[]`가 됩니다.
+- 메모리 보호를 위해 최대 **100,000개**까지만 생성할 수 있으며, 초과 시 **`TooDeepError`**가 발생합니다.
+
+```lustscript
+foreplay {
+    // 0, 1, 2, 3, 4 (5 직전까지)
+    caress i in 0 edging 5 {
+        moan(i)
+    }
+
+    // 1, 2, 3, 4, 5 (5까지 포함)
+    caress n in 1 all_the_way 5 {
+        moan("단계:", n)
+    }
+
+    // 보폭(pace) & 역순 & 리스트 메서드 체이닝
+    touch odds = 1 edging 10 pace 2                      // [1, 3, 5, 7, 9]
+    touch countdown = 5 all_the_way 1 pace -1            // [5, 4, 3, 2, 1]
+    touch squares = (1 all_the_way 5).dress_up(one_night(x) -> x * x)
+    moan(odds, countdown, squares)
+} aftercare
+```
+
 ---
 
 ## 3. 함수와 반환: `position` / `climax`

@@ -18,7 +18,7 @@ LustScript (.ah) Interpreter v2.1 (Full-Immersion Edition)
             peel, gag_text, tease_repeat, depth
   - 전용 예외: TooDeepError, DryPullOutError, HardLimitError, TabooKeyError, ChastityViolationError
 - 제어문: tease / rough, thrust (무한루프 시 IgnoredSafewordException),
-          caress [i,] x in iterable { ... }, deeper, safeword
+          caress [i,] x in iterable { ... }, 범위 표현식(edging / all_the_way / pace), deeper, safeword
 - 증감 연산: harder (++), gentler (--)
 - 함수/클로저: position, climax (도달 불가 코드 감지 시 PrematureClimaxError), one_night (람다)
 - 데코레이터: @gag (moan 음소거), @blindfold (에러 위치 및 원인 은폐)
@@ -88,7 +88,7 @@ class LustTypeError(LustRuntimeError):
 
 
 class TooDeepError(LustRuntimeError):
-    """리스트나 문자열의 인덱스 깊이를 초과해 접근하려 할 때 발생."""
+    """리스트나 문자열의 인덱스 깊이를 초과하거나 범위 크기가 상한을 넘을 때 발생."""
 
 
 class DryPullOutError(LustRuntimeError):
@@ -196,6 +196,9 @@ KEYWORDS = {
     "thrust": "THRUST",
     "caress": "CARESS",
     "in": "IN",
+    "edging": "EDGING",
+    "all_the_way": "ALL_THE_WAY",
+    "pace": "PACE",
     "deeper": "DEEPER",
     "safeword": "SAFEWORD",
     "harder": "HARDER",
@@ -674,6 +677,15 @@ class BinaryExpr:
     op: str
     left: Any
     right: Any
+    line: int
+
+
+@dataclass
+class RangeExpr:
+    start: Any
+    end: Any
+    step: Optional[Any]
+    inclusive: bool
     line: int
 
 
@@ -1157,11 +1169,23 @@ class Parser:
         return expr
 
     def _parse_comparison(self) -> Any:
-        expr = self._parse_term()
+        expr = self._parse_range()
         while self._match("LT", "LTE", "GT", "GTE"):
             op_tok = self._previous()
-            right = self._parse_term()
+            right = self._parse_range()
             expr = BinaryExpr(op_tok.value, expr, right, op_tok.line)
+        return expr
+
+    def _parse_range(self) -> Any:
+        expr = self._parse_term()
+        if self._match("EDGING", "ALL_THE_WAY"):
+            op_tok = self._previous()
+            inclusive = op_tok.kind == "ALL_THE_WAY"
+            end = self._parse_term()
+            step: Optional[Any] = None
+            if self._match("PACE"):
+                step = self._parse_term()
+            return RangeExpr(expr, end, step, inclusive, op_tok.line)
         return expr
 
     def _parse_term(self) -> Any:
@@ -2052,6 +2076,7 @@ class Interpreter:
     """AST를 순회하며 LustScript 코드를 실행합니다."""
 
     MAX_THRUST_ITERATIONS = 10_000
+    MAX_RANGE_SIZE = 100_000
 
     def __init__(self, debug: bool = True, async_workers: int = 64) -> None:
         self.debug = debug
@@ -2898,6 +2923,27 @@ class Interpreter:
             right = self.eval_expr(expr.right, env)
             return self._eval_binary(expr.op, left, right, expr.line)
 
+        if isinstance(expr, RangeExpr):
+            start = self.eval_expr(expr.start, env)
+            end = self.eval_expr(expr.end, env)
+            step = self.eval_expr(expr.step, env) if expr.step is not None else 1
+            if isinstance(start, bool) or not isinstance(start, int):
+                raise LustTypeError("범위 시작값은 정수여야 합니다.", expr.line)
+            if isinstance(end, bool) or not isinstance(end, int):
+                raise LustTypeError("범위 끝값은 정수여야 합니다.", expr.line)
+            if isinstance(step, bool) or not isinstance(step, int):
+                raise LustTypeError("범위 보폭(pace)은 정수여야 합니다.", expr.line)
+            if step == 0:
+                raise LustRuntimeError("범위 보폭(pace)은 0이 될 수 없습니다.", expr.line)
+            stop = (end + 1 if step > 0 else end - 1) if expr.inclusive else end
+            py_range = range(start, stop, step)
+            if len(py_range) > self.MAX_RANGE_SIZE:
+                raise TooDeepError(
+                    f"범위가 너무 깊습니다: {len(py_range)}개 (최대 {self.MAX_RANGE_SIZE}개까지 허용).",
+                    expr.line,
+                )
+            return LustList(py_range)
+
         if isinstance(expr, CastExpr):
             return self._eval_cast(self.eval_expr(expr.expr, env), expr.target_type, expr.line)
 
@@ -3305,11 +3351,18 @@ foreplay {
     moan("gag_text:", "velvet secret".gag_text("읍"))
     moan("entangle 병합:", profile.entangle({"active": hard}))
 
-    touch nums = [1, 2, 3, 4, 5]
+    touch nums = 1 all_the_way 5
     touch edged = nums.edge()
     touch evens_sq = nums.seduce(one_night(x) -> x % 2 == 0).dress_up(one_night(x) -> x * x)
     touch total = nums.climax_into(one_night(acc, x) -> acc + x, 0)
-    moan("원본:", nums, "/ edge():", edged, "/ 짝수 제곱:", evens_sq, "/ 합계:", total, "/ 묶기:", evens_sq.tie_together(" + "))
+    moan("원본(1 all_the_way 5):", nums, "/ edge():", edged, "/ 짝수 제곱:", evens_sq, "/ 합계:", total, "/ 묶기:", evens_sq.tie_together(" + "))
+    moan("범위 표현식 -> 0 edging 5:", 0 edging 5, "/ 역순 pace -1:", 5 all_the_way 1 pace -1)
+
+    touch range_sum = 0
+    caress n in 1 edging 10 pace 2 {
+        range_sum = range_sum + n
+    }
+    moan("1 edging 10 pace 2 홀수 합:", range_sum)
 
     moan("caress 딕셔너리 순회:")
     caress k, val in profile.confess(one_night(k, val) -> k != "tags") {

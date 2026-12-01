@@ -261,7 +261,7 @@
         },
         {
           "name": "keyword.operator.word.lustscript",
-          "match": "\\b(harder|gentler|roleplay_as|and|or|not)\\b"
+          "match": "\\b(harder|gentler|edging|all_the_way|pace|roleplay_as|and|or|not)\\b"
         }
       ]
     },

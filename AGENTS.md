@@ -45,8 +45,8 @@ python LustScript.py --repl             # 대화형 REPL
    - `.` 메서드 체이닝은 여러 줄에 걸쳐 쓸 수 있습니다.
 6. **`aftercare` 생략 금지**: `foreplay { ... } aftercare`로 닫아야 합니다(생략 시 `NoAftercareWarning`).
 7. **`raw` 블록 외부 저수준 호출 금지**: `leash`, `yank`, `stretch`, `drain`은 반드시 `raw { ... }` 안에서만 호출하세요(`RawRequiredError`). `stretch()`로 할당한 힙은 `drain(ptr)` 또는 `maid()`로 정리해야 합니다(누락 시 `StickyLeakWarning`).
-8. **예약어를 식별자로 사용 금지**: 아래 42개 키워드는 변수·함수·필드 이름으로 쓸 수 없습니다(`LustSyntaxError`).
-   > `foreplay`, `aftercare`, `touch`, `chastity`, `hard`, `soft`, `dry`, `tease`, `rough`, `thrust`, `caress`, `in`, `deeper`, `safeword`, `harder`, `gentler`, `position`, `climax`, `one_night`, `beg`, `punish`, `spank`, `raw`, `leash`, `yank`, `roleplay_as`, `role`, `dom`, `sub`, `contract`, `submits_to`, `obey`, `exposed`, `intimate`, `locked`, `crave`, `kneel`, `invite`, `as`, `and`, `or`, `not`
+8. **예약어를 식별자로 사용 금지**: 아래 45개 키워드는 변수·함수·필드 이름으로 쓸 수 없습니다(`LustSyntaxError`).
+   > `foreplay`, `aftercare`, `touch`, `chastity`, `hard`, `soft`, `dry`, `tease`, `rough`, `thrust`, `caress`, `in`, `edging`, `all_the_way`, `pace`, `deeper`, `safeword`, `harder`, `gentler`, `position`, `climax`, `one_night`, `beg`, `punish`, `spank`, `raw`, `leash`, `yank`, `roleplay_as`, `role`, `dom`, `sub`, `contract`, `submits_to`, `obey`, `exposed`, `intimate`, `locked`, `crave`, `kneel`, `invite`, `as`, `and`, `or`, `not`
 9. **딕셔너리 안전 규칙**: 없는 키에 `d[k]` 접근/증감/`unfasten(k)` 시 `HardLimitError`가 발생합니다(안전 조회는 `d.peek(k, default)` 또는 `d.into(k)`). 키는 `String`/`Number`/`Bool`/`dry`만 허용됩니다(그 외 `TabooKeyError`).
 10. **정조대(`collar`) 주의**: `col.collar()`(인자 없음)는 **영구 잠금**이라 절대 풀 수 없습니다. 다시 풀려면 반드시 열쇠를 넘겨 `col.collar("key")` → `col.uncollar("key")`를 쓰세요(`hard`와 `1`은 다른 열쇠로 구분).
 
@@ -62,6 +62,7 @@ python LustScript.py --repl             # 대화형 REPL
   - `tease cond { ... } rough tease cond2 { ... } rough { ... }`
   - `thrust cond { ... }` (최대 10,000회 초과 시 `IgnoredSafewordException`)
   - `caress x in iter { ... }` / `caress a, b in iter { ... }` (List·String: `(idx, val)`, Dict: `(key, val)`)
+  - 정수 범위 표현식(`LustList` 생성, 최대 100,000개 초과 시 `TooDeepError`): `start edging end` (`[start, end)`), `start all_the_way end` (`[start, end]`), 선택 보폭 `... pace step` (정수 전용, `step == 0` 불가)
   - `deeper` (`continue`), `safeword` (`break`)
 - **함수 / 람다 / 데코레이터**:
   - `position fn(a, b) { climax a + b }` (기본 반환 `dry`)

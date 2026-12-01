@@ -80,8 +80,8 @@ const KEYWORDS = {
     label: 'caress',
     category: '제어문',
     detail: '순회 반복문 (for ... in)',
-    doc: 'List, String, Dict를 순회합니다. 변수를 2개 쓰면 List/String은 `(인덱스, 값)`, Dict는 `(키, 값)`으로 언패킹됩니다.',
-    example: 'caress idx, val in ["a", "b"] {\n    moan(idx, val)\n}',
+    doc: 'List, String, Dict 또는 숫자 범위(`edging` / `all_the_way`)를 순회합니다. 변수를 2개 쓰면 List/String은 `(인덱스, 값)`, Dict는 `(키, 값)`으로 언패킹됩니다.',
+    example: 'caress i in 0 edging 5 {\n    moan(i)\n}\ncaress idx, val in ["a", "b"] {\n    moan(idx, val)\n}',
   },
   in: {
     label: 'in',
@@ -89,6 +89,27 @@ const KEYWORDS = {
     detail: 'caress 반복 대상 지정자',
     doc: '`caress x in iterable { ... }` 구문에서 순회 대상을 지정합니다.',
     example: 'caress item in items {\n    moan(item)\n}',
+  },
+  edging: {
+    label: 'edging',
+    category: '연산자',
+    detail: '배타 정수 범위 연산자 [start, end) -> List',
+    doc: '`start`부터 `end` **직전까지** 애태우며 정수 리스트(`List`)를 생성합니다 (`start..end`). 선택적으로 `pace step`으로 보폭을 지정할 수 있으며 최대 100,000개까지 허용됩니다.',
+    example: 'caress i in 0 edging 5 {\n    moan(i)  // 0, 1, 2, 3, 4\n}\ntouch odds = 1 edging 10 pace 2',
+  },
+  all_the_way: {
+    label: 'all_the_way',
+    category: '연산자',
+    detail: '포함 정수 범위 연산자 [start, end] -> List',
+    doc: '`start`부터 `end` **끝까지 포함**하여 정수 리스트(`List`)를 생성합니다 (`start..=end`). 선택적으로 `pace step`으로 보폭(음수 역순 포함)을 지정할 수 있습니다.',
+    example: 'caress i in 1 all_the_way 5 {\n    moan(i)  // 1, 2, 3, 4, 5\n}\ntouch rev = 5 all_the_way 1 pace -1',
+  },
+  pace: {
+    label: 'pace',
+    category: '연산자',
+    detail: '범위 표현식 보폭(step) 지정자',
+    doc: '`edging` 또는 `all_the_way` 범위 표현식 뒤에 붙여 증가/감소 간격(0이 아닌 정수)을 지정합니다.',
+    example: 'caress i in 0 edging 10 pace 2 {\n    moan(i)\n}\ncaress n in 5 all_the_way 1 pace -1 {\n    moan(n)\n}',
   },
   deeper: {
     label: 'deeper',

@@ -52,6 +52,7 @@ foreplay {
 | 불리언 / Null | `true` / `false` / `null` | `hard` / `soft` / `dry` | |
 | 조건문 | `if` / `else if` / `else` | `tease` / `rough tease` / `rough` | |
 | 반복문 | `while` / `for ... in` | `thrust` / `caress ... in` | `thrust` 최대 10,000회 |
+| 숫자 범위 | `0..5` / `0..=5` / `step` | `0 edging 5` / `0 all_the_way 5` / `pace` | 정수 `List` 생성 (최대 100,000개) |
 | 흐름 제어 | `continue` / `break` | `deeper` / `safeword` | |
 | 증감 연산 | `x++` / `x--` | `x harder` / `x gentler` | 같은 줄에 작성 |
 | 함수 / 반환 | `def` / `return` | `position` / `climax` | 도달 불가 코드 시 에러 |
@@ -105,7 +106,7 @@ foreplay {
 - **스마트 자동완성 · 호버 설명 · 인자 힌트**: 마우스 호버 시 한글 문서/시그니처 표시, 경량 타입 추론 및 `invite` 모듈 별칭 인식으로 `.` 뒤 정확한 메서드 추천, 괄호 입력 시 매개변수 힌트 팝업
 - **실시간 진단 & Quick Fix**: 파이썬/JS 메서드(`.append()`, `.split()`, `len()` 등) 오용 감지 + 원클릭 자동 치환, `aftercare` 누락·`raw` 외부 호출·`climax` 뒤 도달 불가 코드·`chastity` 위반 사전 경고
 - **정의로 이동 (`F12`) & 아웃라인 (`Ctrl+Shift+O`)**: 파일 내 심볼 및 `invite` 로컬 `.ah` 모듈 탐색 지원
-- **코드 스니펫 & 전용 테마**: 13종 스니펫, **Velvet Manor Dark (LustScript)** 테마 및 `.ah` 보라색 하트 아이콘 제공
+- **코드 스니펫 & 전용 테마**: 15종 스니펫, **Velvet Manor Dark (LustScript)** 테마 및 `.ah` 보라색 하트 아이콘 제공
 
 ### 로컬 설치 방법
 

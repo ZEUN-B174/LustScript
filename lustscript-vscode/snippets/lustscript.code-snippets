@@ -33,6 +33,24 @@
     ],
     "description": "Iterate with index/key and value using caress"
   },
+  "Caress Exclusive Range Loop (edging)": {
+    "prefix": "edging",
+    "body": [
+      "caress ${1:i} in ${2:0} edging ${3:5} {",
+      "\t$0",
+      "}"
+    ],
+    "description": "For-range loop [start, end) using edging"
+  },
+  "Caress Inclusive Range Loop (all_the_way)": {
+    "prefix": "alltheway",
+    "body": [
+      "caress ${1:i} in ${2:1} all_the_way ${3:5} {",
+      "\t$0",
+      "}"
+    ],
+    "description": "For-range loop [start, end] using all_the_way"
+  },
   "Position Function": {
     "prefix": "position",
     "body": [

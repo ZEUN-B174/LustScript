@@ -364,6 +364,61 @@ function inferMethodReturnType(baseType, methodName, docInfo) {
   return null;
 }
 
+function isTopLevelRangeExpr(expr) {
+  let paren = 0;
+  let bracket = 0;
+  let brace = 0;
+  let inQuote = null;
+  let topLevel = '';
+
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (inQuote) {
+      if (ch === '\\') {
+        i++;
+        continue;
+      }
+      if (ch === inQuote) inQuote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      inQuote = ch;
+      continue;
+    }
+    if (ch === '(') {
+      paren++;
+      continue;
+    }
+    if (ch === ')') {
+      paren = Math.max(0, paren - 1);
+      continue;
+    }
+    if (ch === '[') {
+      bracket++;
+      continue;
+    }
+    if (ch === ']') {
+      bracket = Math.max(0, bracket - 1);
+      continue;
+    }
+    if (ch === '{') {
+      brace++;
+      continue;
+    }
+    if (ch === '}') {
+      brace = Math.max(0, brace - 1);
+      continue;
+    }
+    if (paren === 0 && bracket === 0 && brace === 0) {
+      topLevel += ch;
+    }
+  }
+
+  if (!/\b(edging|all_the_way)\b/.test(topLevel)) return false;
+  if (/(==|!=|<=|>=|<|>|&&|\|\|)|\b(and|or)\b/.test(topLevel)) return false;
+  return true;
+}
+
 function inferExpressionType(rawExpr, docInfo, offset, depth = 0) {
   if (!rawExpr || depth > 6) return null;
   const expr = stripOuterParens(rawExpr);
@@ -372,6 +427,9 @@ function inferExpressionType(rawExpr, docInfo, offset, depth = 0) {
   // Explicit cast: ... roleplay_as String|Number|Bool|List
   const castMatch = expr.match(/\broleplay_as\s+(String|Number|Bool|List)\s*$/);
   if (castMatch) return castMatch[1];
+
+  // Range expression: start edging end [pace step] | start all_the_way end [pace step] -> List
+  if (isTopLevelRangeExpr(expr)) return 'List';
 
   // Literals
   if ((expr.startsWith('"') && expr.endsWith('"')) || (expr.startsWith("'") && expr.endsWith("'"))) {
@@ -753,12 +811,13 @@ function analyzeDocument(text) {
     const closePos = openToClose.get(openPos) ?? masked.length;
     const v1 = m[1];
     const v2 = m[2];
+    const isRangeIter = isTopLevelRangeExpr(m[3].trim());
     const v1Start = masked.indexOf(v1, m.index + 'caress'.length);
     variables.push({
       name: v1,
       isConst: false,
       isLoopVar: true,
-      inferredType: null,
+      inferredType: isRangeIter ? 'Number' : null,
       initExpr: null,
       start: v1Start,
       end: v1Start + v1.length,
@@ -771,7 +830,7 @@ function analyzeDocument(text) {
         name: v2,
         isConst: false,
         isLoopVar: true,
-        inferredType: null,
+        inferredType: isRangeIter ? 'Number' : null,
         initExpr: null,
         start: v2Start,
         end: v2Start + v2.length,

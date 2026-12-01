@@ -1,16 +1,21 @@
 {
   "name": "lustscript-lang",
   "displayName": "LustScript (.ah) Language Support",
-  "description": "Syntax highlighting (v2.1 Full-Immersion), compact purple heart line-art icon, snippets, bracket matching, and Velvet Manor dark theme for LustScript (.ah).",
-  "version": "1.3.0",
+  "description": "Full language support for LustScript (.ah) v2.1: syntax highlighting, IntelliSense autocomplete, hover docs, signature help, live diagnostics with Quick Fix, Go to Definition, Outline, snippets, icon, and Velvet Manor dark theme.",
+  "version": "1.4.0",
   "publisher": "lustscript",
   "engines": {
     "vscode": "^1.70.0"
   },
+  "activationEvents": [
+    "onLanguage:lustscript"
+  ],
+  "main": "./extension.js",
   "categories": [
     "Programming Languages",
     "Snippets",
-    "Themes"
+    "Themes",
+    "Linters"
   ],
   "contributes": {
     "languages": [
@@ -50,6 +55,16 @@
         "uiTheme": "vs-dark",
         "path": "./themes/velvet-manor-color-theme.json"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "LustScript",
+      "properties": {
+        "lustscript.diagnostics.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable live static diagnostics and Quick Fixes for LustScript (.ah) files."
+        }
+      }
+    }
   }
 }

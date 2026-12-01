@@ -1,0 +1,1232 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vscode = require('vscode');
+const {
+  KEYWORDS,
+  SPECIAL_VARS,
+  CAST_TYPES,
+  DECORATORS,
+  BUILTINS,
+  METHODS_BY_TYPE,
+  STDLIB,
+  ALL_METHODS_BY_NAME,
+} = require('./languageData');
+const {
+  analyzeDocument,
+  inferExpressionType,
+  extractReceiverExpression,
+  findEnclosingRole,
+  resolveVariableAt,
+  getRoleMembers,
+  getCallContext,
+  isInRanges,
+} = require('./analyzer');
+
+const LANGUAGE_ID = 'lustscript';
+const DIAGNOSTIC_SOURCE = 'LustScript';
+const MAX_EXTERNAL_MODULE_BYTES = 256 * 1024;
+
+// Cache analyzed documents by URI + version
+const docCache = new Map();
+// Cache external .ah module analyses by absolute file path + mtimeMs
+const externalModuleCache = new Map();
+
+function getAnalysis(document) {
+  const key = document.uri.toString();
+  const cached = docCache.get(key);
+  if (cached && cached.version === document.version) {
+    return cached.info;
+  }
+  const info = analyzeDocument(document.getText());
+  docCache.set(key, { version: document.version, info });
+  return info;
+}
+
+function toVscodePosition(lineIndex, offset) {
+  const p = lineIndex.positionAt(offset);
+  return new vscode.Position(p.line, p.character);
+}
+
+function toVscodeRange(lineIndex, startOffset, endOffset) {
+  return new vscode.Range(
+    toVscodePosition(lineIndex, startOffset),
+    toVscodePosition(lineIndex, endOffset)
+  );
+}
+
+/**
+ * Resolves a local `invite "path"` module path relative to the current `.ah` file.
+ */
+function resolveLocalModuleFile(document, modulePath) {
+  if (!modulePath || STDLIB[modulePath]) return null;
+  if (document.uri.scheme !== 'file') return null;
+  const dir = path.dirname(document.uri.fsPath);
+  const direct = path.resolve(dir, modulePath);
+  if (fs.existsSync(direct) && fs.statSync(direct).isFile()) {
+    return direct;
+  }
+  if (!modulePath.endsWith('.ah')) {
+    const withExt = `${direct}.ah`;
+    if (fs.existsSync(withExt) && fs.statSync(withExt).isFile()) {
+      return withExt;
+    }
+  }
+  return null;
+}
+
+function getExternalModuleAnalysis(filePath) {
+  try {
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile() || stat.size > MAX_EXTERNAL_MODULE_BYTES) return null;
+    const cached = externalModuleCache.get(filePath);
+    if (cached && cached.mtimeMs === stat.mtimeMs) {
+      return cached.info;
+    }
+    const text = fs.readFileSync(filePath, 'utf8');
+    const info = analyzeDocument(text);
+    externalModuleCache.set(filePath, { mtimeMs: stat.mtimeMs, info });
+    return info;
+  } catch {
+    return null;
+  }
+}
+
+function buildMarkdownDoc(headerCode, detail, doc, example) {
+  const md = new vscode.MarkdownString();
+  md.isTrusted = false;
+  if (headerCode) {
+    md.appendCodeblock(headerCode, LANGUAGE_ID);
+  }
+  if (detail) {
+    md.appendMarkdown(`**${detail}**\n\n`);
+  }
+  if (doc) {
+    md.appendMarkdown(`${doc}\n`);
+  }
+  if (example) {
+    md.appendMarkdown('\n---\n');
+    md.appendCodeblock(example, LANGUAGE_ID);
+  }
+  return md;
+}
+
+function makeCallableSnippet(name, params, textAfterCursor) {
+  // Don't append parens if '(' already follows the cursor
+  if (/^\s*\(/.test(textAfterCursor || '')) {
+    return name;
+  }
+  if (!params || params.length === 0) {
+    return new vscode.SnippetString(`${name}()$0`);
+  }
+  return new vscode.SnippetString(`${name}($1)$0`);
+}
+
+function makeMethodCompletion(m, textAfterCursor, sortPrefix = '1') {
+  const item = new vscode.CompletionItem(
+    m.label,
+    m.isProperty ? vscode.CompletionItemKind.Property : vscode.CompletionItemKind.Method
+  );
+  item.detail = m.signature || m.detail;
+  item.documentation = buildMarkdownDoc(m.signature, m.detail, m.doc, m.example);
+  item.sortText = `${sortPrefix}_${m.label}`;
+  if (!m.isProperty) {
+    item.insertText = makeCallableSnippet(m.label, m.params, textAfterCursor);
+  }
+  return item;
+}
+
+function makeRoleFieldCompletion(f, sortPrefix = '0') {
+  const item = new vscode.CompletionItem(f.name, vscode.CompletionItemKind.Field);
+  const typeLabel = f.inferredType ? `: ${f.inferredType}` : '';
+  const modLabel = `${f.visibility} ${f.isConst ? 'chastity' : 'touch'}`;
+  item.detail = `(${f.declaredIn}) ${modLabel} ${f.name}${typeLabel}`;
+  item.documentation = buildMarkdownDoc(
+    `${modLabel} ${f.name}${f.initExpr ? ` = ${f.initExpr}` : ''}`,
+    `${f.declaredIn} 필드`,
+    f.isDynamic ? '`self`를 통해 동적으로 정의된 `exposed` 필드입니다.' : ''
+  );
+  item.sortText = `${sortPrefix}_0_${f.name}`;
+  return item;
+}
+
+function makeRoleMethodCompletion(m, textAfterCursor, sortPrefix = '0') {
+  const item = new vscode.CompletionItem(m.name, vscode.CompletionItemKind.Method);
+  const sig = `${m.isAsync ? 'crave ' : ''}position ${m.name}(${m.params.join(', ')})`;
+  item.detail = `(${m.declaredIn}) ${m.visibility} ${sig}`;
+  item.documentation = buildMarkdownDoc(sig, `${m.declaredIn} 메서드`, '');
+  item.sortText = `${sortPrefix}_1_${m.name}`;
+  item.insertText = makeCallableSnippet(m.name, m.params, textAfterCursor);
+  return item;
+}
+
+function makeExternalModuleCompletions(modInfo, modulePath, textAfterCursor) {
+  const items = [];
+  for (const fn of modInfo.functions) {
+    const item = new vscode.CompletionItem(fn.name, vscode.CompletionItemKind.Function);
+    const sig = `${fn.isAsync ? 'crave ' : ''}position ${fn.name}(${fn.params.join(', ')})`;
+    item.detail = `[${modulePath}] ${sig}`;
+    item.documentation = buildMarkdownDoc(sig, `모듈 '${modulePath}' 함수`, '');
+    item.insertText = makeCallableSnippet(fn.name, fn.params, textAfterCursor);
+    items.push(item);
+  }
+  for (const r of modInfo.roles) {
+    const item = new vscode.CompletionItem(r.name, vscode.CompletionItemKind.Class);
+    const sig = `${r.isDom ? 'dom ' : ''}role ${r.name}`;
+    item.detail = `[${modulePath}] ${sig}`;
+    item.documentation = buildMarkdownDoc(sig, `모듈 '${modulePath}' 클래스`, '');
+    items.push(item);
+  }
+  for (const c of modInfo.contracts) {
+    const item = new vscode.CompletionItem(c.name, vscode.CompletionItemKind.Interface);
+    item.detail = `[${modulePath}] contract ${c.name}`;
+    items.push(item);
+  }
+  for (const v of modInfo.variables) {
+    if (v.scopeStart !== 0) continue; // Only top-level exports
+    const item = new vscode.CompletionItem(
+      v.name,
+      v.isConst ? vscode.CompletionItemKind.Constant : vscode.CompletionItemKind.Variable
+    );
+    item.detail = `[${modulePath}] ${v.isConst ? 'chastity' : 'touch'} ${v.name}${v.inferredType ? `: ${v.inferredType}` : ''}`;
+    items.push(item);
+  }
+  return items;
+}
+
+function createCompletionProvider() {
+  return vscode.languages.registerCompletionItemProvider(
+    LANGUAGE_ID,
+    {
+      provideCompletionItems(document, position) {
+        const docInfo = getAnalysis(document);
+        const text = docInfo.text;
+        const offset = docInfo.lineIndex.offsetAt(position.line, position.character);
+
+        // Ignore inside comments
+        if (isInRanges(docInfo.commentRanges, offset, false)) {
+          return undefined;
+        }
+
+        const lineText = document.lineAt(position.line).text;
+        const beforeCursor = lineText.slice(0, position.character);
+        const afterCursor = lineText.slice(position.character);
+
+        // 1. Inside string literal: only offer module paths for `invite "..."`
+        const strRange = isInRanges(docInfo.stringRanges, offset, true);
+        if (strRange) {
+          if (/\binvite\s+["'][^"']*$/.test(beforeCursor)) {
+            const items = [];
+            for (const modName of Object.keys(STDLIB)) {
+              const item = new vscode.CompletionItem(modName, vscode.CompletionItemKind.Module);
+              item.detail = `표준 모듈 (기본 별칭: ${STDLIB[modName].defaultAlias})`;
+              item.documentation = new vscode.MarkdownString(STDLIB[modName].doc);
+              item.sortText = `0_${modName}`;
+              items.push(item);
+            }
+            // Local sibling .ah files
+            if (document.uri.scheme === 'file') {
+              try {
+                const dir = path.dirname(document.uri.fsPath);
+                const currentBase = path.basename(document.uri.fsPath);
+                for (const entry of fs.readdirSync(dir)) {
+                  if (entry.endsWith('.ah') && entry !== currentBase) {
+                    const stem = entry.slice(0, -3);
+                    const item = new vscode.CompletionItem(stem, vscode.CompletionItemKind.File);
+                    item.detail = `로컬 모듈 (${entry})`;
+                    item.sortText = `1_${stem}`;
+                    items.push(item);
+                  }
+                }
+              } catch {
+                // Ignore filesystem errors
+              }
+            }
+            return items;
+          }
+          return undefined;
+        }
+
+        // 2. Decorator completion after '@'
+        if (/@[A-Za-z0-9_]*$/.test(beforeCursor)) {
+          return Object.values(DECORATORS).map((d) => {
+            const item = new vscode.CompletionItem(d.label, vscode.CompletionItemKind.Event);
+            item.detail = d.detail;
+            item.documentation = buildMarkdownDoc(`@${d.label}`, d.detail, d.doc, d.example);
+            return item;
+          });
+        }
+
+        // 3. Cast type completion after `roleplay_as `
+        if (/\broleplay_as\s+[A-Za-z0-9_]*$/.test(beforeCursor)) {
+          return Object.values(CAST_TYPES).map((t) => {
+            const item = new vscode.CompletionItem(t.label, vscode.CompletionItemKind.TypeParameter);
+            item.detail = t.detail;
+            item.documentation = buildMarkdownDoc(`expr roleplay_as ${t.label}`, t.detail, t.doc);
+            return item;
+          });
+        }
+
+        // 4. Member completion after '.'
+        const memberMatch = beforeCursor.match(/\.([A-Za-z0-9_]*)$/);
+        if (memberMatch) {
+          const dotOffset = offset - memberMatch[0].length;
+          const receiverExpr = extractReceiverExpression(text, docInfo.masked, dotOffset);
+          const receiverType = inferExpressionType(receiverExpr, docInfo, dotOffset);
+
+          if (receiverType && receiverType.startsWith('module:')) {
+            const modPath = receiverType.slice('module:'.length);
+            if (STDLIB[modPath]) {
+              return STDLIB[modPath].members.map((m) => makeMethodCompletion(m, afterCursor, '0'));
+            }
+            const extFile = resolveLocalModuleFile(document, modPath);
+            if (extFile) {
+              const extInfo = getExternalModuleAnalysis(extFile);
+              if (extInfo) {
+                return makeExternalModuleCompletions(extInfo, modPath, afterCursor);
+              }
+            }
+          }
+
+          if (receiverType && receiverType.startsWith('role:')) {
+            const roleName = receiverType.slice('role:'.length);
+            const accessMode = receiverExpr === 'self' ? 'self' : 'external';
+            const { fields, methods } = getRoleMembers(docInfo, roleName, accessMode);
+            return [
+              ...fields.map((f) => makeRoleFieldCompletion(f, '0')),
+              ...methods.map((m) => makeRoleMethodCompletion(m, afterCursor, '0')),
+            ];
+          }
+
+          if (receiverType && receiverType.startsWith('master:')) {
+            const parentName = receiverType.slice('master:'.length);
+            const { methods } = getRoleMembers(docInfo, parentName, 'master');
+            return methods.map((m) => makeRoleMethodCompletion(m, afterCursor, '0'));
+          }
+
+          if (receiverType && METHODS_BY_TYPE[receiverType]) {
+            return METHODS_BY_TYPE[receiverType].map((m) => makeMethodCompletion(m, afterCursor, '0'));
+          }
+
+          // Unknown receiver type -> show all built-in methods (deduplicated with combined owners)
+          const fallbackItems = [];
+          for (const [name, list] of ALL_METHODS_BY_NAME.entries()) {
+            // Skip stdlib-only names when receiver is not a stdlib module
+            const nonStd = list.filter((x) => !x.owner.startsWith('std/'));
+            if (nonStd.length === 0) continue;
+            const primary = nonStd[0];
+            const owners = [...new Set(nonStd.map((x) => x.owner))].join(' / ');
+            const item = makeMethodCompletion(primary, afterCursor, '2');
+            item.detail = `[${owners}] ${primary.signature}`;
+            fallbackItems.push(item);
+          }
+          return fallbackItems;
+        }
+
+        // 5. General completions (scoped symbols + builtins + keywords + types)
+        const items = [];
+        const seen = new Set();
+
+        // 5a. Imports
+        for (const imp of docInfo.imports) {
+          if (!imp.alias || seen.has(imp.alias)) continue;
+          seen.add(imp.alias);
+          const item = new vscode.CompletionItem(imp.alias, vscode.CompletionItemKind.Module);
+          item.detail = `모듈 "${imp.modulePath}"`;
+          item.documentation = STDLIB[imp.modulePath]
+            ? new vscode.MarkdownString(STDLIB[imp.modulePath].doc)
+            : new vscode.MarkdownString(`외부 모듈 \`"${imp.modulePath}"\``);
+          item.sortText = `0_0_${imp.alias}`;
+          items.push(item);
+        }
+
+        // 5b. Visible local/global variables
+        for (const v of docInfo.variables) {
+          if (v.start > offset || offset < v.scopeStart || offset > v.scopeEnd) continue;
+          if (seen.has(v.name)) continue;
+          seen.add(v.name);
+          const item = new vscode.CompletionItem(
+            v.name,
+            v.isConst ? vscode.CompletionItemKind.Constant : vscode.CompletionItemKind.Variable
+          );
+          const typeTag = v.inferredType ? `: ${v.inferredType}` : '';
+          item.detail = `${v.isConst ? 'chastity' : v.isParam ? 'param' : 'touch'} ${v.name}${typeTag}`;
+          item.sortText = `0_1_${v.name}`;
+          items.push(item);
+        }
+
+        // 5c. User functions
+        for (const fn of docInfo.functions) {
+          if (seen.has(fn.name)) continue;
+          seen.add(fn.name);
+          const item = new vscode.CompletionItem(fn.name, vscode.CompletionItemKind.Function);
+          const sig = `${fn.isAsync ? 'crave ' : ''}position ${fn.name}(${fn.params.join(', ')})`;
+          item.detail = sig;
+          item.documentation = buildMarkdownDoc(sig, '사용자 정의 함수', '');
+          item.insertText = makeCallableSnippet(fn.name, fn.params, afterCursor);
+          item.sortText = `0_2_${fn.name}`;
+          items.push(item);
+        }
+
+        // 5d. User roles & contracts
+        for (const r of docInfo.roles) {
+          if (seen.has(r.name)) continue;
+          seen.add(r.name);
+          const item = new vscode.CompletionItem(r.name, vscode.CompletionItemKind.Class);
+          const initMethod = r.methods.find((m) => m.name === 'init');
+          const sig = `${r.isDom ? 'dom ' : ''}role ${r.name}${r.parentName ? ` sub ${r.parentName}` : ''}`;
+          item.detail = sig;
+          item.documentation = buildMarkdownDoc(
+            sig,
+            initMethod ? `생성자: ${r.name}(${initMethod.params.join(', ')})` : '클래스 (role)',
+            ''
+          );
+          item.sortText = `0_3_${r.name}`;
+          items.push(item);
+        }
+        for (const c of docInfo.contracts) {
+          if (seen.has(c.name)) continue;
+          seen.add(c.name);
+          const item = new vscode.CompletionItem(c.name, vscode.CompletionItemKind.Interface);
+          item.detail = `contract ${c.name}`;
+          item.sortText = `0_4_${c.name}`;
+          items.push(item);
+        }
+
+        // 5e. self / master & implicit role fields inside roles
+        const enclosingRole = findEnclosingRole(docInfo, offset);
+        if (enclosingRole) {
+          const { fields: roleFields } = getRoleMembers(docInfo, enclosingRole.name, 'self');
+          for (const f of roleFields) {
+            if (seen.has(f.name)) continue;
+            seen.add(f.name);
+            items.push(makeRoleFieldCompletion(f, '0_0'));
+          }
+          for (const key of Object.keys(SPECIAL_VARS)) {
+            if (key === 'master' && !enclosingRole.parentName) continue;
+            const sv = SPECIAL_VARS[key];
+            const item = new vscode.CompletionItem(sv.label, vscode.CompletionItemKind.Keyword);
+            item.detail = sv.detail;
+            item.documentation = buildMarkdownDoc(sv.label, sv.detail, sv.doc);
+            item.sortText = `0_0_${sv.label}`;
+            items.push(item);
+            seen.add(sv.label);
+          }
+        }
+
+        // 5f. Built-in functions
+        for (const b of Object.values(BUILTINS)) {
+          if (seen.has(b.label)) continue;
+          seen.add(b.label);
+          const item = new vscode.CompletionItem(b.label, vscode.CompletionItemKind.Function);
+          item.detail = b.signature;
+          item.documentation = buildMarkdownDoc(b.signature, b.detail, b.doc, b.example);
+          item.insertText = makeCallableSnippet(b.label, b.params, afterCursor);
+          item.sortText = `1_${b.label}`;
+          items.push(item);
+        }
+
+        // 5g. Cast types
+        for (const t of Object.values(CAST_TYPES)) {
+          if (seen.has(t.label)) continue;
+          seen.add(t.label);
+          const item = new vscode.CompletionItem(t.label, vscode.CompletionItemKind.TypeParameter);
+          item.detail = t.detail;
+          item.documentation = buildMarkdownDoc(t.label, t.detail, t.doc);
+          item.sortText = `2_${t.label}`;
+          items.push(item);
+        }
+
+        // 5h. Keywords
+        for (const kw of Object.values(KEYWORDS)) {
+          if (seen.has(kw.label)) continue;
+          seen.add(kw.label);
+          const isLit = kw.label === 'hard' || kw.label === 'soft' || kw.label === 'dry';
+          const item = new vscode.CompletionItem(
+            kw.label,
+            isLit ? vscode.CompletionItemKind.Constant : vscode.CompletionItemKind.Keyword
+          );
+          item.detail = `[${kw.category}] ${kw.detail}`;
+          item.documentation = buildMarkdownDoc(kw.label, kw.detail, kw.doc, kw.example);
+          item.sortText = `3_${kw.label}`;
+          items.push(item);
+        }
+
+        return items;
+      },
+    },
+    '.',
+    '@',
+    '"',
+    "'",
+    ' '
+  );
+}
+
+function createHoverProvider() {
+  return vscode.languages.registerHoverProvider(LANGUAGE_ID, {
+    provideHover(document, position) {
+      const docInfo = getAnalysis(document);
+      const offset = docInfo.lineIndex.offsetAt(position.line, position.character);
+
+      // Ignore inside comments
+      if (isInRanges(docInfo.commentRanges, offset, false)) {
+        return undefined;
+      }
+
+      // Hover on invite module path string
+      const strRange = isInRanges(docInfo.stringRanges, offset, true);
+      if (strRange) {
+        const imp = docInfo.imports.find((im) => offset >= im.pathStart && offset <= im.pathEnd);
+        if (imp) {
+          if (STDLIB[imp.modulePath]) {
+            const std = STDLIB[imp.modulePath];
+            const memberList = std.members.map((m) => `\`${m.label}\``).join(', ');
+            return new vscode.Hover(
+              buildMarkdownDoc(
+                `invite "${imp.modulePath}"${imp.alias ? ` as ${imp.alias}` : ''}`,
+                std.doc,
+                `제공 심볼 (${std.members.length}종): ${memberList}`
+              ),
+              toVscodeRange(docInfo.lineIndex, imp.pathStart, imp.pathEnd)
+            );
+          }
+          const resolvedFile = resolveLocalModuleFile(document, imp.modulePath);
+          return new vscode.Hover(
+            buildMarkdownDoc(
+              `invite "${imp.modulePath}"`,
+              resolvedFile ? `로컬 모듈: ${path.basename(resolvedFile)}` : '외부 모듈 (파일을 찾을 수 없음)',
+              resolvedFile ? `경로: \`${resolvedFile}\`` : '현재 파일 디렉터리에서 해당 `.ah` 파일을 찾지 못했습니다.'
+            ),
+            toVscodeRange(docInfo.lineIndex, imp.pathStart, imp.pathEnd)
+          );
+        }
+        return undefined;
+      }
+
+      const wordRange = document.getWordRangeAtPosition(position, /[A-Za-z_][A-Za-z0-9_]*/);
+      if (!wordRange) return undefined;
+      const word = document.getText(wordRange);
+      const wordStartOffset = docInfo.lineIndex.offsetAt(wordRange.start.line, wordRange.start.character);
+
+      // 1. Decorator hover (@gag, @blindfold)
+      if (wordStartOffset > 0 && docInfo.masked[wordStartOffset - 1] === '@') {
+        const dec = DECORATORS[word];
+        if (dec) {
+          return new vscode.Hover(
+            buildMarkdownDoc(`@${dec.label}`, dec.detail, dec.doc, dec.example),
+            wordRange
+          );
+        }
+        return undefined;
+      }
+
+      // 2. Member hover (after '.')
+      let prevIdx = wordStartOffset - 1;
+      while (prevIdx >= 0 && /[ \t]/.test(docInfo.masked[prevIdx])) prevIdx--;
+      if (prevIdx >= 0 && docInfo.masked[prevIdx] === '.') {
+        const receiverExpr = extractReceiverExpression(docInfo.text, docInfo.masked, prevIdx);
+        const receiverType = inferExpressionType(receiverExpr, docInfo, prevIdx);
+
+        // 2a. Stdlib module member
+        if (receiverType && receiverType.startsWith('module:')) {
+          const modPath = receiverType.slice('module:'.length);
+          if (STDLIB[modPath]) {
+            const m = STDLIB[modPath].members.find((x) => x.label === word);
+            if (m) {
+              return new vscode.Hover(
+                buildMarkdownDoc(`${modPath}.${m.signature}`, m.detail, m.doc, m.example),
+                wordRange
+              );
+            }
+          } else {
+            const extFile = resolveLocalModuleFile(document, modPath);
+            if (extFile) {
+              const extInfo = getExternalModuleAnalysis(extFile);
+              if (extInfo) {
+                const extFn = extInfo.functions.find((f) => f.name === word);
+                if (extFn) {
+                  const sig = `${extFn.isAsync ? 'crave ' : ''}position ${extFn.name}(${extFn.params.join(', ')})`;
+                  return new vscode.Hover(
+                    buildMarkdownDoc(sig, `모듈 "${modPath}" 함수`, ''),
+                    wordRange
+                  );
+                }
+                const extRole = extInfo.rolesByName.get(word);
+                if (extRole) {
+                  const sig = `${extRole.isDom ? 'dom ' : ''}role ${extRole.name}`;
+                  return new vscode.Hover(
+                    buildMarkdownDoc(sig, `모듈 "${modPath}" 클래스`, ''),
+                    wordRange
+                  );
+                }
+                const extVar = extInfo.variables.find((v) => v.name === word && v.scopeStart === 0);
+                if (extVar) {
+                  const sig = `${extVar.isConst ? 'chastity' : 'touch'} ${extVar.name}${extVar.inferredType ? `: ${extVar.inferredType}` : ''}`;
+                  return new vscode.Hover(
+                    buildMarkdownDoc(sig, `모듈 "${modPath}" 변수`, extVar.initExpr ? `초기값: \`${extVar.initExpr}\`` : ''),
+                    wordRange
+                  );
+                }
+              }
+            }
+          }
+        }
+
+        // 2b. Role / master member
+        if (receiverType && (receiverType.startsWith('role:') || receiverType.startsWith('master:'))) {
+          const isMaster = receiverType.startsWith('master:');
+          const roleName = receiverType.slice(isMaster ? 'master:'.length : 'role:'.length);
+          const accessMode = isMaster ? 'master' : receiverExpr === 'self' ? 'self' : 'external';
+          const { fields, methods } = getRoleMembers(docInfo, roleName, accessMode);
+
+          const method = methods.find((m) => m.name === word);
+          if (method) {
+            const sig = `${method.visibility} ${method.isAsync ? 'crave ' : ''}position ${method.name}(${method.params.join(', ')})`;
+            return new vscode.Hover(
+              buildMarkdownDoc(sig, `${method.declaredIn} 메서드`, ''),
+              wordRange
+            );
+          }
+          const field = fields.find((f) => f.name === word);
+          if (field) {
+            const sig = `${field.visibility} ${field.isConst ? 'chastity' : 'touch'} ${field.name}${field.inferredType ? `: ${field.inferredType}` : ''}`;
+            return new vscode.Hover(
+              buildMarkdownDoc(sig, `${field.declaredIn} 필드`, field.initExpr ? `초기값: \`${field.initExpr}\`` : ''),
+              wordRange
+            );
+          }
+        }
+
+        // 2c. Exact built-in type method
+        if (receiverType && METHODS_BY_TYPE[receiverType]) {
+          const m = METHODS_BY_TYPE[receiverType].find((x) => x.label === word);
+          if (m) {
+            return new vscode.Hover(
+              buildMarkdownDoc(`${receiverType}.${m.signature}`, m.detail, m.doc, m.example),
+              wordRange
+            );
+          }
+        }
+
+        // 2d. Fallback: look up method name across all known built-in types & stdlib
+        const matches = ALL_METHODS_BY_NAME.get(word);
+        if (matches && matches.length > 0) {
+          const md = new vscode.MarkdownString();
+          matches.forEach((m, idx) => {
+            if (idx > 0) md.appendMarkdown('\n---\n');
+            md.appendCodeblock(`${m.owner}.${m.signature}`, LANGUAGE_ID);
+            md.appendMarkdown(`**${m.detail}**\n\n${m.doc}\n`);
+            if (m.example) {
+              md.appendCodeblock(m.example, LANGUAGE_ID);
+            }
+          });
+          return new vscode.Hover(md, wordRange);
+        }
+
+        return undefined;
+      }
+
+      // 3. Built-in functions (including raw keyword forms leash / yank)
+      if (BUILTINS[word]) {
+        const b = BUILTINS[word];
+        return new vscode.Hover(
+          buildMarkdownDoc(b.signature, b.detail, b.doc, b.example),
+          wordRange
+        );
+      }
+
+      // 4. Keywords
+      if (KEYWORDS[word]) {
+        const kw = KEYWORDS[word];
+        return new vscode.Hover(
+          buildMarkdownDoc(`${kw.label}  // [${kw.category}]`, kw.detail, kw.doc, kw.example),
+          wordRange
+        );
+      }
+
+      // 5. Special variables (self, master) & cast types
+      if (SPECIAL_VARS[word]) {
+        const sv = SPECIAL_VARS[word];
+        const role = findEnclosingRole(docInfo, offset);
+        const extra =
+          role && word === 'self'
+            ? `\n\n현재 클래스: \`${role.name}\``
+            : role && word === 'master' && role.parentName
+              ? `\n\n부모 클래스: \`${role.parentName}\``
+              : '';
+        return new vscode.Hover(
+          buildMarkdownDoc(sv.label, sv.detail, sv.doc + extra),
+          wordRange
+        );
+      }
+      if (CAST_TYPES[word]) {
+        const ct = CAST_TYPES[word];
+        return new vscode.Hover(buildMarkdownDoc(ct.label, ct.detail, ct.doc), wordRange);
+      }
+
+      // 6. User-defined symbols in current file (imports, roles, contracts, functions, variables)
+      const imp = docInfo.imports.find((im) => im.alias === word);
+      if (imp) {
+        const std = STDLIB[imp.modulePath];
+        return new vscode.Hover(
+          buildMarkdownDoc(
+            `invite "${imp.modulePath}" as ${imp.alias}`,
+            std ? `표준 모듈 (${std.doc})` : '외부 모듈 (chastity)',
+            std ? `제공 심볼: ${std.members.map((m) => `\`${m.label}\``).join(', ')}` : ''
+          ),
+          wordRange
+        );
+      }
+
+      const role = docInfo.rolesByName.get(word);
+      if (role) {
+        const header =
+          `${role.isDom ? 'dom ' : ''}role ${role.name}` +
+          (role.parentName ? ` sub ${role.parentName}` : '') +
+          (role.contracts.length > 0 ? ` submits_to ${role.contracts.join(', ')}` : '');
+        const initM = role.methods.find((m) => m.name === 'init');
+        const details = [];
+        if (initM) details.push(`생성자: \`${role.name}(${initM.params.join(', ')})\``);
+        if (role.fields.length > 0) details.push(`필드: ${role.fields.map((f) => `\`${f.name}\``).join(', ')}`);
+        const nonInit = role.methods.filter((m) => m.name !== 'init');
+        if (nonInit.length > 0) details.push(`메서드: ${nonInit.map((m) => `\`${m.name}()\``).join(', ')}`);
+        return new vscode.Hover(
+          buildMarkdownDoc(header, role.isDom ? '상속 가능한 부모 클래스 (dom role)' : '클래스 (role)', details.join('\n\n')),
+          wordRange
+        );
+      }
+
+      const contract = docInfo.contractsByName.get(word);
+      if (contract) {
+        const sigs = contract.methods
+          .map((m) => `- \`${m.isAsync ? 'crave ' : ''}position ${m.name}(${m.params.join(', ')})\``)
+          .join('\n');
+        return new vscode.Hover(
+          buildMarkdownDoc(`contract ${contract.name}`, '계약 인터페이스 (contract)', sigs || '선언된 메서드 없음'),
+          wordRange
+        );
+      }
+
+      const fn = docInfo.functions.find((f) => f.name === word);
+      if (fn) {
+        const sig = `${fn.isAsync ? 'crave ' : ''}position ${fn.name}(${fn.params.join(', ')})`;
+        return new vscode.Hover(
+          buildMarkdownDoc(sig, fn.isAsync ? '비동기 함수 (LustPromise 반환)' : '사용자 정의 함수', ''),
+          wordRange
+        );
+      }
+
+      const variable = resolveVariableAt(docInfo, word, offset);
+      if (variable) {
+        const kindLabel = variable.isConst
+          ? 'chastity'
+          : variable.isParam
+            ? '매개변수'
+            : variable.isLoopVar
+              ? 'caress 루프 변수'
+              : 'touch';
+        const typeStr = variable.inferredType ? `: ${variable.inferredType}` : '';
+        return new vscode.Hover(
+          buildMarkdownDoc(
+            `${variable.isConst ? 'chastity' : 'touch'} ${variable.name}${typeStr}`,
+            kindLabel,
+            variable.initExpr ? `초기화: \`${variable.initExpr}\`` : ''
+          ),
+          wordRange
+        );
+      }
+
+      // Implicit role field access inside role method (e.g. `climax dom_note`)
+      const enclosingRoleHover = findEnclosingRole(docInfo, offset);
+      if (enclosingRoleHover) {
+        const { fields } = getRoleMembers(docInfo, enclosingRoleHover.name, 'self');
+        const field = fields.find((f) => f.name === word);
+        if (field) {
+          const sig = `${field.visibility} ${field.isConst ? 'chastity' : 'touch'} ${field.name}${field.inferredType ? `: ${field.inferredType}` : ''}`;
+          return new vscode.Hover(
+            buildMarkdownDoc(sig, `${field.declaredIn} 필드`, field.initExpr ? `초기값: \`${field.initExpr}\`` : ''),
+            wordRange
+          );
+        }
+      }
+
+      return undefined;
+    },
+  });
+}
+
+function toSignatureInfo(sigString, doc, params) {
+  const si = new vscode.SignatureInformation(sigString, new vscode.MarkdownString(doc || ''));
+  si.parameters = (params || []).map((p) => {
+    if (typeof p === 'string') {
+      return new vscode.ParameterInformation(p);
+    }
+    return new vscode.ParameterInformation(p.label, new vscode.MarkdownString(p.doc || ''));
+  });
+  return si;
+}
+
+function createSignatureHelpProvider() {
+  return vscode.languages.registerSignatureHelpProvider(
+    LANGUAGE_ID,
+    {
+      provideSignatureHelp(document, position) {
+        const docInfo = getAnalysis(document);
+        const offset = docInfo.lineIndex.offsetAt(position.line, position.character);
+        if (isInRanges(docInfo.commentRanges, offset, false)) return undefined;
+
+        const ctx = getCallContext(docInfo.text, docInfo, offset);
+        if (!ctx) return undefined;
+
+        const signatures = [];
+
+        if (ctx.isMember) {
+          const { receiverType, receiverExpr, calleeName } = ctx;
+
+          if (receiverType && receiverType.startsWith('module:')) {
+            const modPath = receiverType.slice('module:'.length);
+            if (STDLIB[modPath]) {
+              const m = STDLIB[modPath].members.find((x) => x.label === calleeName && !x.isProperty);
+              if (m) signatures.push(toSignatureInfo(`${modPath}.${m.signature}`, m.doc, m.params));
+            } else {
+              const extFile = resolveLocalModuleFile(document, modPath);
+              if (extFile) {
+                const extInfo = getExternalModuleAnalysis(extFile);
+                const extFn = extInfo && extInfo.functions.find((f) => f.name === calleeName);
+                if (extFn) {
+                  signatures.push(
+                    toSignatureInfo(
+                      `${extFn.name}(${extFn.params.join(', ')})`,
+                      `모듈 "${modPath}" 함수`,
+                      extFn.params
+                    )
+                  );
+                }
+              }
+            }
+          } else if (receiverType && (receiverType.startsWith('role:') || receiverType.startsWith('master:'))) {
+            const isMaster = receiverType.startsWith('master:');
+            const roleName = receiverType.slice(isMaster ? 'master:'.length : 'role:'.length);
+            const accessMode = isMaster ? 'master' : receiverExpr === 'self' ? 'self' : 'external';
+            const { methods } = getRoleMembers(docInfo, roleName, accessMode);
+            const m = methods.find((x) => x.name === calleeName);
+            if (m) {
+              signatures.push(
+                toSignatureInfo(
+                  `${m.declaredIn}.${m.name}(${m.params.join(', ')})`,
+                  `${m.visibility} ${m.isAsync ? 'crave ' : ''}메서드`,
+                  m.params
+                )
+              );
+            }
+          } else if (receiverType && METHODS_BY_TYPE[receiverType]) {
+            const m = METHODS_BY_TYPE[receiverType].find((x) => x.label === calleeName && !x.isProperty);
+            if (m) signatures.push(toSignatureInfo(`${receiverType}.${m.signature}`, m.doc, m.params));
+          } else {
+            const matches = ALL_METHODS_BY_NAME.get(calleeName) || [];
+            for (const m of matches) {
+              if (!m.isProperty) {
+                signatures.push(toSignatureInfo(`${m.owner}.${m.signature}`, m.doc, m.params));
+              }
+            }
+          }
+        } else {
+          const { calleeName } = ctx;
+          if (BUILTINS[calleeName]) {
+            const b = BUILTINS[calleeName];
+            signatures.push(toSignatureInfo(b.signature, b.doc, b.params));
+          } else {
+            const fn = docInfo.functions.find((f) => f.name === calleeName);
+            if (fn) {
+              signatures.push(
+                toSignatureInfo(
+                  `${fn.isAsync ? 'crave ' : ''}position ${fn.name}(${fn.params.join(', ')})`,
+                  fn.isAsync ? '비동기 함수 (LustPromise 반환)' : '사용자 정의 함수',
+                  fn.params
+                )
+              );
+            }
+            const role = docInfo.rolesByName.get(calleeName);
+            if (role) {
+              const initM = role.methods.find((m) => m.name === 'init');
+              const params = initM ? initM.params : [];
+              signatures.push(
+                toSignatureInfo(
+                  `${role.name}(${params.join(', ')}) -> ${role.name}`,
+                  initM ? `${role.name} 생성자 (init)` : `${role.name} 인스턴스 생성`,
+                  params
+                )
+              );
+            }
+          }
+        }
+
+        if (signatures.length === 0) return undefined;
+
+        const help = new vscode.SignatureHelp();
+        help.signatures = signatures;
+        help.activeSignature = 0;
+        const paramCount = signatures[0].parameters.length;
+        help.activeParameter = paramCount > 0 ? Math.min(ctx.activeParameter, paramCount - 1) : 0;
+        return help;
+      },
+    },
+    '(',
+    ','
+  );
+}
+
+function createDefinitionProvider() {
+  return vscode.languages.registerDefinitionProvider(LANGUAGE_ID, {
+    provideDefinition(document, position) {
+      const docInfo = getAnalysis(document);
+      const offset = docInfo.lineIndex.offsetAt(position.line, position.character);
+
+      if (isInRanges(docInfo.commentRanges, offset, false)) return undefined;
+
+      // 1. Go to local module file from `invite "path"`
+      const impPath = docInfo.imports.find((im) => offset >= im.pathStart && offset <= im.pathEnd);
+      if (impPath) {
+        const extFile = resolveLocalModuleFile(document, impPath.modulePath);
+        if (extFile) {
+          return new vscode.Location(vscode.Uri.file(extFile), new vscode.Position(0, 0));
+        }
+        return undefined;
+      }
+
+      const wordRange = document.getWordRangeAtPosition(position, /[A-Za-z_][A-Za-z0-9_]*/);
+      if (!wordRange) return undefined;
+      const word = document.getText(wordRange);
+      const wordStartOffset = docInfo.lineIndex.offsetAt(wordRange.start.line, wordRange.start.character);
+
+      // 2. Member definition (self.x / master.x / obj.x / mod.x)
+      let prevIdx = wordStartOffset - 1;
+      while (prevIdx >= 0 && /[ \t]/.test(docInfo.masked[prevIdx])) prevIdx--;
+      if (prevIdx >= 0 && docInfo.masked[prevIdx] === '.') {
+        const receiverExpr = extractReceiverExpression(docInfo.text, docInfo.masked, prevIdx);
+        const receiverType = inferExpressionType(receiverExpr, docInfo, prevIdx);
+
+        if (receiverType && (receiverType.startsWith('role:') || receiverType.startsWith('master:'))) {
+          const isMaster = receiverType.startsWith('master:');
+          const roleName = receiverType.slice(isMaster ? 'master:'.length : 'role:'.length);
+          const accessMode = isMaster ? 'master' : receiverExpr === 'self' ? 'self' : 'external';
+          const { fields, methods } = getRoleMembers(docInfo, roleName, accessMode);
+
+          const m = methods.find((x) => x.name === word);
+          if (m) {
+            return new vscode.Location(document.uri, toVscodeRange(docInfo.lineIndex, m.nameStart, m.nameEnd));
+          }
+          const f = fields.find((x) => x.name === word);
+          if (f) {
+            return new vscode.Location(document.uri, toVscodeRange(docInfo.lineIndex, f.start, f.end));
+          }
+        }
+
+        if (receiverType && receiverType.startsWith('module:')) {
+          const modPath = receiverType.slice('module:'.length);
+          const extFile = resolveLocalModuleFile(document, modPath);
+          if (extFile) {
+            const extInfo = getExternalModuleAnalysis(extFile);
+            if (extInfo) {
+              const extUri = vscode.Uri.file(extFile);
+              const extFn = extInfo.functions.find((f) => f.name === word);
+              if (extFn) {
+                return new vscode.Location(extUri, toVscodeRange(extInfo.lineIndex, extFn.nameStart, extFn.nameEnd));
+              }
+              const extRole = extInfo.rolesByName.get(word);
+              if (extRole) {
+                return new vscode.Location(extUri, toVscodeRange(extInfo.lineIndex, extRole.nameStart, extRole.nameEnd));
+              }
+              const extContract = extInfo.contractsByName.get(word);
+              if (extContract) {
+                return new vscode.Location(extUri, toVscodeRange(extInfo.lineIndex, extContract.nameStart, extContract.nameEnd));
+              }
+              const extVar = extInfo.variables.find((v) => v.name === word && v.scopeStart === 0);
+              if (extVar) {
+                return new vscode.Location(extUri, toVscodeRange(extInfo.lineIndex, extVar.start, extVar.end));
+              }
+            }
+          }
+        }
+        return undefined;
+      }
+
+      // 3. Same-file definitions
+      const role = docInfo.rolesByName.get(word);
+      if (role) {
+        return new vscode.Location(document.uri, toVscodeRange(docInfo.lineIndex, role.nameStart, role.nameEnd));
+      }
+      const contract = docInfo.contractsByName.get(word);
+      if (contract) {
+        return new vscode.Location(document.uri, toVscodeRange(docInfo.lineIndex, contract.nameStart, contract.nameEnd));
+      }
+      const fn = docInfo.functions.find((f) => f.name === word);
+      if (fn) {
+        return new vscode.Location(document.uri, toVscodeRange(docInfo.lineIndex, fn.nameStart, fn.nameEnd));
+      }
+      const imp = docInfo.imports.find((im) => im.alias === word);
+      if (imp) {
+        return new vscode.Location(document.uri, toVscodeRange(docInfo.lineIndex, imp.aliasStart, imp.aliasEnd));
+      }
+      const variable = resolveVariableAt(docInfo, word, offset);
+      if (variable) {
+        return new vscode.Location(document.uri, toVscodeRange(docInfo.lineIndex, variable.start, variable.end));
+      }
+
+      const enclosingRoleDef = findEnclosingRole(docInfo, offset);
+      if (enclosingRoleDef) {
+        const { fields } = getRoleMembers(docInfo, enclosingRoleDef.name, 'self');
+        const field = fields.find((f) => f.name === word);
+        if (field) {
+          return new vscode.Location(document.uri, toVscodeRange(docInfo.lineIndex, field.start, field.end));
+        }
+      }
+
+      return undefined;
+    },
+  });
+}
+
+function createDocumentSymbolProvider() {
+  return vscode.languages.registerDocumentSymbolProvider(LANGUAGE_ID, {
+    provideDocumentSymbols(document) {
+      const docInfo = getAnalysis(document);
+      const { lineIndex } = docInfo;
+      const symbols = [];
+
+      // Roles with child fields & methods
+      for (const r of docInfo.roles) {
+        const range = toVscodeRange(lineIndex, r.start, r.end);
+        const selRange = toVscodeRange(lineIndex, r.nameStart, r.nameEnd);
+        const detail = `${r.isDom ? 'dom role' : 'role'}${r.parentName ? ` sub ${r.parentName}` : ''}`;
+        const sym = new vscode.DocumentSymbol(r.name, detail, vscode.SymbolKind.Class, range, selRange);
+
+        for (const f of r.fields) {
+          if (f.isDynamic) continue;
+          const fRange = toVscodeRange(lineIndex, f.declStart, f.declEnd);
+          const fSel = toVscodeRange(lineIndex, f.start, f.end);
+          sym.children.push(
+            new vscode.DocumentSymbol(
+              f.name,
+              `${f.visibility}${f.inferredType ? ` : ${f.inferredType}` : ''}`,
+              f.isConst ? vscode.SymbolKind.Constant : vscode.SymbolKind.Field,
+              fRange,
+              fSel
+            )
+          );
+        }
+        for (const m of r.methods) {
+          const mRange = toVscodeRange(lineIndex, m.start, m.end);
+          const mSel = toVscodeRange(lineIndex, m.nameStart, m.nameEnd);
+          sym.children.push(
+            new vscode.DocumentSymbol(
+              m.name,
+              `(${m.params.join(', ')})`,
+              m.name === 'init' ? vscode.SymbolKind.Constructor : vscode.SymbolKind.Method,
+              mRange,
+              mSel
+            )
+          );
+        }
+        symbols.push(sym);
+      }
+
+      // Contracts with method signatures
+      for (const c of docInfo.contracts) {
+        const range = toVscodeRange(lineIndex, c.start, c.end);
+        const selRange = toVscodeRange(lineIndex, c.nameStart, c.nameEnd);
+        const sym = new vscode.DocumentSymbol(c.name, 'contract', vscode.SymbolKind.Interface, range, selRange);
+        for (const m of c.methods) {
+          const mRange = toVscodeRange(lineIndex, m.start, m.end);
+          const mSel = toVscodeRange(lineIndex, m.nameStart, m.nameEnd);
+          sym.children.push(
+            new vscode.DocumentSymbol(m.name, `(${m.params.join(', ')})`, vscode.SymbolKind.Method, mRange, mSel)
+          );
+        }
+        symbols.push(sym);
+      }
+
+      // Top-level & standalone functions
+      for (const fn of docInfo.functions) {
+        const range = toVscodeRange(lineIndex, fn.start, fn.end);
+        const selRange = toVscodeRange(lineIndex, fn.nameStart, fn.nameEnd);
+        symbols.push(
+          new vscode.DocumentSymbol(
+            fn.name,
+            `${fn.isAsync ? 'crave ' : ''}(${fn.params.join(', ')})`,
+            vscode.SymbolKind.Function,
+            range,
+            selRange
+          )
+        );
+      }
+
+      // Top-level variables & constants
+      for (const v of docInfo.variables) {
+        if (v.scopeStart !== 0 || v.declStart === undefined) continue;
+        const range = toVscodeRange(lineIndex, v.declStart, v.declEnd);
+        const selRange = toVscodeRange(lineIndex, v.start, v.end);
+        symbols.push(
+          new vscode.DocumentSymbol(
+            v.name,
+            v.inferredType || (v.isConst ? 'chastity' : 'touch'),
+            v.isConst ? vscode.SymbolKind.Constant : vscode.SymbolKind.Variable,
+            range,
+            selRange
+          )
+        );
+      }
+
+      // Foreplay entry blocks
+      for (const fb of docInfo.foreplayBlocks) {
+        const endOffset = fb.closePos !== undefined ? fb.closePos + 1 : fb.keywordEnd;
+        const range = toVscodeRange(lineIndex, fb.keywordStart, endOffset);
+        const selRange = toVscodeRange(lineIndex, fb.keywordStart, fb.keywordEnd);
+        symbols.push(
+          new vscode.DocumentSymbol(
+            'foreplay',
+            fb.hasAftercare ? 'main block (aftercare)' : 'main block (no aftercare)',
+            vscode.SymbolKind.Namespace,
+            range,
+            selRange
+          )
+        );
+      }
+
+      return symbols;
+    },
+  });
+}
+
+function createCodeActionProvider() {
+  return vscode.languages.registerCodeActionsProvider(
+    LANGUAGE_ID,
+    {
+      provideCodeActions(document, _range, context) {
+        const docInfo = getAnalysis(document);
+        const actions = [];
+
+        for (const diag of context.diagnostics) {
+          if (diag.source !== DIAGNOSTIC_SOURCE) continue;
+          const matching = docInfo.diagnostics.find((d) => {
+            if (!d.quickFix || d.code !== diag.code) return false;
+            const r = toVscodeRange(docInfo.lineIndex, d.start, d.end);
+            return r.isEqual(diag.range);
+          });
+          if (!matching || !matching.quickFix) continue;
+
+          const qf = matching.quickFix;
+          const action = new vscode.CodeAction(qf.title, vscode.CodeActionKind.QuickFix);
+          action.diagnostics = [diag];
+          action.isPreferred = true;
+          const edit = new vscode.WorkspaceEdit();
+          if (qf.insertOffset !== undefined) {
+            edit.insert(document.uri, toVscodePosition(docInfo.lineIndex, qf.insertOffset), qf.insertText);
+          } else if (qf.replaceStart !== undefined) {
+            edit.replace(
+              document.uri,
+              toVscodeRange(docInfo.lineIndex, qf.replaceStart, qf.replaceEnd),
+              qf.replaceText
+            );
+          }
+          action.edit = edit;
+          actions.push(action);
+        }
+
+        return actions;
+      },
+    },
+    { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }
+  );
+}
+
+function updateDiagnostics(document, collection) {
+  if (!document || document.languageId !== LANGUAGE_ID) return;
+
+  const config = vscode.workspace.getConfiguration('lustscript');
+  if (!config.get('diagnostics.enable', true)) {
+    collection.delete(document.uri);
+    return;
+  }
+
+  const docInfo = getAnalysis(document);
+  const vsDiags = docInfo.diagnostics.map((d) => {
+    const range = toVscodeRange(docInfo.lineIndex, d.start, d.end);
+    const severity =
+      d.severity === 'warning'
+        ? vscode.DiagnosticSeverity.Warning
+        : d.severity === 'info'
+          ? vscode.DiagnosticSeverity.Information
+          : vscode.DiagnosticSeverity.Error;
+    const diag = new vscode.Diagnostic(range, d.message, severity);
+    diag.source = DIAGNOSTIC_SOURCE;
+    diag.code = d.code;
+    return diag;
+  });
+
+  collection.set(document.uri, vsDiags);
+}
+
+function activate(context) {
+  const diagnosticCollection = vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
+  const debounceTimers = new Map();
+
+  function scheduleDiagnostics(document) {
+    if (!document || document.languageId !== LANGUAGE_ID) return;
+    const key = document.uri.toString();
+    if (debounceTimers.has(key)) {
+      clearTimeout(debounceTimers.get(key));
+    }
+    const timer = setTimeout(() => {
+      debounceTimers.delete(key);
+      updateDiagnostics(document, diagnosticCollection);
+    }, 220);
+    debounceTimers.set(key, timer);
+  }
+
+  context.subscriptions.push(
+    diagnosticCollection,
+    createCompletionProvider(),
+    createHoverProvider(),
+    createSignatureHelpProvider(),
+    createDefinitionProvider(),
+    createDocumentSymbolProvider(),
+    createCodeActionProvider(),
+    vscode.workspace.onDidOpenTextDocument((doc) => updateDiagnostics(doc, diagnosticCollection)),
+    vscode.workspace.onDidChangeTextDocument((ev) => scheduleDiagnostics(ev.document)),
+    vscode.workspace.onDidSaveTextDocument((doc) => updateDiagnostics(doc, diagnosticCollection)),
+    vscode.workspace.onDidCloseTextDocument((doc) => {
+      const key = doc.uri.toString();
+      if (debounceTimers.has(key)) {
+        clearTimeout(debounceTimers.get(key));
+        debounceTimers.delete(key);
+      }
+      docCache.delete(key);
+      diagnosticCollection.delete(doc.uri);
+    }),
+    vscode.workspace.onDidChangeConfiguration((ev) => {
+      if (ev.affectsConfiguration('lustscript.diagnostics.enable')) {
+        for (const doc of vscode.workspace.textDocuments) {
+          updateDiagnostics(doc, diagnosticCollection);
+        }
+      }
+    })
+  );
+
+  // Diagnose already-open LustScript files on activation
+  for (const doc of vscode.workspace.textDocuments) {
+    updateDiagnostics(doc, diagnosticCollection);
+  }
+}
+
+function deactivate() {
+  docCache.clear();
+  externalModuleCache.clear();
+}
+
+module.exports = {
+  activate,
+  deactivate,
+};

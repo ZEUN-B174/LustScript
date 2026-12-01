@@ -1,23 +1,29 @@
 """
-LustScript (.ah) Interpreter v2.0
-=================================
-컴퓨터공학의 핵심 개념과 심화 문법을 LustScript 어휘로 구현한
+LustScript (.ah) Interpreter v2.1 (Full-Immersion Edition)
+==========================================================
+컴퓨터공학의 핵심 개념과 심화 문법을 LustScript 어휘와 세계관으로 완벽 구현한
 단일 파일 재귀 하강(Recursive-Descent) 인터프리터입니다.
 
 지원 기능:
 - 프로그램 구조: foreplay { ... } aftercare (누락 시 NoAftercareWarning)
 - 변수/상수: touch / chastity (재할당 시 ChastityViolationError)
 - 리터럴/컬렉션/형변환: hard, soft, dry, 리스트([...]), 딕셔너리({k: v}), roleplay_as
-- 컬렉션/문자열 내장 메서드:
-  - List: push, pop, map, filter, reduce, each, contains, index_of, join, slice, reverse, length
-  - Dict: keys, values, entries, has, get, remove, merge, update, length
-  - String: upper, lower, trim, split, replace, contains, starts_with, ends_with, slice, length
-- 제어문: tease / rough, thrust (무한루프 감지 시 IgnoredSafewordException), deeper, safeword
+- 컬렉션/문자열 전용 메서드 & 정조대(collar) 락 (파이썬 내장 메서드 누수 완전 차단):
+  - 공통 길이: depth(x) / .depth()
+  - List: slide_in, pull_out, dress_up, seduce, climax_into, stroke, holds, spot,
+          tie_together, peel, flip, edge, collar, uncollar, is_collared, spoil, depth
+  - Dict: kinks, desires, pairs, into, peek, unfasten, entangle, dominate, confess,
+          collar, uncollar, is_collared, spoil, depth
+  - String: scream, purr, undress, tear, roleplay, hides, foreplays_with, finishes_with,
+            peel, gag_text, tease_repeat, depth
+  - 전용 예외: TooDeepError, DryPullOutError, HardLimitError, TabooKeyError, ChastityViolationError
+- 제어문: tease / rough, thrust (무한루프 시 IgnoredSafewordException),
+          caress [i,] x in iterable { ... }, deeper, safeword
 - 증감 연산: harder (++), gentler (--)
 - 함수/클로저: position, climax (도달 불가 코드 감지 시 PrematureClimaxError), one_night (람다)
 - 데코레이터: @gag (moan 음소거), @blindfold (에러 위치 및 원인 은폐)
 - 예외 처리: beg / punish / spank
-- 입출력/유틸: moan, whimper, whisper, swallow, refractory(ms), len
+- 입출력/유틸: moan, whimper, whisper, swallow, refractory(ms), depth
 - 가상 raw 메모리: raw { ... }, leash(var), yank(ptr), stretch(val), drain(ptr), maid()
   (해제된 메모리 접근 시 BarebackSegfault, 미해제 종료 시 StickyLeakWarning)
 - 동시성/동기화: cuffs (tie_up / untie, 데드락 시 TangledBondageError), orgy (스레드 풀)
@@ -26,7 +32,7 @@ LustScript (.ah) Interpreter v2.0
   위반 시 BoundaryViolationError, ContractBreachError, DisobedienceError)
 - 비동기/프라미스: crave position (공용 스레드 풀 기반), kneel expr (단일/리스트 병렬 대기),
   Promise 상태(aching / satisfied / ruined), .then() / .on_ruin() 체이닝
-- 모듈 시스템: invite "module.ah" [as alias], 내장 표준 모듈("std/math", "std/time"),
+- 모듈 시스템: invite "module.ah" [as alias], 내장 표준 모듈("std/pleasure", "std/afterglow"),
   모듈 캐싱 및 순환 참조 감지(CircularInviteError)
 
 사용법:
@@ -81,8 +87,24 @@ class LustTypeError(LustRuntimeError):
     """타입 불일치 오류."""
 
 
+class TooDeepError(LustRuntimeError):
+    """리스트나 문자열의 인덱스 깊이를 초과해 접근하려 할 때 발생."""
+
+
+class DryPullOutError(LustRuntimeError):
+    """비어 있는 리스트에서 pull_out() 또는 edge() 등을 시도할 때 발생."""
+
+
+class HardLimitError(LustRuntimeError):
+    """딕셔너리에 존재하지 않는 키(하드 리밋)에 접근하거나 해제하려 할 때 발생."""
+
+
+class TabooKeyError(LustTypeError):
+    """딕셔너리 키로 사용할 수 없는 금기 타입(리스트/딕셔너리 등)을 넣으려 할 때 발생."""
+
+
 class ChastityViolationError(LustRuntimeError):
-    """chastity 상수에 값을 덮어쓰려 할 때 발생."""
+    """chastity 상수 또는 collar로 잠긴 컬렉션에 억지로 손을 댈 때 발생."""
 
 
 class PrematureClimaxError(LustRuntimeError):
@@ -172,6 +194,8 @@ KEYWORDS = {
     "tease": "TEASE",
     "rough": "ROUGH",
     "thrust": "THRUST",
+    "caress": "CARESS",
+    "in": "IN",
     "deeper": "DEEPER",
     "safeword": "SAFEWORD",
     "harder": "HARDER",
@@ -485,6 +509,15 @@ class ThrustStmt:
 
 
 @dataclass
+class CaressStmt:
+    first_var: str
+    second_var: Optional[str]
+    iterable: Any
+    body: List[Any]
+    line: int
+
+
+@dataclass
 class DeeperStmt:
     line: int
 
@@ -739,7 +772,7 @@ class Parser:
         if i >= len(self.tokens) or self.tokens[i].kind == "RBRACE":
             return False
         stmt_starters = {
-            "FOREPLAY", "TOUCH", "CHASTITY", "TEASE", "THRUST", "DEEPER",
+            "FOREPLAY", "TOUCH", "CHASTITY", "TEASE", "THRUST", "CARESS", "DEEPER",
             "SAFEWORD", "POSITION", "CLIMAX", "BEG", "SPANK", "RAW",
             "CONTRACT", "DOM", "ROLE", "CRAVE", "INVITE", "AT",
         }
@@ -820,6 +853,8 @@ class Parser:
             return self._parse_tease()
         if tok.kind == "THRUST":
             return self._parse_thrust()
+        if tok.kind == "CARESS":
+            return self._parse_caress()
         if tok.kind == "DEEPER":
             self.pos += 1
             return DeeperStmt(tok.line)
@@ -916,6 +951,17 @@ class Parser:
         cond = self._parse_expression()
         body = self._parse_block()
         return ThrustStmt(cond, body, tok.line)
+
+    def _parse_caress(self) -> CaressStmt:
+        tok = self._expect("CARESS", "'caress'가 필요합니다.")
+        first_var = self._expect("IDENT", "반복 변수 이름이 필요합니다.").value
+        second_var: Optional[str] = None
+        if self._match("COMMA"):
+            second_var = self._expect("IDENT", "두 번째 반복 변수 이름이 필요합니다.").value
+        self._expect("IN", "'caress' 반복 변수 뒤에 'in'이 필요합니다.")
+        iterable = self._parse_expression()
+        body = self._parse_block()
+        return CaressStmt(first_var, second_var, iterable, body, tok.line)
 
     def _parse_position(self, decorators: List[str]) -> PositionDecl:
         tok = self._expect("POSITION", "'position'이 필요합니다.")
@@ -1146,7 +1192,7 @@ class Parser:
         expr = self._parse_postfix()
         while self._match("ROLEPLAY_AS"):
             cast_tok = self._previous()
-            type_tok = self._expect("IDENT", "형변환 타입명(String, Number, Bool)이 필요합니다.")
+            type_tok = self._expect("IDENT", "형변환 타입명(String, Number, Bool, List)이 필요합니다.")
             expr = CastExpr(expr, type_tok.value, cast_tok.line)
         return expr
 
@@ -1268,6 +1314,75 @@ class Parser:
 # =============================================================================
 # 5. 런타임 객체 (환경, 가상 힙/포인터, 함수, 모듈, 수갑, 스레드풀, OOP)
 # =============================================================================
+
+class _CollarMixin:
+    """리스트/딕셔너리 정조대(collar) 잠금 믹스인."""
+
+    _collared: bool
+    _has_collar_key: bool
+    _collar_key: Any
+
+    def _init_collar(self) -> None:
+        self._collared = False
+        self._has_collar_key = False
+        self._collar_key = None
+
+    def ensure_uncollared(self, line: Optional[int] = None) -> None:
+        if self._collared:
+            raise ChastityViolationError(
+                "정조대(collar)로 잠겨 있는 컬렉션에 억지로 손을 댔습니다.", line
+            )
+
+    def apply_collar(
+        self, args: Tuple[Any, ...], line: Optional[int] = None
+    ) -> Any:
+        if len(args) > 1:
+            raise LustTypeError("collar()는 생략하거나 열쇠 1개만 전달할 수 있습니다.", line)
+        if self._collared:
+            raise ChastityViolationError("이미 정조대(collar)가 채워져 있습니다.", line)
+        self._collared = True
+        if len(args) == 1:
+            self._has_collar_key = True
+            self._collar_key = args[0]
+        else:
+            self._has_collar_key = False
+            self._collar_key = None
+        return self
+
+    def release_collar(
+        self, args: Tuple[Any, ...], line: Optional[int] = None
+    ) -> Any:
+        if not self._collared:
+            raise ChastityViolationError("채워져 있지도 않은 정조대(collar)를 풀려고 했습니다.", line)
+        if not self._has_collar_key:
+            raise ChastityViolationError("열쇠 없는 영구 정조대(collar)는 절대 풀 수 없습니다.", line)
+        if len(args) != 1:
+            raise ChastityViolationError("정조대(collar)를 풀려면 올바른 열쇠 1개가 필요합니다.", line)
+        provided = args[0]
+        same_bool_kind = isinstance(provided, bool) == isinstance(self._collar_key, bool)
+        if not same_bool_kind or provided != self._collar_key:
+            raise ChastityViolationError("정조대(collar) 열쇠가 일치하지 않습니다.", line)
+        self._collared = False
+        self._has_collar_key = False
+        self._collar_key = None
+        return self
+
+
+class LustList(_CollarMixin, list):
+    """정조대(collar) 잠금을 지원하는 LustScript 리스트."""
+
+    def __init__(self, iterable: Any = ()) -> None:
+        super().__init__(iterable)
+        self._init_collar()
+
+
+class LustDict(_CollarMixin, dict):
+    """정조대(collar) 잠금을 지원하는 LustScript 딕셔너리."""
+
+    def __init__(self, mapping: Any = ()) -> None:
+        super().__init__(mapping)
+        self._init_collar()
+
 
 @dataclass
 class VariableCell:
@@ -1513,8 +1628,8 @@ class LustOrgy:
         future = self._executor.submit(self._interpreter.call_function, fn, list(args), None)
         self._futures.append(future)
 
-    def finish(self) -> List[Any]:
-        results: List[Any] = []
+    def finish(self) -> LustList:
+        results = LustList()
         try:
             for fut in self._futures:
                 results.append(fut.result())
@@ -1928,8 +2043,8 @@ def is_truthy(value: Any) -> bool:
 def ensure_dict_key(key: Any, line: Optional[int] = None) -> Any:
     if isinstance(key, (str, int, float, bool)) or key is None:
         return key
-    raise LustTypeError(
-        f"딕셔너리 키로 사용할 수 없는 타입입니다: {type(key).__name__}", line
+    raise TabooKeyError(
+        f"딕셔너리 키로 쓸 수 없는 금기 타입입니다: {type(key).__name__}", line
     )
 
 
@@ -2040,10 +2155,10 @@ class Interpreter:
         def builtin_orgy(workers: int = 2) -> LustOrgy:
             return LustOrgy(workers, self)
 
-        def builtin_len(target: Any) -> int:
+        def builtin_depth(target: Any) -> int:
             if isinstance(target, (str, list, dict)):
                 return len(target)
-            raise LustTypeError("len()은 문자열, 리스트, 딕셔너리에만 사용할 수 있습니다.")
+            raise LustTypeError("depth()는 문자열, 리스트, 딕셔너리에만 사용할 수 있습니다.")
 
         builtins: Dict[str, Callable[..., Any]] = {
             "moan": builtin_moan,
@@ -2056,155 +2171,271 @@ class Interpreter:
             "maid": builtin_maid,
             "cuffs": builtin_cuffs,
             "orgy": builtin_orgy,
-            "len": builtin_len,
+            "depth": builtin_depth,
         }
         for name, fn in builtins.items():
             self.global_env.define(name, fn, is_const=True)
 
     def _register_std_modules(self) -> None:
-        self._module_cache["std/math"] = LustModule(
-            name="math",
-            source="<std/math>",
+        def pleasure_pick(seq: Any) -> Any:
+            if not isinstance(seq, list):
+                raise LustTypeError("pick()에는 리스트를 넘겨야 합니다.")
+            if not seq:
+                raise DryPullOutError("비어 있는 리스트에서는 아무것도 pick()할 수 없습니다.")
+            return py_random.choice(seq)
+
+        def afterglow_linger(ms: Any) -> None:
+            if isinstance(ms, bool) or not isinstance(ms, (int, float)) or ms < 0:
+                raise LustTypeError("linger(ms)에는 0 이상의 밀리초 숫자가 필요합니다.")
+            time.sleep(ms / 1000.0)
+
+        self._module_cache["std/pleasure"] = LustModule(
+            name="pleasure",
+            source="<std/pleasure>",
             exports={
                 "PI": py_math.pi,
                 "E": py_math.e,
-                "abs": abs,
-                "sqrt": py_math.sqrt,
-                "pow": py_math.pow,
-                "floor": py_math.floor,
-                "ceil": py_math.ceil,
-                "round": round,
-                "min": min,
-                "max": max,
-                "clamp": lambda v, lo, hi: max(lo, min(hi, v)),
-                "sin": py_math.sin,
-                "cos": py_math.cos,
-                "rand": py_random.random,
-                "rand_int": py_random.randint,
+                "GOLDEN_RATIO": (1.0 + py_math.sqrt(5.0)) / 2.0,
+                "bare": abs,
+                "root": py_math.sqrt,
+                "climax_pow": py_math.pow,
+                "floor_me": py_math.floor,
+                "ceiling": py_math.ceil,
+                "smooth": round,
+                "bottom": min,
+                "peak": max,
+                "edge": lambda v, lo, hi: max(lo, min(hi, v)),
+                "wave": py_math.sin,
+                "rhythm": py_math.cos,
+                "whim": py_random.random,
+                "roulette": py_random.randint,
+                "pick": pleasure_pick,
             },
         )
-        self._module_cache["std/time"] = LustModule(
-            name="time",
-            source="<std/time>",
+        self._module_cache["std/afterglow"] = LustModule(
+            name="afterglow",
+            source="<std/afterglow>",
             exports={
-                "now": time.time,
-                "now_ms": lambda: int(time.time() * 1000),
-                "format_iso": lambda: datetime.datetime.now().isoformat(timespec="seconds"),
+                "pulse": time.time,
+                "pulse_ms": lambda: int(time.time() * 1000),
+                "timestamp": lambda: datetime.datetime.now().isoformat(timespec="seconds"),
+                "is_midnight": lambda: (
+                    datetime.datetime.now().hour >= 22 or datetime.datetime.now().hour < 5
+                ),
+                "linger": afterglow_linger,
+                "elapsed_ms": lambda start_ms: int(time.time() * 1000) - start_ms,
             },
         )
 
     def _resolve_builtin_member(self, obj: Any, attr: str, line: int) -> Any:
-        """리스트, 딕셔너리, 문자열의 내장 메서드를 바인딩해 반환합니다."""
+        """리스트, 딕셔너리, 문자열의 LustScript 전용 내장 메서드를 바인딩해 반환합니다."""
         if isinstance(obj, list):
-            if attr == "push":
-                def _push(*items: Any) -> int:
+            def _check_list_collar() -> None:
+                if isinstance(obj, LustList):
+                    obj.ensure_uncollared(line)
+
+            if attr == "slide_in":
+                def _slide_in(*items: Any) -> int:
+                    _check_list_collar()
                     obj.extend(items)
                     return len(obj)
-                return _push
-            if attr == "pop":
-                def _pop(*args: Any) -> Any:
+                return _slide_in
+            if attr == "pull_out":
+                def _pull_out(*args: Any) -> Any:
+                    _check_list_collar()
                     if not obj:
-                        raise LustRuntimeError("빈 리스트에서 pop()을 호출할 수 없습니다.", line)
+                        raise DryPullOutError(
+                            "비어 있는 리스트에서 억지로 pull_out()을 시도했습니다.", line
+                        )
                     if not args:
                         return obj.pop()
-                    if len(args) == 1 and isinstance(args[0], int):
+                    if len(args) == 1 and isinstance(args[0], int) and not isinstance(args[0], bool):
+                        idx = args[0]
                         try:
-                            return obj.pop(args[0])
+                            return obj.pop(idx)
                         except IndexError:
-                            raise LustRuntimeError(f"인덱스 범위를 벗어났습니다: {args[0]}", line)
-                    raise LustTypeError("pop()의 인자는 생략하거나 정수 인덱스 1개여야 합니다.", line)
-                return _pop
-            if attr == "map":
-                return lambda fn: [self.call_function(fn, [x], line) for x in obj]
-            if attr == "filter":
-                return lambda fn: [x for x in obj if is_truthy(self.call_function(fn, [x], line))]
-            if attr == "reduce":
-                def _reduce(fn: Any, initial: Any) -> Any:
+                            raise TooDeepError(
+                                f"너무 깊게 찔러서 인덱스를 벗어났습니다: {idx} (현재 깊이: {len(obj)})",
+                                line,
+                            )
+                    raise LustTypeError("pull_out()의 인자는 생략하거나 정수 인덱스 1개여야 합니다.", line)
+                return _pull_out
+            if attr == "dress_up":
+                return lambda fn: LustList(self.call_function(fn, [x], line) for x in obj)
+            if attr == "seduce":
+                return lambda fn: LustList(
+                    x for x in obj if is_truthy(self.call_function(fn, [x], line))
+                )
+            if attr == "climax_into":
+                def _climax_into(fn: Any, initial: Any) -> Any:
                     acc = initial
                     for x in obj:
                         acc = self.call_function(fn, [acc, x], line)
                     return acc
-                return _reduce
-            if attr == "each":
-                def _each(fn: Any) -> None:
+                return _climax_into
+            if attr == "stroke":
+                def _stroke(fn: Any) -> None:
                     for x in obj:
                         self.call_function(fn, [x], line)
-                return _each
-            if attr == "contains":
+                return _stroke
+            if attr == "holds":
                 return lambda item: item in obj
-            if attr == "index_of":
-                def _index_of(item: Any) -> int:
+            if attr == "spot":
+                def _spot(item: Any) -> int:
                     try:
                         return obj.index(item)
                     except ValueError:
                         return -1
-                return _index_of
-            if attr == "join":
+                return _spot
+            if attr == "tie_together":
                 return lambda sep=", ": str(sep).join(format_lust_value(x) for x in obj)
-            if attr == "slice":
-                return lambda start=0, end=None: obj[start:end]
-            if attr == "reverse":
-                def _reverse() -> List[Any]:
+            if attr == "peel":
+                def _peel(start: Any = 0, end: Any = None) -> LustList:
+                    if isinstance(start, bool) or not isinstance(start, int):
+                        raise LustTypeError("peel()의 시작 인덱스는 정수여야 합니다.", line)
+                    if end is not None and (isinstance(end, bool) or not isinstance(end, int)):
+                        raise LustTypeError("peel()의 끝 인덱스는 정수이거나 dry여야 합니다.", line)
+                    return LustList(obj[start:end])
+                return _peel
+            if attr == "flip":
+                def _flip() -> Any:
+                    _check_list_collar()
                     obj.reverse()
                     return obj
-                return _reverse
-            if attr == "length":
+                return _flip
+            if attr == "edge":
+                def _edge(count: Any = 1) -> LustList:
+                    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+                        raise LustTypeError("edge()에는 0 이상의 정수가 필요합니다.", line)
+                    if not obj:
+                        raise DryPullOutError("비어 있는 리스트는 에징(edge)할 수 없습니다.", line)
+                    if count == 0:
+                        return LustList(obj)
+                    if count >= len(obj):
+                        return LustList()
+                    return LustList(obj[:-count])
+                return _edge
+            if attr == "collar":
+                def _collar(*args: Any) -> Any:
+                    if not isinstance(obj, LustList):
+                        raise LustRuntimeError("정조대(collar)를 채울 수 없는 리스트입니다.", line)
+                    return obj.apply_collar(args, line)
+                return _collar
+            if attr == "uncollar":
+                def _uncollar(*args: Any) -> Any:
+                    if not isinstance(obj, LustList):
+                        raise LustRuntimeError("정조대(collar)를 풀 수 없는 리스트입니다.", line)
+                    return obj.release_collar(args, line)
+                return _uncollar
+            if attr == "is_collared":
+                return lambda: bool(isinstance(obj, LustList) and obj._collared)
+            if attr == "spoil":
+                return lambda: LustList(obj)
+            if attr == "depth":
                 return lambda: len(obj)
 
         if isinstance(obj, dict):
-            if attr == "keys":
-                return lambda: list(obj.keys())
-            if attr == "values":
-                return lambda: list(obj.values())
-            if attr == "entries":
-                return lambda: [[k, v] for k, v in obj.items()]
-            if attr == "has":
+            def _check_dict_collar() -> None:
+                if isinstance(obj, LustDict):
+                    obj.ensure_uncollared(line)
+
+            if attr == "kinks":
+                return lambda: LustList(obj.keys())
+            if attr == "desires":
+                return lambda: LustList(obj.values())
+            if attr == "pairs":
+                return lambda: LustList(LustList([k, v]) for k, v in obj.items())
+            if attr == "into":
                 return lambda k: ensure_dict_key(k, line) in obj
-            if attr == "get":
+            if attr == "peek":
                 return lambda k, default=None: obj.get(ensure_dict_key(k, line), default)
-            if attr == "remove":
-                def _remove(k: Any) -> Any:
+            if attr == "unfasten":
+                def _unfasten(k: Any) -> Any:
+                    _check_dict_collar()
                     key = ensure_dict_key(k, line)
                     if key not in obj:
-                        raise LustRuntimeError(f"딕셔너리에 키 '{key}'가 없습니다.", line)
+                        raise HardLimitError(
+                            f"존재하지 않는 키 '{key}' — 하드 리밋에 손을 댔습니다.", line
+                        )
                     return obj.pop(key)
-                return _remove
-            if attr == "merge":
-                def _merge(other: Any) -> Dict[Any, Any]:
+                return _unfasten
+            if attr == "entangle":
+                def _entangle(other: Any) -> LustDict:
                     if not isinstance(other, dict):
-                        raise LustTypeError("merge()에는 딕셔너리를 넘겨야 합니다.", line)
-                    return {**obj, **other}
-                return _merge
-            if attr == "update":
-                def _update(other: Any) -> Dict[Any, Any]:
+                        raise LustTypeError("entangle()에는 딕셔너리를 넘겨야 합니다.", line)
+                    return LustDict({**obj, **other})
+                return _entangle
+            if attr == "dominate":
+                def _dominate(other: Any) -> Any:
+                    _check_dict_collar()
                     if not isinstance(other, dict):
-                        raise LustTypeError("update()에는 딕셔너리를 넘겨야 합니다.", line)
+                        raise LustTypeError("dominate()에는 딕셔너리를 넘겨야 합니다.", line)
                     obj.update(other)
                     return obj
-                return _update
-            if attr == "length":
+                return _dominate
+            if attr == "confess":
+                def _confess(fn: Any) -> LustDict:
+                    return LustDict(
+                        {
+                            k: v
+                            for k, v in obj.items()
+                            if is_truthy(self.call_function(fn, [k, v], line))
+                        }
+                    )
+                return _confess
+            if attr == "collar":
+                def _collar(*args: Any) -> Any:
+                    if not isinstance(obj, LustDict):
+                        raise LustRuntimeError("정조대(collar)를 채울 수 없는 딕셔너리입니다.", line)
+                    return obj.apply_collar(args, line)
+                return _collar
+            if attr == "uncollar":
+                def _uncollar(*args: Any) -> Any:
+                    if not isinstance(obj, LustDict):
+                        raise LustRuntimeError("정조대(collar)를 풀 수 없는 딕셔너리입니다.", line)
+                    return obj.release_collar(args, line)
+                return _uncollar
+            if attr == "is_collared":
+                return lambda: bool(isinstance(obj, LustDict) and obj._collared)
+            if attr == "spoil":
+                return lambda: LustDict(obj)
+            if attr == "depth":
                 return lambda: len(obj)
 
         if isinstance(obj, str):
-            if attr == "upper":
+            if attr == "scream":
                 return obj.upper
-            if attr == "lower":
+            if attr == "purr":
                 return obj.lower
-            if attr == "trim":
-                return obj.strip
-            if attr == "split":
-                return lambda sep=None: obj.split(sep)
-            if attr == "replace":
+            if attr == "undress":
+                return lambda chars=None: obj.strip(None if chars is None else str(chars))
+            if attr == "tear":
+                return lambda sep=None: LustList(obj.split(None if sep is None else str(sep)))
+            if attr == "roleplay":
                 return lambda old, new: obj.replace(str(old), str(new))
-            if attr == "contains":
+            if attr == "hides":
                 return lambda sub: str(sub) in obj
-            if attr == "starts_with":
+            if attr == "foreplays_with":
                 return lambda prefix: obj.startswith(str(prefix))
-            if attr == "ends_with":
+            if attr == "finishes_with":
                 return lambda suffix: obj.endswith(str(suffix))
-            if attr == "slice":
-                return lambda start=0, end=None: obj[start:end]
-            if attr == "length":
+            if attr == "peel":
+                def _str_peel(start: Any = 0, end: Any = None) -> str:
+                    if isinstance(start, bool) or not isinstance(start, int):
+                        raise LustTypeError("peel()의 시작 인덱스는 정수여야 합니다.", line)
+                    if end is not None and (isinstance(end, bool) or not isinstance(end, int)):
+                        raise LustTypeError("peel()의 끝 인덱스는 정수이거나 dry여야 합니다.", line)
+                    return obj[start:end]
+                return _str_peel
+            if attr == "gag_text":
+                return lambda mask="*": "".join(ch if ch.isspace() else str(mask) for ch in obj)
+            if attr == "tease_repeat":
+                def _tease_repeat(n: Any) -> str:
+                    if isinstance(n, bool) or not isinstance(n, int) or n < 0:
+                        raise LustTypeError("tease_repeat()에는 0 이상의 정수가 필요합니다.", line)
+                    return obj * n
+                return _tease_repeat
+            if attr == "depth":
                 return lambda: len(obj)
 
         return None
@@ -2341,13 +2572,20 @@ class Interpreter:
                 container = self.eval_expr(stmt.target.obj, env)
                 idx = self.eval_expr(stmt.target.index, env)
                 if isinstance(container, list):
+                    if isinstance(container, LustList):
+                        container.ensure_uncollared(stmt.line)
                     if not isinstance(idx, int) or isinstance(idx, bool):
                         raise LustTypeError("리스트의 정수 인덱스에만 대입할 수 있습니다.", stmt.line)
                     try:
                         container[idx] = val
                     except IndexError:
-                        raise LustRuntimeError(f"인덱스 범위를 벗어났습니다: {idx}", stmt.line)
+                        raise TooDeepError(
+                            f"너무 깊게 찔러서 인덱스를 벗어났습니다: {idx} (현재 깊이: {len(container)})",
+                            stmt.line,
+                        )
                 elif isinstance(container, dict):
+                    if isinstance(container, LustDict):
+                        container.ensure_uncollared(stmt.line)
                     container[ensure_dict_key(idx, stmt.line)] = val
                 else:
                     raise LustTypeError("리스트 또는 딕셔너리 인덱스에만 대입할 수 있습니다.", stmt.line)
@@ -2386,17 +2624,26 @@ class Interpreter:
                 container = self.eval_expr(stmt.target.obj, env)
                 idx = self.eval_expr(stmt.target.index, env)
                 if isinstance(container, list) and isinstance(idx, int) and not isinstance(idx, bool):
+                    if isinstance(container, LustList):
+                        container.ensure_uncollared(stmt.line)
                     try:
                         cur = container[idx]
                     except IndexError:
-                        raise LustRuntimeError(f"인덱스 범위를 벗어났습니다: {idx}", stmt.line)
+                        raise TooDeepError(
+                            f"너무 깊게 찔러서 인덱스를 벗어났습니다: {idx} (현재 깊이: {len(container)})",
+                            stmt.line,
+                        )
                     if not isinstance(cur, (int, float)) or isinstance(cur, bool):
                         raise LustTypeError(f"'{stmt.op}'는 숫자 요소에만 사용할 수 있습니다.", stmt.line)
                     container[idx] = cur + delta
                 elif isinstance(container, dict):
+                    if isinstance(container, LustDict):
+                        container.ensure_uncollared(stmt.line)
                     key = ensure_dict_key(idx, stmt.line)
                     if key not in container:
-                        raise LustRuntimeError(f"딕셔너리에 키 '{key}'가 없습니다.", stmt.line)
+                        raise HardLimitError(
+                            f"존재하지 않는 키 '{key}' — 하드 리밋에 손을 댔습니다.", stmt.line
+                        )
                     cur = container[key]
                     if not isinstance(cur, (int, float)) or isinstance(cur, bool):
                         raise LustTypeError(f"'{stmt.op}'는 숫자 값에만 사용할 수 있습니다.", stmt.line)
@@ -2423,6 +2670,40 @@ class Interpreter:
                     )
                 try:
                     self.exec_block(stmt.body, env)
+                except _DeeperSignal:
+                    continue
+                except _SafewordSignal:
+                    break
+            return
+
+        if isinstance(stmt, CaressStmt):
+            target = self.eval_expr(stmt.iterable, env)
+            if isinstance(target, dict):
+                entries: List[Tuple[Any, ...]] = (
+                    [(k,) for k in list(target.keys())]
+                    if stmt.second_var is None
+                    else [(k, v) for k, v in list(target.items())]
+                )
+            elif isinstance(target, (list, str)):
+                seq = list(target)
+                entries = (
+                    [(x,) for x in seq]
+                    if stmt.second_var is None
+                    else [(i, x) for i, x in enumerate(seq)]
+                )
+            else:
+                raise LustTypeError(
+                    "caress 순회는 리스트, 딕셔너리, 문자열에만 사용할 수 있습니다.",
+                    stmt.line,
+                )
+
+            for entry in entries:
+                iter_env = Environment(parent=env)
+                iter_env.define(stmt.first_var, entry[0], is_const=False)
+                if stmt.second_var is not None:
+                    iter_env.define(stmt.second_var, entry[1], is_const=False)
+                try:
+                    self.exec_block(stmt.body, iter_env, reuse_env=True)
                 except _DeeperSignal:
                     continue
                 except _SafewordSignal:
@@ -2585,10 +2866,10 @@ class Interpreter:
             return expr.value
 
         if isinstance(expr, ListExpr):
-            return [self.eval_expr(el, env) for el in expr.elements]
+            return LustList(self.eval_expr(el, env) for el in expr.elements)
 
         if isinstance(expr, DictExpr):
-            result: Dict[Any, Any] = {}
+            result = LustDict()
             for k_expr, v_expr in expr.pairs:
                 k = ensure_dict_key(self.eval_expr(k_expr, env), expr.line)
                 result[k] = self.eval_expr(v_expr, env)
@@ -2628,10 +2909,27 @@ class Interpreter:
                 return obj.get_attr(expr.attr, expr.line)
             if isinstance(obj, LustModule):
                 return obj.get_attr(expr.attr, expr.line)
-            builtin_member = self._resolve_builtin_member(obj, expr.attr, expr.line)
-            if builtin_member is not None:
-                return builtin_member
-            if hasattr(obj, expr.attr) and not expr.attr.startswith("_"):
+            if isinstance(obj, (list, dict, str)):
+                builtin_member = self._resolve_builtin_member(obj, expr.attr, expr.line)
+                if builtin_member is not None:
+                    return builtin_member
+                label = "리스트" if isinstance(obj, list) else "딕셔너리" if isinstance(obj, dict) else "문자열"
+                raise LustRuntimeError(
+                    f"{label}에 '{expr.attr}' 메서드가 없습니다. LustScript 전용 메서드를 사용하세요.",
+                    expr.line,
+                )
+            if isinstance(obj, LustCuffs) and expr.attr in ("tie_up", "untie"):
+                return getattr(obj, expr.attr)
+            if isinstance(obj, LustOrgy) and expr.attr in ("dispatch", "finish"):
+                return getattr(obj, expr.attr)
+            if isinstance(obj, LustPromise) and expr.attr in (
+                "status",
+                "is_aching",
+                "is_satisfied",
+                "is_ruined",
+                "then",
+                "on_ruin",
+            ):
                 return getattr(obj, expr.attr)
             raise LustRuntimeError(
                 f"객체 '{type(obj).__name__}'에 속성 '{expr.attr}'가 없습니다.", expr.line
@@ -2642,7 +2940,7 @@ class Interpreter:
             if isinstance(val, LustPromise):
                 return val.await_result(expr.line)
             if isinstance(val, list) and val and all(isinstance(item, LustPromise) for item in val):
-                return [item.await_result(expr.line) for item in val]
+                return LustList(item.await_result(expr.line) for item in val)
             return val
 
         if isinstance(expr, IndexExpr):
@@ -2651,13 +2949,18 @@ class Interpreter:
             if isinstance(obj, dict):
                 key = ensure_dict_key(idx, expr.line)
                 if key not in obj:
-                    raise LustRuntimeError(f"딕셔너리에 키 '{key}'가 없습니다.", expr.line)
+                    raise HardLimitError(
+                        f"존재하지 않는 키 '{key}' — 하드 리밋에 손을 댔습니다.", expr.line
+                    )
                 return obj[key]
             if isinstance(obj, (list, str)) and isinstance(idx, int) and not isinstance(idx, bool):
                 try:
                     return obj[idx]
                 except IndexError:
-                    raise LustRuntimeError(f"인덱스 범위를 벗어났습니다: {idx}", expr.line)
+                    raise TooDeepError(
+                        f"너무 깊게 찔러서 인덱스를 벗어났습니다: {idx} (현재 깊이: {len(obj)})",
+                        expr.line,
+                    )
             raise LustTypeError("인덱스 접근은 리스트/문자열(정수) 또는 딕셔너리(키)에만 가능합니다.", expr.line)
 
         if isinstance(expr, LeashExpr):
@@ -2886,9 +3189,9 @@ class Interpreter:
             if isinstance(left, str) and isinstance(right, str):
                 return left + right
             if isinstance(left, list) and isinstance(right, list):
-                return left + right
+                return LustList(left + right)
             if isinstance(left, dict) and isinstance(right, dict):
-                return {**left, **right}
+                return LustDict({**left, **right})
             if (
                 isinstance(left, (int, float))
                 and isinstance(right, (int, float))
@@ -2941,18 +3244,26 @@ class Interpreter:
                 raise LustTypeError(f"'{val}'을(를) Number로 roleplay할 수 없습니다.", line)
         if target == "Bool":
             return is_truthy(val)
+        if target == "List":
+            if isinstance(val, list):
+                return LustList(val)
+            if isinstance(val, dict):
+                return LustList(val.keys())
+            if isinstance(val, str):
+                return LustList(list(val))
+            raise LustTypeError(f"'{val}'을(를) List로 roleplay할 수 없습니다.", line)
         raise LustTypeError(
-            f"알 수 없는 roleplay_as 대상 타입입니다: '{target}' (String, Number, Bool 지원)", line
+            f"알 수 없는 roleplay_as 대상 타입입니다: '{target}' (String, Number, Bool, List 지원)", line
         )
 
 
 # =============================================================================
-# 7. v2.0 업그레이드 종합 데모 및 CLI / REPL 실행기
+# 7. v2.1 Full-Immersion 종합 데모 및 CLI / REPL 실행기
 # =============================================================================
 
 DEMO_CODE = r"""
-invite "std/math" as math
-invite "std/time" as clock
+invite "std/pleasure" as pleasure
+invite "std/afterglow" as glow
 
 dom role DomVault {
     locked touch secret = "상위 Dom의 진짜 비밀"
@@ -2962,7 +3273,6 @@ dom role DomVault {
 }
 
 role SubVault sub DomVault {
-    // v2.0 버그 수정: 자식도 같은 이름의 locked 필드를 선언해도 부모 필드를 덮어쓰지 않음!
     locked touch secret = "하위 Sub만의 독립 비밀"
     exposed position read_sub_secret() {
         climax secret
@@ -2975,7 +3285,7 @@ crave position async_double(n) {
 }
 
 foreplay {
-    moan("=== [1] v2.0 OOP 버그 수정: 상속 간 locked 필드 완전 격리 ===")
+    moan("=== [1] OOP: 상속 간 locked 필드 완전 격리 ===")
     touch v = SubVault()
     moan("부모 locked secret:", v.read_dom_secret())
     moan("자식 locked secret:", v.read_sub_secret())
@@ -2985,29 +3295,71 @@ foreplay {
         whimper("외부 locked 접근 차단 ->", err)
     }
 
-    moan("\n=== [2] 딕셔너리({k: v}) & 컬렉션/문자열 내장 메서드 ===")
+    moan("\n=== [2] Full-Immersion 딕셔너리/리스트/문자열 & caress 순회 ===")
     touch profile = {"name": "  luna  ", "score": 10, "tags": ["dom", "async"]}
     profile["score"] harder
-    profile["name"] = profile["name"].trim().upper()
-    profile["tags"].push("dict")
+    profile["name"] = profile["name"].undress().scream()
+    profile["tags"].slide_in("velvet", "collar")
     moan("프로필 딕셔너리:", profile)
-    moan("키 목록:", profile.keys(), "/ 길이:", len(profile))
-    moan("병합 결과:", profile + {"active": hard})
+    moan("kinks:", profile.kinks(), "/ 깊이(depth):", depth(profile), "/ into('score'):", profile.into("score"))
+    moan("gag_text:", "velvet secret".gag_text("읍"))
+    moan("entangle 병합:", profile.entangle({"active": hard}))
 
     touch nums = [1, 2, 3, 4, 5]
-    touch evens_sq = nums.filter(one_night(x) -> x % 2 == 0).map(one_night(x) -> x * x)
-    touch total = nums.reduce(one_night(acc, x) -> acc + x, 0)
-    moan("짝수 제곱:", evens_sq, "/ 합계:", total, "/ join:", evens_sq.join(" + "))
+    touch edged = nums.edge()
+    touch evens_sq = nums.seduce(one_night(x) -> x % 2 == 0).dress_up(one_night(x) -> x * x)
+    touch total = nums.climax_into(one_night(acc, x) -> acc + x, 0)
+    moan("원본:", nums, "/ edge():", edged, "/ 짝수 제곱:", evens_sq, "/ 합계:", total, "/ 묶기:", evens_sq.tie_together(" + "))
 
-    moan("\n=== [3] 표준 모듈 invite (std/math, std/time) & 공용 비동기 풀 ===")
-    moan("PI 반올림:", math.round(math.PI, 4), "/ clamp(150, 0, 100):", math.clamp(150, 0, 100))
-    moan("현재 시각:", clock.format_iso())
+    moan("caress 딕셔너리 순회:")
+    caress k, val in profile.confess(one_night(k, val) -> k != "tags") {
+        moan("  *", k, "=>", val)
+    }
+
+    moan("\n=== [3] 컬렉션 정조대(collar) & LustScript 전용 예외 ===")
+    touch toybox = ["whip", "silk"].collar("master_key")
+    moan("정조대 상태:", toybox.is_collared(), "/ spoil 복제본:", toybox.spoil())
+    beg {
+        toybox.slide_in("candle")
+    } punish (err) {
+        whimper("정조대 위반 ->", err)
+    }
+    toybox.uncollar("master_key")
+    toybox.slide_in("candle")
+    moan("열쇠 해제 후 추가:", toybox)
+    moan("pull_out 결과:", toybox.pull_out(), "/ 남은 목록:", toybox)
+
+    beg {
+        moan(toybox[99])
+    } punish (err) {
+        whimper("인덱스 초과 ->", err)
+    }
+    beg {
+        touch empty_box = []
+        empty_box.pull_out()
+    } punish (err) {
+        whimper("빈 리스트 추출 ->", err)
+    }
+    beg {
+        moan(profile["forbidden_kink"])
+    } punish (err) {
+        whimper("없는 키 접근 ->", err)
+    }
+    beg {
+        "  hello  ".strip()
+    } punish (err) {
+        whimper("파이썬 내장 메서드 누수 차단 ->", err)
+    }
+
+    moan("\n=== [4] 표준 모듈 invite (std/pleasure, std/afterglow) & 비동기 ===")
+    moan("PI 반올림:", pleasure.smooth(pleasure.PI, 4), "/ edge(150, 0, 100):", pleasure.edge(150, 0, 100))
+    moan("현재 시각:", glow.timestamp(), "/ 심야 여부:", glow.is_midnight())
 
     touch jobs = [async_double(10), async_double(20), async_double(30)]
     touch results = kneel jobs
     moan("공용 풀 병렬 비동기 결과:", results)
 
-    moan("\n=== [4] raw 메모리 + maid() + 포인터 ===")
+    moan("\n=== [5] raw 메모리 + maid() + 포인터 ===")
     touch hp = 50
     raw {
         touch p = leash(hp)
@@ -3026,7 +3378,7 @@ def run_module_file_demo(interp: Interpreter) -> None:
         tmp_path = Path(tmp)
         (tmp_path / "helper.ah").write_text(
             'chastity GREETING = "외부 모듈에서 초대됨"\n'
-            'position fancy(name) { climax GREETING + " -> " + name.upper() }\n',
+            'position fancy(name) { climax GREETING + " -> " + name.scream() }\n',
             encoding="utf-8",
         )
         (tmp_path / "cycle_a.ah").write_text('invite "cycle_b.ah"\n', encoding="utf-8")
@@ -3035,7 +3387,7 @@ def run_module_file_demo(interp: Interpreter) -> None:
         main_ah.write_text(
             'invite "helper" as helper\n'
             'foreplay {\n'
-            '    moan("\\n=== [5] 외부 .ah 파일 모듈 invite & 순환 참조 감지 ===")\n'
+            '    moan("\\n=== [6] 외부 .ah 파일 모듈 invite & 순환 참조 감지 ===")\n'
             '    moan(helper.fancy("velvet"))\n'
             '    beg {\n'
             '        invite "cycle_a"\n'
@@ -3051,7 +3403,7 @@ def run_module_file_demo(interp: Interpreter) -> None:
 def run_repl() -> None:
     """문자열/주석을 무시하는 정확한 중괄호 카운터가 적용된 대화형 REPL."""
     interp = Interpreter(debug=True)
-    print("LustScript (.ah) v2.0 Interactive REPL")
+    print("LustScript (.ah) v2.1 Full-Immersion Interactive REPL")
     print("종료하려면 'exit' 또는 'quit'을 입력하세요.\n")
 
     buffer: List[str] = []
@@ -3081,7 +3433,7 @@ def run_repl() -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="LustScript (.ah) v2.0 파이썬 인터프리터")
+    parser = argparse.ArgumentParser(description="LustScript (.ah) v2.1 파이썬 인터프리터")
     parser.add_argument("file", nargs="?", help="실행할 .ah 소스 파일 경로")
     parser.add_argument("--repl", action="store_true", help="대화형 REPL 모드 시작")
     parser.add_argument("--quiet", action="store_true", help="whisper 디버그 로그 비활성화")
@@ -3107,7 +3459,7 @@ def main() -> None:
             sys.exit(1)
         return
 
-    print("인자가 지정되지 않아 LustScript v2.0 내장 종합 데모를 실행합니다.\n")
+    print("인자가 지정되지 않아 LustScript v2.1 Full-Immersion 종합 데모를 실행합니다.\n")
     interp = Interpreter(debug=not args.quiet)
     try:
         interp.run(DEMO_CODE)

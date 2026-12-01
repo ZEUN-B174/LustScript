@@ -106,8 +106,8 @@ foreplay {
     moan("              VELVET MANOR : 심야의 시련 (.ah)              ")
     moan("============================================================")
 
-    touch player = swallow("도전자의 이름을 입력하세요 (엔터 시 '아리하'): ").strip()
-    tease (len(player) == 0) {
+    touch player = swallow("도전자의 이름을 입력하세요 (엔터 시 '아리하'): ").undress()
+    tease (depth(player) == 0) {
         player = "아리하"
     }
 
@@ -118,7 +118,7 @@ foreplay {
     touch composure = 100
     touch obedience = 0
     touch used_safeword = soft
-    touch rng_seed = (len(player) * 7919) + 4242
+    touch rng_seed = (depth(player) * 7919) + 4242
     touch memory_logs = []
 
     touch dom_master = VelvetDom("아르카나", "규율을 지키는 자에게만 자비가 허락된다.")
@@ -131,10 +131,8 @@ foreplay {
     whisper("비동기 준비 상태:", p1.status, "/", p2.status, "/", p3.status)
 
     touch ready_list = kneel [p1, p2, p3]
-    touch idx = 0
-    thrust (idx < len(ready_list)) {
-        moan(" ", ready_list[idx])
-        idx harder
+    caress ready_msg in ready_list {
+        moan(" ", ready_msg)
     }
 
     // 메인 게임 루프
@@ -154,7 +152,7 @@ foreplay {
 
         thrust (not valid_choice) {
             beg {
-                touch cmd = swallow("\n선택 (1-4 또는 safeword) > ").strip().lower()
+                touch cmd = swallow("\n선택 (1-4 또는 safeword) > ").undress().purr()
 
                 tease (cmd == "safeword") {
                     moan("\n  [SAFEWORD 발동] 모든 지시가 즉시 중단되었습니다.")
@@ -305,12 +303,9 @@ foreplay {
     // 가상 힙에 기록해 둔 라운드 흔적 회상 및 drain / maid 정리
     moan("\n[오늘 밤의 기록 회상]")
     raw {
-        touch log_i = 0
-        thrust (log_i < len(memory_logs)) {
-            touch ptr = memory_logs[log_i]
+        caress ptr in memory_logs {
             moan(" -", yank(ptr))
             drain(ptr)
-            log_i harder
         }
         // 에프터케어 메이드가 마무리로 치울 찻잔 흔적 1개
         touch teacup = stretch("식어가는 캐모마일 티 찻잔")

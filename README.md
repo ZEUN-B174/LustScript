@@ -97,6 +97,25 @@ foreplay {
 
 ---
 
+## VS Code 확장 (에디터 지원)
+
+저장소의 [`lustscript-vscode/`](lustscript-vscode/) 폴더에 **LustScript (`.ah`) 공식 VS Code 확장(`v1.3.0`)**이 포함되어 있습니다.
+
+- **문법 하이라이팅**: LustScript v2.1 예약어, 내장 함수, 전용 메서드, 데코레이터(`@gag`, `@blindfold`), 주석(`//`, `#`, `/* */`) 지원
+- **코드 스니펫**: `foreplay`, `position`, `crave`, `role`, `domrole`, `contract`, `tease`, `thrust`, `caress`, `beg`, `raw`, `invite` 등 13종
+- **전용 다크 테마 & 아이콘**: **Velvet Manor Dark (LustScript)** 테마 및 `.ah` 보라색 하트 아이콘 제공
+
+### 로컬 설치 방법
+
+`lustscript-vscode` 폴더를 아래 VS Code 확장 디렉터리로 복사한 뒤, VS Code에서 `Ctrl+Shift+P` → `Developer: Reload Window`를 실행하세요.
+
+- **Windows**: `C:\Users\<사용자명>\.vscode\extensions\lustscript-vscode`
+- **macOS / Linux**: `~/.vscode/extensions/lustscript-vscode`
+
+> 자세한 안내는 [`lustscript-vscode/README.md`](lustscript-vscode/README.md)를 참고하세요.
+
+---
+
 ## 프로젝트 구조
 
 ```text
@@ -112,6 +131,7 @@ foreplay {
 │   ├── 05-advanced-runtime.md
 │   ├── 06-modules-and-stdlib.md
 │   └── 07-errors-and-repl.md
+├── lustscript-vscode/   # VS Code 확장 (문법 강조, 스니펫, Velvet Manor 테마, 아이콘)
 ├── hello.ah             # 최소 Hello World 예제
 ├── hello_world.ah       # 풀 기능 활용 Hello World 예제
 └── velvet_trial.ah      # 대화형 턴제 게임 예제

@@ -1,0 +1,137 @@
+{
+  "Foreplay / Aftercare Block": {
+    "prefix": "foreplay",
+    "body": [
+      "foreplay {",
+      "\t$0",
+      "} aftercare"
+    ],
+    "description": "LustScript main program block with aftercare"
+  },
+  "Invite Module": {
+    "prefix": "invite",
+    "body": [
+      "invite \"${1:std/pleasure}\" as ${2:pleasure}"
+    ],
+    "description": "Invite a standard or local .ah module"
+  },
+  "Caress Loop": {
+    "prefix": "caress",
+    "body": [
+      "caress ${1:item} in ${2:iterable} {",
+      "\t$0",
+      "}"
+    ],
+    "description": "Iterate over list, dict, or string with caress"
+  },
+  "Caress Indexed / Key-Value Loop": {
+    "prefix": "caress2",
+    "body": [
+      "caress ${1:k}, ${2:v} in ${3:iterable} {",
+      "\t$0",
+      "}"
+    ],
+    "description": "Iterate with index/key and value using caress"
+  },
+  "Position Function": {
+    "prefix": "position",
+    "body": [
+      "position ${1:func_name}(${2:params}) {",
+      "\t$0",
+      "\tclimax ${3:dry}",
+      "}"
+    ],
+    "description": "Define a LustScript position function"
+  },
+  "Crave Async Position": {
+    "prefix": "crave",
+    "body": [
+      "crave position ${1:async_func}(${2:params}) {",
+      "\trefractory(${3:100})",
+      "\t$0",
+      "\tclimax ${4:\"done\"}",
+      "}"
+    ],
+    "description": "Define an async crave position function"
+  },
+  "Role Class": {
+    "prefix": "role",
+    "body": [
+      "role ${1:RoleName} {",
+      "\texposed touch ${2:name} = ${3:\"default\"}",
+      "",
+      "\tposition init(${4:arg}) {",
+      "\t\t$0",
+      "\t}",
+      "}"
+    ],
+    "description": "Define a LustScript role class"
+  },
+  "Dom Role Base Class": {
+    "prefix": "domrole",
+    "body": [
+      "dom role ${1:DomBase} {",
+      "\texposed touch ${2:house} = ${3:\"Velvet Manor\"}",
+      "\tintimate touch ${4:level} = 10",
+      "\tlocked touch ${5:secret} = ${6:\"secret\"}",
+      "",
+      "\tposition init(${7:arg}) {",
+      "\t\t$0",
+      "\t}",
+      "}"
+    ],
+    "description": "Define a base dom role class"
+  },
+  "Contract Interface": {
+    "prefix": "contract",
+    "body": [
+      "contract ${1:Obedience} {",
+      "\tposition ${2:serve}(${3:order})",
+      "}"
+    ],
+    "description": "Define a LustScript contract"
+  },
+  "Tease / Rough Branch": {
+    "prefix": "tease",
+    "body": [
+      "tease (${1:condition}) {",
+      "\t$2",
+      "} rough {",
+      "\t$0",
+      "}"
+    ],
+    "description": "If/else (tease/rough) statement"
+  },
+  "Thrust Loop": {
+    "prefix": "thrust",
+    "body": [
+      "thrust (${1:condition}) {",
+      "\t$0",
+      "}"
+    ],
+    "description": "While (thrust) loop"
+  },
+  "Beg / Punish Try-Catch": {
+    "prefix": "beg",
+    "body": [
+      "beg {",
+      "\t$1",
+      "} punish (${2:err}) {",
+      "\twhimper($2)",
+      "\t$0",
+      "}"
+    ],
+    "description": "Exception handling (beg/punish)"
+  },
+  "Raw Memory Block": {
+    "prefix": "raw",
+    "body": [
+      "raw {",
+      "\ttouch ${1:ptr} = stretch(${2:\"data\"})",
+      "\t$0",
+      "\tdrain($1)",
+      "}"
+    ],
+    "description": "Raw pointer/heap memory block"
+  }
+}

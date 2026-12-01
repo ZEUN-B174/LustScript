@@ -8,3 +8,7 @@ __pycache__/
 # Virtual environments
 .venv/
 venv/
+
+# VS Code extension build artifacts & deps
+*.vsix
+lustscript-vscode/node_modules/

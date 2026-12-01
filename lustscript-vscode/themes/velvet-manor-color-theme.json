@@ -1,0 +1,197 @@
+{
+  "name": "Velvet Manor Dark (LustScript)",
+  "type": "dark",
+  "colors": {
+    "editor.background": "#151118",
+    "editor.foreground": "#EAE1EE",
+    "editorCursor.foreground": "#FF4D8D",
+    "editor.lineHighlightBackground": "#211A27",
+    "editor.selectionBackground": "#4A2545",
+    "editorLineNumber.foreground": "#675773",
+    "editorLineNumber.activeForeground": "#E087B5",
+    "activityBar.background": "#110D14",
+    "sideBar.background": "#120E16",
+    "statusBar.background": "#2A152B",
+    "statusBar.foreground": "#F3D7E8"
+  },
+  "tokenColors": [
+    {
+      "scope": [
+        "comment",
+        "comment.line",
+        "comment.block"
+      ],
+      "settings": {
+        "foreground": "#73637F",
+        "fontStyle": "italic"
+      }
+    },
+    {
+      "scope": [
+        "string",
+        "string.quoted"
+      ],
+      "settings": {
+        "foreground": "#F2B880"
+      }
+    },
+    {
+      "scope": [
+        "constant.character.escape"
+      ],
+      "settings": {
+        "foreground": "#FF7AA2"
+      }
+    },
+    {
+      "scope": [
+        "constant.numeric"
+      ],
+      "settings": {
+        "foreground": "#D7A1F9"
+      }
+    },
+    {
+      "scope": [
+        "constant.language.boolean",
+        "constant.language.null"
+      ],
+      "settings": {
+        "foreground": "#FF5C8A",
+        "fontStyle": "bold"
+      }
+    },
+    {
+      "scope": [
+        "keyword.control.structure",
+        "keyword.control.import"
+      ],
+      "settings": {
+        "foreground": "#FF3B7F",
+        "fontStyle": "bold"
+      }
+    },
+    {
+      "scope": [
+        "keyword.control.flow",
+        "keyword.control.import.as"
+      ],
+      "settings": {
+        "foreground": "#E95C9E"
+      }
+    },
+    {
+      "scope": [
+        "storage.type",
+        "storage.type.function",
+        "storage.type.class",
+        "storage.type.interface"
+      ],
+      "settings": {
+        "foreground": "#C77DFF"
+      }
+    },
+    {
+      "scope": [
+        "storage.modifier",
+        "storage.modifier.dom",
+        "storage.modifier.inheritance"
+      ],
+      "settings": {
+        "foreground": "#A970FF",
+        "fontStyle": "italic"
+      }
+    },
+    {
+      "scope": [
+        "entity.name.function",
+        "entity.name.function.call"
+      ],
+      "settings": {
+        "foreground": "#7CC6FE"
+      }
+    },
+    {
+      "scope": [
+        "entity.name.function.decorator",
+        "entity.name.function.decorator.builtin",
+        "punctuation.definition.decorator"
+      ],
+      "settings": {
+        "foreground": "#FFD166",
+        "fontStyle": "bold"
+      }
+    },
+    {
+      "scope": [
+        "entity.name.type.class",
+        "entity.name.type.interface",
+        "entity.other.inherited-class",
+        "entity.name.namespace",
+        "support.type.primitive"
+      ],
+      "settings": {
+        "foreground": "#6EE7B7",
+        "fontStyle": "bold"
+      }
+    },
+    {
+      "scope": [
+        "variable.language.self"
+      ],
+      "settings": {
+        "foreground": "#FF85A1",
+        "fontStyle": "italic"
+      }
+    },
+    {
+      "scope": [
+        "support.function.io"
+      ],
+      "settings": {
+        "foreground": "#56CFE1"
+      }
+    },
+    {
+      "scope": [
+        "support.function.memory"
+      ],
+      "settings": {
+        "foreground": "#FF6B6B",
+        "fontStyle": "bold"
+      }
+    },
+    {
+      "scope": [
+        "support.function.concurrency",
+        "support.function.method",
+        "support.function.method.collection",
+        "support.function.method.string",
+        "support.function.method.runtime",
+        "support.function.method.stdlib"
+      ],
+      "settings": {
+        "foreground": "#F79D65"
+      }
+    },
+    {
+      "scope": [
+        "support.variable.property"
+      ],
+      "settings": {
+        "foreground": "#D7A1F9"
+      }
+    },
+    {
+      "scope": [
+        "keyword.operator",
+        "keyword.operator.word",
+        "keyword.operator.cast",
+        "keyword.operator.arrow"
+      ],
+      "settings": {
+        "foreground": "#F48FB1"
+      }
+    }
+  ]
+}

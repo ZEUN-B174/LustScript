@@ -12,6 +12,7 @@ LustScript.py          # 단일 파일 인터프리터 (표준 라이브러리 �
 AGENTS.md              # AI 에이전트용 압축 규칙서 (본 파일)
 README.md              # 사람용 프로젝트 소개 및 치트시트
 docs/01~07-*.md        # 주제별 상세 문법 레퍼런스
+lustscript-vscode/     # VS Code 확장 (문법 강조, 스니펫, Velvet Manor 테마, 아이콘)
 hello.ah               # 최소 Hello World
 hello_world.ah         # 풀 기능 Hello World
 velvet_trial.ah        # 대화형 턴제 시뮬레이터 (swallow 표준입력 사용)

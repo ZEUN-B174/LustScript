@@ -1,0 +1,55 @@
+{
+  "name": "lustscript-lang",
+  "displayName": "LustScript (.ah) Language Support",
+  "description": "Syntax highlighting (v2.1 Full-Immersion), compact purple heart line-art icon, snippets, bracket matching, and Velvet Manor dark theme for LustScript (.ah).",
+  "version": "1.3.0",
+  "publisher": "lustscript",
+  "engines": {
+    "vscode": "^1.70.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets",
+    "Themes"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "lustscript",
+        "aliases": [
+          "LustScript",
+          "lustscript",
+          "ah"
+        ],
+        "extensions": [
+          ".ah"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./icons/lustscript-light.svg",
+          "dark": "./icons/lustscript-dark.svg"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "lustscript",
+        "scopeName": "source.lustscript",
+        "path": "./syntaxes/lustscript.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "lustscript",
+        "path": "./snippets/lustscript.code-snippets"
+      }
+    ],
+    "themes": [
+      {
+        "label": "Velvet Manor Dark (LustScript)",
+        "uiTheme": "vs-dark",
+        "path": "./themes/velvet-manor-color-theme.json"
+      }
+    ]
+  }
+}

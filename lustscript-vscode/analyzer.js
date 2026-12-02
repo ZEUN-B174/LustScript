@@ -666,6 +666,64 @@ function getRoleMembers(docInfo, roleName, accessMode) {
   return { fields, methods };
 }
 
+function looksLikeDictLiteral(masked, openPos, closePos) {
+  const inner = masked.slice(openPos + 1, closePos);
+  const trimmed = inner.trim();
+  if (!trimmed) {
+    // Empty `{}` is a dict literal if followed by a loop/block body `{` or operator/dot
+    const after = masked.slice(closePos + 1).trimStart();
+    return after.startsWith('{') || after.startsWith('.') || after.startsWith('+');
+  }
+  if (
+    /^(?:@|(?:foreplay|touch|chastity|tease|thrust|caress|deeper|safeword|position|climax|beg|spank|raw|contract|dom|role|crave|invite)\b)/.test(
+      trimmed
+    )
+  ) {
+    return false;
+  }
+  let paren = 0;
+  let bracket = 0;
+  let brace = 0;
+  for (let i = openPos + 1; i < closePos; i++) {
+    const ch = masked[i];
+    if (ch === '(') paren++;
+    else if (ch === ')') paren = Math.max(0, paren - 1);
+    else if (ch === '[') bracket++;
+    else if (ch === ']') bracket = Math.max(0, bracket - 1);
+    else if (ch === '{') brace++;
+    else if (ch === '}') brace = Math.max(0, brace - 1);
+    else if (paren === 0 && bracket === 0 && brace === 0) {
+      if (ch === ':') return true;
+      if (ch === ';') return false;
+    }
+  }
+  return false;
+}
+
+function findStatementBodyOpen(masked, fromOffset, openToClose) {
+  let paren = 0;
+  let bracket = 0;
+  for (let i = fromOffset; i < masked.length; i++) {
+    const ch = masked[i];
+    if (ch === '(') paren++;
+    else if (ch === ')') paren = Math.max(0, paren - 1);
+    else if (ch === '[') bracket++;
+    else if (ch === ']') bracket = Math.max(0, bracket - 1);
+    else if (paren === 0 && bracket === 0) {
+      if (ch === ';' || ch === '}') return -1;
+      if (ch === '{') {
+        const closePos = openToClose.get(i);
+        if (closePos !== undefined && looksLikeDictLiteral(masked, i, closePos)) {
+          i = closePos;
+          continue;
+        }
+        return i;
+      }
+    }
+  }
+  return -1;
+}
+
 /**
  * Full single-document static analysis (zero VS Code dependencies).
  */
@@ -683,6 +741,10 @@ function analyzeDocument(text) {
   const variables = [];
   const rawBlocks = [];
   const foreplayBlocks = [];
+  const begBlocks = [];
+  const aftercareBlocks = [];
+  const loopBodyBlocks = [];
+  const lambdaBodyBlocks = [];
 
   // 1. Collect raw { ... } blocks
   const rawRe = /\braw\s*\{/g;
@@ -710,6 +772,72 @@ function analyzeDocument(text) {
       closePos,
       hasAftercare,
     });
+  }
+
+  // 2b. Collect beg { ... } [punish (err) { ... }] [aftercare { ... }] blocks
+  const begRe = /\bbeg\s*\{/g;
+  while ((m = begRe.exec(masked)) !== null) {
+    const openPos = m.index + m[0].length - 1;
+    const closePos = openToClose.get(openPos);
+    if (closePos === undefined) continue;
+
+    let cursor = closePos + 1;
+    let hasPunish = false;
+    let hasAftercare = false;
+
+    const afterBeg = masked.slice(cursor);
+    if (/^\s*punish\b/.test(afterBeg)) {
+      hasPunish = true;
+      const punishMatch = afterBeg.match(/^\s*punish\s*\(\s*[A-Za-z_][A-Za-z0-9_]*\s*\)\s*\{/);
+      if (punishMatch) {
+        const pOpen = cursor + punishMatch[0].length - 1;
+        const pClose = openToClose.get(pOpen);
+        cursor = pClose !== undefined ? pClose + 1 : masked.length;
+      } else {
+        cursor = masked.length;
+      }
+    }
+
+    const afterCatch = masked.slice(cursor);
+    if (/^\s*aftercare\b/.test(afterCatch)) {
+      hasAftercare = true;
+      const acMatch = afterCatch.match(/^\s*aftercare\s*\{/);
+      if (acMatch) {
+        const acOpen = cursor + acMatch[0].length - 1;
+        const acClose = openToClose.get(acOpen) ?? masked.length;
+        aftercareBlocks.push({ start: acOpen, end: acClose });
+      }
+    }
+
+    begBlocks.push({
+      keywordStart: m.index,
+      keywordEnd: m.index + 'beg'.length,
+      openPos,
+      closePos,
+      hasPunish,
+      hasAftercare,
+    });
+  }
+
+  // 2c. Collect loop bodies (thrust / caress) and one_night block bodies
+  const loopRe = /\b(?:thrust|caress)\b/g;
+  while ((m = loopRe.exec(masked)) !== null) {
+    const openPos = findStatementBodyOpen(masked, m.index + m[0].length, openToClose);
+    if (openPos !== -1) {
+      loopBodyBlocks.push({
+        start: openPos,
+        end: openToClose.get(openPos) ?? masked.length,
+      });
+    }
+  }
+
+  const lambdaRe = /\bone_night\s*\([^)]*\)\s*->\s*\{/g;
+  while ((m = lambdaRe.exec(masked)) !== null) {
+    const openPos = m.index + m[0].length - 1;
+    const closePos = openToClose.get(openPos) ?? masked.length;
+    if (!looksLikeDictLiteral(masked, openPos, closePos)) {
+      lambdaBodyBlocks.push({ start: openPos, end: closePos });
+    }
   }
 
   // 3. Collect invite statements
@@ -978,6 +1106,10 @@ function analyzeDocument(text) {
     variables,
     rawBlocks,
     foreplayBlocks,
+    begBlocks,
+    aftercareBlocks,
+    loopBodyBlocks,
+    lambdaBodyBlocks,
   };
 
   // Populate fields & variables with inferred types
@@ -1071,8 +1203,21 @@ function isInsideRawBlock(rawBlocks, offset) {
 }
 
 function collectDiagnostics(docInfo) {
-  const { text, masked, blocks, roles, functions, variables, rawBlocks, foreplayBlocks, customRoleMethodNames } =
-    docInfo;
+  const {
+    text,
+    masked,
+    blocks,
+    roles,
+    functions,
+    variables,
+    rawBlocks,
+    foreplayBlocks,
+    begBlocks,
+    aftercareBlocks,
+    loopBodyBlocks,
+    lambdaBodyBlocks,
+    customRoleMethodNames,
+  } = docInfo;
   const diagnostics = [];
 
   // A. Missing aftercare warning
@@ -1284,6 +1429,75 @@ function collectDiagnostics(docInfo) {
       end: m.index + m[0].length,
       message: 'LustTypeError: 문자열과 숫자를 +로 직접 결합할 수 없습니다. (숫자 roleplay_as String)으로 형변환하세요.',
     });
+  }
+
+  // I. beg { ... } missing both punish and aftercare
+  for (const bb of begBlocks) {
+    if (!bb.hasPunish && !bb.hasAftercare) {
+      diagnostics.push({
+        code: 'beg-missing-handler',
+        severity: 'error',
+        start: bb.closePos,
+        end: bb.closePos + 1,
+        message: "LustSyntaxError: 'beg' 블록 뒤에는 'punish' 또는 'aftercare'가 필요합니다.",
+      });
+    }
+  }
+
+  // J. Control flow escaping beg's aftercare { ... } block (climax / safeword / deeper)
+  if (aftercareBlocks.length > 0) {
+    const funcScopes = [
+      ...functions.filter((f) => f.bodyStart !== null).map((f) => ({ start: f.bodyStart, end: f.bodyEnd })),
+      ...roles.flatMap((r) =>
+        r.methods.filter((mt) => mt.bodyStart !== null).map((mt) => ({ start: mt.bodyStart, end: mt.bodyEnd }))
+      ),
+      ...lambdaBodyBlocks,
+    ];
+
+    const findInnermostAftercare = (offset) => {
+      let best = null;
+      for (const ac of aftercareBlocks) {
+        if (ac.start < offset && offset < ac.end) {
+          if (!best || ac.start > best.start) best = ac;
+        }
+      }
+      return best;
+    };
+
+    const hasInnerContainer = (containers, ac, offset) => {
+      for (const c of containers) {
+        if (c.start > ac.start && c.start < offset && offset < c.end) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const escapeCtrlRe = /(?<![.\w])(climax|safeword|deeper)\b/g;
+    while ((m = escapeCtrlRe.exec(masked)) !== null) {
+      const kw = m[1];
+      const ac = findInnermostAftercare(m.index);
+      if (!ac) continue;
+      if (hasInnerContainer(funcScopes, ac, m.index)) continue;
+
+      if (kw === 'climax') {
+        diagnostics.push({
+          code: 'aftercare-control-flow',
+          severity: 'error',
+          start: m.index,
+          end: m.index + kw.length,
+          message: "LustSyntaxError: aftercare 블록 내부에서는 바깥으로 탈출하는 'climax'를 사용할 수 없습니다.",
+        });
+      } else if (!hasInnerContainer(loopBodyBlocks, ac, m.index)) {
+        diagnostics.push({
+          code: 'aftercare-control-flow',
+          severity: 'error',
+          start: m.index,
+          end: m.index + kw.length,
+          message: `LustSyntaxError: aftercare 블록 내부에서는 바깥 반복문으로 탈출하는 '${kw}'를 사용할 수 없습니다.`,
+        });
+      }
+    }
   }
 
   return diagnostics;

@@ -333,6 +333,10 @@
     "keywords": {
       "patterns": [
         {
+          "name": "keyword.control.flow.lustscript",
+          "match": "\\b(aftercare)(?=\\s*\\{)"
+        },
+        {
           "name": "keyword.control.structure.lustscript",
           "match": "\\b(foreplay|aftercare|raw)\\b"
         },

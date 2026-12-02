@@ -141,6 +141,30 @@
     ],
     "description": "Exception handling (beg/punish)"
   },
+  "Beg / Aftercare Try-Finally": {
+    "prefix": "begf",
+    "body": [
+      "beg {",
+      "\t$1",
+      "} aftercare {",
+      "\t$0",
+      "}"
+    ],
+    "description": "Guaranteed cleanup block (beg/aftercare)"
+  },
+  "Beg / Punish / Aftercare Try-Catch-Finally": {
+    "prefix": "begpf",
+    "body": [
+      "beg {",
+      "\t$1",
+      "} punish (${2:err}) {",
+      "\twhimper($2)",
+      "} aftercare {",
+      "\t$0",
+      "}"
+    ],
+    "description": "Full exception handling with cleanup (beg/punish/aftercare)"
+  },
   "Raw Memory Block": {
     "prefix": "raw",
     "body": [

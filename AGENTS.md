@@ -43,7 +43,7 @@ python LustScript.py --repl             # 대화형 REPL
 5. **줄바꿈 규칙 준수**:
    - 함수 호출 `fn(a)`, 인덱싱 `arr[0]`, 증감 `x harder`/`x gentler`, 반환값 있는 `climax expr`는 **반드시 같은 줄**에 이어 써야 합니다. (`climax` 뒤 줄바꿈 시 `dry` 반환)
    - `.` 메서드 체이닝은 여러 줄에 걸쳐 쓸 수 있습니다.
-6. **`aftercare` 생략 금지**: `foreplay { ... } aftercare`로 닫아야 합니다(생략 시 `NoAftercareWarning`).
+6. **`aftercare` 규칙**: `foreplay { ... } aftercare`는 끝의 `aftercare`를 생략하지 마세요(`NoAftercareWarning`). 예외 정리용 `beg { ... } [punish (err) { ... }] [aftercare { ... }]`에서는 `punish`와 `aftercare` 중 하나 이상이 필수이며, `aftercare { ... }` 내부에서 바깥으로 탈출하는 `climax`/`safeword`/`deeper`는 금지됩니다(`LustSyntaxError`).
 7. **`raw` 블록 외부 저수준 호출 금지**: `leash`, `yank`, `stretch`, `drain`은 반드시 `raw { ... }` 안에서만 호출하세요(`RawRequiredError`). `stretch()`로 할당한 힙은 `drain(ptr)` 또는 `maid()`로 정리해야 합니다(누락 시 `StickyLeakWarning`).
 8. **예약어를 식별자로 사용 금지**: 아래 45개 키워드는 변수·함수·필드 이름으로 쓸 수 없습니다(`LustSyntaxError`).
    > `foreplay`, `aftercare`, `touch`, `chastity`, `hard`, `soft`, `dry`, `tease`, `rough`, `thrust`, `caress`, `in`, `edging`, `all_the_way`, `pace`, `deeper`, `safeword`, `harder`, `gentler`, `position`, `climax`, `one_night`, `beg`, `punish`, `spank`, `raw`, `leash`, `yank`, `roleplay_as`, `role`, `dom`, `sub`, `contract`, `submits_to`, `obey`, `exposed`, `intimate`, `locked`, `crave`, `kneel`, `invite`, `as`, `and`, `or`, `not`
@@ -68,7 +68,7 @@ python LustScript.py --repl             # 대화형 REPL
   - `position fn(a, b) { climax a + b }` (기본 반환 `dry`)
   - `one_night(x) -> expr` / `one_night(x) -> { ... }` / `one_night(x) -> {"k": x}` (렉시컬 클로저 지원)
   - `@gag` (`moan` 음소거, 하위 호출·`crave`에 전파; `whimper`/`whisper`는 유지), `@blindfold` (탈출하는 `LustRuntimeError`를 `BlindfoldedError`로 은폐)
-- **예외 처리**: `beg { ... } punish (err) { ... }` (`LustRuntimeError` 하위 포착, `err`는 문자열), `spank expr` (`SpankError` 발생)
+- **예외 처리**: `beg { ... } [punish (err) { ... }] [aftercare { ... }]` (`punish`·`aftercare` 중 하나 이상 필수; `punish`는 `LustRuntimeError` 하위 포착하며 `err`는 문자열, `aftercare`는 `finally` 정리 블록으로 정상·예외·`climax`·`safeword`·`deeper` 모두에서 항상 실행되며 바깥 탈출용 `climax`/`safeword`/`deeper` 금지), `spank expr` (`SpankError` 발생)
 
 ---
 

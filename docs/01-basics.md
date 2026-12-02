@@ -18,6 +18,7 @@ foreplay {
 
 - `foreplay { ... }` 블록은 자체 지역 스코프를 생성합니다.
 - 끝의 `aftercare`를 생략해도 코드는 실행되지만, 블록이 끝날 때 표준 에러(`stderr`)로 **`NoAftercareWarning`** 경고가 출력됩니다.
+- 참고: `aftercare` 키워드는 예외 처리 구문 `beg { ... } [punish (err) { ... }] aftercare { ... }`에서는 `finally` 정리 블록으로도 사용됩니다([예외 처리 가이드](02-control-and-functions.md#6-예외-처리-beg--punish--aftercare--spank)).
 
 ---
 

@@ -13,9 +13,9 @@ LustScript v2.1 (Full-Immersion Edition) 전용 VS Code 확장 패키지입니�
 - **실시간 진단 & Quick Fix (전구 버튼)**:
   - `.append()`, `.split()`, `.strip()`, `len()` 등 차단된 파이썬/JS 메서드 감지 및 원클릭 LustScript 전용 메서드 치환
   - `foreplay` 뒤 `aftercare` 누락 경고 및 원클릭 추가
-  - `raw { ... }` 밖 저수준 메모리 호출(`RawRequiredError`), `climax` 뒤 도달 불가 코드(`PrematureClimaxError`), `chastity` 미초기화·재할당(`ChastityViolationError`), 문자열+숫자 직접 결합(`LustTypeError`) 감지
+  - `raw { ... }` 밖 저수준 메모리 호출(`RawRequiredError`), `climax` 뒤 도달 불가 코드(`PrematureClimaxError`), `beg` 핸들러 누락 및 `aftercare { ... }` 탈출 제어문(`LustSyntaxError`), `chastity` 미초기화·재할당(`ChastityViolationError`), 문자열+숫자 직접 결합(`LustTypeError`) 감지
 - **정의로 이동 (`Ctrl+클릭` / `F12`) & 아웃라인 (`Ctrl+Shift+O`)**: 파일 내 변수·함수·`role`·`contract` 및 `invite` 로컬 `.ah` 파일로 이동
-- **코드 스니펫 16종, 보라색 하트 아이콘, Velvet Manor Dark 전용 테마**
+- **코드 스니펫 18종, 보라색 하트 아이콘, Velvet Manor Dark 전용 테마**
 
 ## 설치 / 업데이트 방법
 

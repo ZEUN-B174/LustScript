@@ -22,7 +22,7 @@ LustScript (.ah) Interpreter v2.1 (Full-Immersion Edition)
 - 증감 연산: harder (++), gentler (--)
 - 함수/클로저: position, climax (도달 불가 코드 감지 시 PrematureClimaxError), one_night (람다)
 - 데코레이터: @gag (moan 음소거), @blindfold (에러 위치 및 원인 은폐)
-- 예외 처리: beg / punish / spank
+- 예외 처리: beg / punish / aftercare / spank
 - 입출력/유틸: moan, whimper, whisper, swallow, refractory(ms), depth
 - 가상 raw 메모리: raw { ... }, leash(var), yank(ptr), stretch(val), drain(ptr), maid()
   (해제된 메모리 접근 시 BarebackSegfault, 미해제 종료 시 StickyLeakWarning)
@@ -730,8 +730,9 @@ class ClimaxStmt:
 @dataclass
 class BegPunishStmt:
     try_body: List[Any]
-    err_name: str
-    catch_body: List[Any]
+    err_name: Optional[str]
+    catch_body: Optional[List[Any]]
+    aftercare_body: Optional[List[Any]]
     line: int
 
 
@@ -1188,15 +1189,68 @@ class Parser:
         val = self._parse_expression()
         return ClimaxStmt(val, tok.line)
 
+    def _validate_aftercare_stmts(self, stmts: List[Any], in_loop: bool = False) -> None:
+        """aftercare(finally) 블록 바깥으로 탈출하는 climax/safeword/deeper를 정적으로 차단합니다."""
+        for stmt in stmts:
+            if isinstance(stmt, ClimaxStmt):
+                raise LustSyntaxError(
+                    "aftercare 블록 내부에서는 바깥으로 탈출하는 'climax'를 사용할 수 없습니다.",
+                    stmt.line,
+                )
+            if isinstance(stmt, SafewordStmt):
+                if not in_loop:
+                    raise LustSyntaxError(
+                        "aftercare 블록 내부에서는 바깥 반복문으로 탈출하는 'safeword'를 사용할 수 없습니다.",
+                        stmt.line,
+                    )
+                continue
+            if isinstance(stmt, DeeperStmt):
+                if not in_loop:
+                    raise LustSyntaxError(
+                        "aftercare 블록 내부에서는 바깥 반복문으로 탈출하는 'deeper'를 사용할 수 없습니다.",
+                        stmt.line,
+                    )
+                continue
+            if isinstance(stmt, TeaseStmt):
+                self._validate_aftercare_stmts(stmt.then_body, in_loop=in_loop)
+                if stmt.else_body is not None:
+                    self._validate_aftercare_stmts(stmt.else_body, in_loop=in_loop)
+            elif isinstance(stmt, (ThrustStmt, CaressStmt)):
+                self._validate_aftercare_stmts(stmt.body, in_loop=True)
+            elif isinstance(stmt, (ForeplayStmt, RawBlockStmt)):
+                self._validate_aftercare_stmts(stmt.body, in_loop=in_loop)
+            elif isinstance(stmt, BegPunishStmt):
+                self._validate_aftercare_stmts(stmt.try_body, in_loop=in_loop)
+                if stmt.catch_body is not None:
+                    self._validate_aftercare_stmts(stmt.catch_body, in_loop=in_loop)
+                if stmt.aftercare_body is not None:
+                    self._validate_aftercare_stmts(stmt.aftercare_body, in_loop=in_loop)
+
     def _parse_beg_punish(self) -> BegPunishStmt:
         tok = self._expect("BEG", "'beg'가 필요합니다.")
         try_body = self._parse_block()
-        self._expect("PUNISH", "'beg' 블록 뒤에는 'punish'가 필요합니다.")
-        self._expect("LPAREN", "'punish' 뒤에 '('가 필요합니다.")
-        err_tok = self._expect("IDENT", "예외 변수 이름이 필요합니다.")
-        self._expect("RPAREN", "')'가 필요합니다.")
-        catch_body = self._parse_block()
-        return BegPunishStmt(try_body, err_tok.value, catch_body, tok.line)
+
+        err_name: Optional[str] = None
+        catch_body: Optional[List[Any]] = None
+        if self._match("PUNISH"):
+            self._expect("LPAREN", "'punish' 뒤에 '('가 필요합니다.")
+            err_tok = self._expect("IDENT", "예외 변수 이름이 필요합니다.")
+            self._expect("RPAREN", "')'가 필요합니다.")
+            catch_body = self._parse_block()
+            err_name = err_tok.value
+
+        aftercare_body: Optional[List[Any]] = None
+        if self._match("AFTERCARE"):
+            aftercare_body = self._parse_block()
+            self._validate_aftercare_stmts(aftercare_body, in_loop=False)
+
+        if catch_body is None and aftercare_body is None:
+            raise LustSyntaxError(
+                "'beg' 블록 뒤에는 'punish' 또는 'aftercare'가 필요합니다.",
+                self._current().line,
+            )
+
+        return BegPunishStmt(try_body, err_name, catch_body, aftercare_body, tok.line)
 
     def _parse_contract(self) -> ContractDecl:
         tok = self._expect("CONTRACT", "'contract'가 필요합니다.")
@@ -2964,9 +3018,15 @@ class Interpreter:
             try:
                 self.exec_block(stmt.try_body, env)
             except LustRuntimeError as err:
+                if stmt.catch_body is None:
+                    raise
                 catch_env = Environment(parent=env)
+                assert stmt.err_name is not None
                 catch_env.define(stmt.err_name, str(err), is_const=False)
                 self.exec_block(stmt.catch_body, catch_env, reuse_env=True)
+            finally:
+                if stmt.aftercare_body is not None:
+                    self.exec_block(stmt.aftercare_body, env)
             return
 
         if isinstance(stmt, SpankStmt):
@@ -3625,14 +3685,18 @@ foreplay {
     touch results = kneel jobs
     moan("공용 풀 병렬 비동기 결과:", results)
 
-    moan("\n=== [5] raw 메모리 + maid() + 포인터 ===")
+    moan("\n=== [5] raw 메모리 + 포인터 + beg/aftercare(finally) 정리 ===")
     touch hp = 50
     raw {
         touch p = leash(hp)
         yank(p) gentler
         touch h = stretch({"msg": "힙 속 딕셔너리"})
-        moan("포인터 hp:", hp, "/ 힙 데이터:", yank(h))
-        drain(h)
+        beg {
+            moan("포인터 hp:", hp, "/ 힙 데이터:", yank(h))
+        } aftercare {
+            drain(h)
+            moan("aftercare 블록으로 힙 안전 해제 완료")
+        }
     }
 } aftercare
 """

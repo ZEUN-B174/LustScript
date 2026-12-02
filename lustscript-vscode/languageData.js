@@ -16,9 +16,9 @@ const KEYWORDS = {
   aftercare: {
     label: 'aftercare',
     category: '구조',
-    detail: 'foreplay 블록 마무리 키워드',
-    doc: '`foreplay { ... }` 블록을 정상적으로 마무리합니다. 생략하면 실행은 되지만 종료 시 `NoAftercareWarning` 경고가 출력됩니다.',
-    example: 'foreplay {\n    ...\n} aftercare',
+    detail: 'foreplay 마무리 키워드 / beg 예외 정리 블록 (finally)',
+    doc: '두 곳에서 사용됩니다:\n1. `foreplay { ... } aftercare`: 메인 블록 마무리(생략 시 `NoAftercareWarning`).\n2. `beg { ... } [punish (err) { ... }] aftercare { ... }`: 정상·예외·`climax`·`safeword`·`deeper` 여부와 무관하게 항상 실행되는 `finally` 정리 블록(바깥으로 탈출하는 `climax`/`safeword`/`deeper` 금지).',
+    example: 'foreplay {\n    beg {\n        lock.tie_up()\n        work()\n    } aftercare {\n        lock.untie()\n    }\n} aftercare',
   },
   touch: {
     label: 'touch',
@@ -163,16 +163,16 @@ const KEYWORDS = {
   beg: {
     label: 'beg',
     category: '예외 처리',
-    detail: '예외 포착 블록 시작 (try)',
-    doc: '런타임 오류(`LustRuntimeError` 계열)가 발생할 수 있는 코드를 감쌉니다. `punish (err) { ... }`와 함께 사용합니다.',
-    example: 'beg {\n    spank "오류 발생"\n} punish (err) {\n    whimper(err)\n}',
+    detail: '예외 포착/정리 블록 시작 (try)',
+    doc: '런타임 오류(`LustRuntimeError` 계열)가 발생할 수 있는 코드를 감쌉니다. `punish (err) { ... }` 또는 `aftercare { ... }` 중 최소 하나와 함께 사용합니다.',
+    example: 'beg {\n    spank "오류 발생"\n} punish (err) {\n    whimper(err)\n} aftercare {\n    moan("정리 완료")\n}',
   },
   punish: {
     label: 'punish',
     category: '예외 처리',
     detail: '예외 처리 블록 (catch)',
-    doc: '`beg` 블록에서 발생한 `LustRuntimeError` 하위 예외를 포착합니다. 예외 변수 `err`에는 오류 메시지 문자열이 바인딩됩니다.',
-    example: 'beg {\n    ...\n} punish (err) {\n    whimper("잡음:", err)\n}',
+    doc: '`beg` 블록에서 발생한 `LustRuntimeError` 하위 예외를 포착합니다. 예외 변수 `err`에는 오류 메시지 문자열이 바인딩되며, 뒤에 `aftercare { ... }` 정리 블록을 이어 붙일 수 있습니다.',
+    example: 'beg {\n    ...\n} punish (err) {\n    whimper("잡음:", err)\n} aftercare {\n    moan("뒤처리")\n}',
   },
   spank: {
     label: 'spank',

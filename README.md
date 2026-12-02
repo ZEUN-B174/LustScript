@@ -59,7 +59,7 @@ foreplay {
 | 함수 / 반환 | `def` / `return` | `position` / `climax` | 도달 불가 코드 시 에러 |
 | 익명 함수 (람다) | `x => expr` | `one_night(x) -> expr` | `{ ... }` 블록 본문 가능 |
 | 데코레이터 | `@decorator` | `@gag`, `@blindfold` | 음소거 / 에러 은폐 |
-| 예외 처리 / 발생 | `try` / `catch` / `throw` | `beg` / `punish (e)` / `spank` | |
+| 예외 처리 / 발생 | `try` / `catch` / `finally` / `throw` | `beg` / `punish (e)` / `aftercare { ... }` / `spank` | `punish`·`aftercare` 중 하나 이상 필수 |
 | 출력 / 에러 / 디버그 | `print` / `stderr` / `debug` | `moan` / `whimper` / `whisper` | `--quiet` 시 `whisper` 숨김 |
 | 입력 / 대기 / 길이 | `input` / `sleep` / `len` | `swallow` / `refractory(ms)` / `depth` | `.depth()` 메서드도 지원 |
 | 형변환 | `str(x)`, `int(x)` | `x roleplay_as String` | `String`, `Number`, `Bool`, `List` |
@@ -78,7 +78,7 @@ foreplay {
 주제별로 정리된 공식 문서를 순서대로 읽거나 필요한 파트만 찾아보세요.
 
 1. **[기초 문법](docs/01-basics.md)** — `foreplay`/`aftercare`, 변수·상수, 리터럴·타입, 연산자 우선순위, `roleplay_as`, 입출력 내장 함수
-2. **[제어문 · 함수 · 데코레이터 · 예외 처리](docs/02-control-and-functions.md)** — `tease`/`rough`, `thrust`, `caress`, `position`/`climax`, `one_night`, `@gag`/`@blindfold`, `beg`/`punish`/`spank`
+2. **[제어문 · 함수 · 데코레이터 · 예외 처리](docs/02-control-and-functions.md)** — `tease`/`rough`, `thrust`, `caress`, `position`/`climax`, `one_night`, `@gag`/`@blindfold`, `beg`/`punish`/`aftercare`/`spank`
 3. **[컬렉션 · 문자열 메서드 & 정조대(`collar`)](docs/03-collections-and-strings.md)** — `List`/`Dict`/`String` 전용 메서드 전체 목록, 파이썬 메서드 대체표, `collar`/`uncollar` 불변 잠금
 4. **[객체지향 (Role · 상속 · Contract · 접근 제어)](docs/04-oop.md)** — `dom role`/`role`, `init`, `sub`/`obey`/`master`, `exposed`/`intimate`/`locked` 격리, `contract`/`submits_to`
 5. **[심화 런타임 (`raw` 메모리 · 비동기 · 동시성)](docs/05-advanced-runtime.md)** — 가상 힙과 포인터(`leash`/`yank`/`stretch`/`drain`/`maid`), 비동기 Promise(`crave`/`kneel`/`.then()`/`.on_ruin()`), 멀티스레드(`cuffs`/`orgy`)
@@ -107,7 +107,7 @@ foreplay {
 - **스마트 자동완성 · 호버 설명 · 인자 힌트**: 마우스 호버 시 한글 문서/시그니처 표시, 경량 타입 추론 및 `invite` 모듈 별칭 인식으로 `.` 뒤 정확한 메서드 추천, 괄호 입력 시 매개변수 힌트 팝업
 - **실시간 진단 & Quick Fix**: 파이썬/JS 메서드(`.append()`, `.split()`, `len()` 등) 오용 감지 + 원클릭 자동 치환, `aftercare` 누락·`raw` 외부 호출·`climax` 뒤 도달 불가 코드·`chastity` 위반 사전 경고
 - **정의로 이동 (`F12`) & 아웃라인 (`Ctrl+Shift+O`)**: 파일 내 심볼 및 `invite` 로컬 `.ah` 모듈 탐색 지원
-- **코드 스니펫 & 전용 테마**: 16종 스니펫, **Velvet Manor Dark (LustScript)** 테마 및 `.ah` 보라색 하트 아이콘 제공
+- **코드 스니펫 & 전용 테마**: 18종 스니펫, **Velvet Manor Dark (LustScript)** 테마 및 `.ah` 보라색 하트 아이콘 제공
 
 ### 로컬 설치 방법
 

@@ -53,7 +53,7 @@ foreplay {
     // 2) 비동기(crave)로 단어 조각 병렬 준비 + .then() 체이닝
     touch p_hello = greeter.fetch_part("   Hello   ", 80)
     touch p_world = greeter.fetch_part("  " + TARGET + "  ", 50)
-        .then(one_night(w) -> w.roleplay("world", "World"))
+        .then(one_night(w) -> w.swap("world", "World"))
     touch parts = kneel [p_hello, p_world]
 
     // 3) 정조대(collar) + 컬렉션 메서드로 "Hello, World" 조립
@@ -67,7 +67,7 @@ foreplay {
     }
 
     parts.uncollar("hello_key")
-    touch greeting = parts.edge().tie_together(", ")
+    touch greeting = parts.hold_back().lace(", ")
 
     // 4) raw 블록에서 포인터(leash/yank)와 가상 힙(stretch/drain)으로 "!" 부착
     raw {

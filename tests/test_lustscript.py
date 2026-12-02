@@ -120,6 +120,7 @@ class TestBasicsAndOperators(LustScriptTestCase):
             "hard < 2",
             "-hard",
             '"점수: " + 10',
+            '{"a": 1} + {"b": 2}',
         ]:
             with self.subTest(expr=bad_expr):
                 self.assertLustRaises(
@@ -191,6 +192,21 @@ class TestBasicsAndOperators(LustScriptTestCase):
 
     def test_reserved_keyword_rejected_as_identifier(self) -> None:
         self.assertLustRaises(ls.LustSyntaxError, "foreplay { touch raw = 1 } aftercare")
+        self.assertLustRaises(ls.LustSyntaxError, "foreplay { touch soothe = 1 } aftercare")
+
+    def test_removed_duplicate_syntax_rejected(self) -> None:
+        for bad_src in [
+            "foreplay { touch x = hard && soft } aftercare",
+            "foreplay { touch x = hard || soft } aftercare",
+            "foreplay { touch x = !hard } aftercare",
+            "# hash comment removed\nforeplay { moan(1) } aftercare",
+        ]:
+            with self.subTest(src=bad_src):
+                self.assertLustRaises(ls.LustSyntaxError, bad_src)
+
+        # != inequality operator must still work
+        out, _, _ = self.run_lust("foreplay { moan(1 != 2, not soft) } aftercare")
+        self.assertEqual(out.strip(), "hard hard")
 
 
 class TestControlFlowAndFunctions(LustScriptTestCase):
@@ -228,7 +244,7 @@ class TestControlFlowAndFunctions(LustScriptTestCase):
             "foreplay { thrust (hard) { touch x = 1 } } aftercare",
         )
         self.assertLustRaises(
-            ls.TooDeepError,
+            ls.RangeLimitError,
             "foreplay { touch r = 0 edging 100001 } aftercare",
         )
         self.assertLustRaises(
@@ -276,7 +292,7 @@ class TestControlFlowAndFunctions(LustScriptTestCase):
             """,
         )
         self.assertLustRaises(
-            ls.TooDeepError,
+            ls.OverstimulatedError,
             """
             position inf(n) { climax inf(n + 1) }
             foreplay { inf(0) } aftercare
@@ -298,7 +314,7 @@ class TestControlFlowAndFunctions(LustScriptTestCase):
                 touch next_id = make_counter(10)
                 touch wrap = one_night(v) -> {"k": v}
                 touch peeked = one_night(v) -> {"k": v}.peek("k")
-                touch merged = one_night(v) -> {"a": v} + {"b": 2}
+                touch merged = one_night(v) -> {"a": v}.entangle({"b": 2})
                 moan(next_id(), next_id(), wrap(3), peeked("velvet"), merged(1))
             } aftercare
             """
@@ -347,7 +363,7 @@ class TestControlFlowAndFunctions(LustScriptTestCase):
         )
 
 
-class TestBegPunishAftercare(LustScriptTestCase):
+class TestBegPunishSoothe(LustScriptTestCase):
     def test_all_try_catch_finally_paths(self) -> None:
         out, err, _ = self.run_lust(
             """
@@ -355,7 +371,7 @@ class TestBegPunishAftercare(LustScriptTestCase):
                 touch val = 10
                 beg {
                     climax val
-                } aftercare {
+                } soothe {
                     val = 999
                 }
             }
@@ -365,14 +381,14 @@ class TestBegPunishAftercare(LustScriptTestCase):
                     log.slide_in("try1")
                 } punish (e) {
                     log.slide_in("catch1")
-                } aftercare {
+                } soothe {
                     log.slide_in("fin1")
                 }
 
                 beg {
                     beg {
                         spank "boom"
-                    } aftercare {
+                    } soothe {
                         log.slide_in("inner_fin")
                     }
                 } punish (e) {
@@ -384,14 +400,14 @@ class TestBegPunishAftercare(LustScriptTestCase):
                         tease (i == 2) { deeper }
                         tease (i == 3) { safeword }
                         log.slide_in(m"body:{i}")
-                    } aftercare {
+                    } soothe {
                         log.slide_in(m"clean:{i}")
                     }
                 }
 
                 beg {
                     touch noop = 1
-                } aftercare {
+                } soothe {
                     touch kept = []
                     caress n in 1 all_the_way 4 {
                         tease (n == 2) { deeper }
@@ -399,11 +415,11 @@ class TestBegPunishAftercare(LustScriptTestCase):
                         kept.slide_in(n)
                     }
                     touch doubled = kept.dress_up(one_night(x) -> { climax x * 2 })
-                    log.slide_in(doubled.tie_together(","))
+                    log.slide_in(doubled.lace(","))
                 }
 
                 moan(early_return())
-                moan(log.tie_together(" -> "))
+                moan(log.lace(" -> "))
             } aftercare
             """
         )
@@ -416,22 +432,26 @@ class TestBegPunishAftercare(LustScriptTestCase):
         )
         self.assertEqual(err, "")
 
-    def test_aftercare_static_syntax_restrictions(self) -> None:
+    def test_soothe_static_syntax_restrictions(self) -> None:
         self.assertLustRaises(
             ls.LustSyntaxError,
             'foreplay { beg { moan("no handler") } } aftercare',
         )
         self.assertLustRaises(
             ls.LustSyntaxError,
-            'position f() { beg { spank "e" } aftercare { climax 1 } }',
+            'foreplay { beg { moan("old keyword") } aftercare { moan("no") } } aftercare',
         )
         self.assertLustRaises(
             ls.LustSyntaxError,
-            'foreplay { caress i in 0 edging 2 { beg { touch a = i } aftercare { safeword } } } aftercare',
+            'position f() { beg { spank "e" } soothe { climax 1 } }',
         )
         self.assertLustRaises(
             ls.LustSyntaxError,
-            'foreplay { caress i in 0 edging 2 { beg { touch a = i } aftercare { deeper } } } aftercare',
+            'foreplay { caress i in 0 edging 2 { beg { touch a = i } soothe { safeword } } } aftercare',
+        )
+        self.assertLustRaises(
+            ls.LustSyntaxError,
+            'foreplay { caress i in 0 edging 2 { beg { touch a = i } soothe { deeper } } } aftercare',
         )
 
     def test_spank_raises_spank_error(self) -> None:
@@ -448,30 +468,30 @@ class TestCollectionsStringsAndCollar(LustScriptTestCase):
                 arr.flip()
                 touch popped = arr.pull_out()
                 touch mapped = arr.seduce(one_night(x) -> x >= 2).dress_up(one_night(x) -> x * 10)
-                touch summed = mapped.climax_into(one_night(a, b) -> a + b, 0)
+                touch summed = mapped.melt_into(one_night(a, b) -> a + b, 0)
                 touch stroked = 0
                 arr.stroke(one_night(x) -> { stroked = stroked + x })
-                moan(popped, arr.holds(2), arr.spot(1), arr.spot(999), arr.peel(0, 2), arr.edge(), summed, stroked, depth(arr), arr.depth())
+                moan(popped, arr.holds(2), arr.spot(1), arr.spot(999), arr.peel(0, 2), arr.hold_back(), summed, stroked, arr.depth())
 
                 touch d = {"a": 1, "b": 2}
-                d.dominate({"c": 3})
+                d.claim({"c": 3})
                 touch removed = d.unfasten("b")
                 touch merged = d.entangle({"d": 4})
                 touch conf = merged.confess(one_night(k, v) -> v >= 3)
-                moan(removed, d.kinks(), d.desires(), d.pairs(), d.into("a"), d.peek("z", 99), conf, depth(d))
+                moan(removed, d.kinks(), d.desires(), d.pairs(), d.into("a"), d.peek("z", 99), conf, d.depth())
 
                 touch s = "  Hello Velvet  "
                 moan(
                     s.undress().scream(),
                     s.undress().purr(),
                     s.undress().tear(" "),
-                    s.undress().roleplay("Velvet", "Manor"),
+                    s.undress().swap("Velvet", "Manor"),
                     s.hides("Vel"),
-                    s.undress().foreplays_with("He"),
-                    s.undress().finishes_with("et"),
+                    s.undress().leads_with("He"),
+                    s.undress().trails_with("et"),
                     "abcdef".peel(1, 4),
-                    "ab c".gag_text("*"),
-                    "ha".tease_repeat(3),
+                    "ab c".muffle("*"),
+                    "ha".pant(3),
                     "abc".depth()
                 )
             } aftercare
@@ -480,7 +500,7 @@ class TestCollectionsStringsAndCollar(LustScriptTestCase):
         self.assertEqual(
             out.splitlines(),
             [
-                "3 hard 2 -1 [4, 2] [4, 2] 60 7 3 3",
+                "3 hard 2 -1 [4, 2] [4, 2] 60 7 3",
                 "2 [a, c] [1, 3] [[a, 1], [c, 3]] hard 99 {'c': 3, 'd': 4} 2",
                 "HELLO VELVET hello velvet [Hello, Velvet] Hello Manor hard hard hard bcd ** * hahaha 3",
             ],
@@ -500,28 +520,47 @@ class TestCollectionsStringsAndCollar(LustScriptTestCase):
         )
         self.assertEqual(out.splitlines(), ["hard [1, 2]", "[1, 2, 3]"])
 
+        # CollarViolationError is a specialized ChastityViolationError
+        self.assertTrue(issubclass(ls.CollarViolationError, ls.ChastityViolationError))
         # key mismatch: hard vs 1
         self.assertLustRaises(
-            ls.ChastityViolationError,
+            ls.CollarViolationError,
             "foreplay { touch xs = [1].collar(hard); xs.uncollar(1) } aftercare",
         )
         # permanent collar cannot be unlocked
         self.assertLustRaises(
-            ls.ChastityViolationError,
+            ls.CollarViolationError,
             'foreplay { touch xs = [1].collar(); xs.uncollar("k") } aftercare',
         )
+        # mutating collared collection
+        self.assertLustRaises(
+            ls.CollarViolationError,
+            'foreplay { touch xs = [1].collar("k"); xs.slide_in(2) } aftercare',
+        )
         # collection exceptions
+        self.assertTrue(issubclass(ls.DryPullOutError, ls.DryCollectionError))
         self.assertLustRaises(ls.TooDeepError, "foreplay { touch a = [1]; moan(a[5]) } aftercare")
         self.assertLustRaises(ls.DryPullOutError, "foreplay { touch a = []; a.pull_out() } aftercare")
+        self.assertLustRaises(ls.DryCollectionError, "foreplay { touch a = []; a.hold_back() } aftercare")
         self.assertLustRaises(ls.HardLimitError, 'foreplay { touch d = {}; moan(d["x"]) } aftercare')
         self.assertLustRaises(ls.TabooKeyError, "foreplay { touch d = {[1]: 2} } aftercare")
 
-        # python built-in method leak blocking
+        # python built-in method leak & removed legacy names blocking
         for bad in [
             "touch a = []; a.append(1)",
             'touch s = "hi"; s.strip()',
             "touch d = {}; d.keys()",
             "len([1, 2])",
+            "depth([1, 2])",
+            "touch a = [1, 2]; a.edge()",
+            "touch a = [1, 2]; a.tie_together()",
+            "touch a = [1, 2]; a.climax_into(one_night(x, y) -> x + y, 0)",
+            'touch d = {"a": 1}; d.dominate({"b": 2})',
+            '"hi".roleplay("h", "H")',
+            '"hi".foreplays_with("h")',
+            '"hi".finishes_with("i")',
+            '"hi".gag_text()',
+            '"hi".tease_repeat(2)',
         ]:
             with self.subTest(code=bad):
                 self.assertLustRaises(ls.LustRuntimeError, f"foreplay {{ {bad} }} aftercare")
@@ -730,7 +769,7 @@ class TestRawMemoryAsyncConcurrencyAndModules(LustScriptTestCase):
         )
         self.assertIn("StickyLeakWarning", err)
 
-        # No leak warning when cleaned in beg/aftercare or via maid()
+        # No leak warning when cleaned in beg/soothe or via maid()
         out, err2, _ = self.run_lust(
             """
             foreplay {
@@ -738,7 +777,7 @@ class TestRawMemoryAsyncConcurrencyAndModules(LustScriptTestCase):
                     touch h = stretch("data")
                     beg {
                         moan(yank(h))
-                    } aftercare {
+                    } soothe {
                         drain(h)
                     }
                     touch left = stretch("cup")
@@ -794,7 +833,7 @@ class TestRawMemoryAsyncConcurrencyAndModules(LustScriptTestCase):
                     beg {
                         total = total + n
                         climax n
-                    } aftercare {
+                    } soothe {
                         lock.untie()
                     }
                 }, 10)
@@ -803,7 +842,7 @@ class TestRawMemoryAsyncConcurrencyAndModules(LustScriptTestCase):
                     beg {
                         total = total + n
                         climax n
-                    } aftercare {
+                    } soothe {
                         lock.untie()
                     }
                 }, 25)
@@ -843,11 +882,29 @@ class TestRawMemoryAsyncConcurrencyAndModules(LustScriptTestCase):
             invite "std/afterglow" as glow
             foreplay {
                 touch t0 = glow.pulse_ms()
-                moan(pleasure.bare(-5), pleasure.edge(150, 0, 100), pleasure.smooth(3.14159, 2), glow.elapsed_ms(t0) >= 0)
+                moan(pleasure.bare(-5), pleasure.restrain(150, 0, 100), pleasure.escalate(2, 3), pleasure.smooth(3.14159, 2), glow.elapsed_ms(t0) >= 0)
             } aftercare
             """
         )
-        self.assertEqual(out.strip(), "5 100 3.14 hard")
+        self.assertEqual(out.strip(), "5 100 8.0 3.14 hard")
+
+        # Empty list stdlib functions raise DryCollectionError (not DryPullOutError)
+        for expr in ["pleasure.bottom([])", "pleasure.peak([])", "pleasure.pick([])"]:
+            with self.subTest(expr=expr):
+                exc = self.assertLustRaises(
+                    ls.DryCollectionError,
+                    f'invite "std/pleasure" as pleasure\nforeplay {{ {expr} }} aftercare',
+                )
+                self.assertNotIsInstance(exc, ls.DryPullOutError)
+
+        # Removed duplicate/renamed stdlib members raise LustNameError
+        for removed in [
+            'invite "std/afterglow" as glow\nforeplay { glow.linger(1) } aftercare',
+            'invite "std/pleasure" as pleasure\nforeplay { pleasure.edge(5, 0, 10) } aftercare',
+            'invite "std/pleasure" as pleasure\nforeplay { pleasure.climax_pow(2, 3) } aftercare',
+        ]:
+            with self.subTest(src=removed):
+                self.assertLustRaises(ls.LustNameError, removed)
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)

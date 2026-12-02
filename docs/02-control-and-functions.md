@@ -1,6 +1,6 @@
 # 02. 제어문 · 함수 · 데코레이터 · 예외 처리
 
-조건 분기, 반복문, 함수와 클로저, 데코레이터(`@gag`, `@blindfold`), 그리고 예외 처리(`beg`/`punish`/`aftercare`/`spank`)를 다룹니다.
+조건 분기, 반복문, 함수와 클로저, 데코레이터(`@gag`, `@blindfold`), 그리고 예외 처리(`beg`/`punish`/`soothe`/`spank`)를 다룹니다.
 
 ---
 
@@ -86,7 +86,7 @@ foreplay {
 
 - `start`, `end`, `pace` 값은 모두 **정수(불리언 제외)**여야 합니다(`LustTypeError`). `pace 0`은 `LustRuntimeError`가 발생합니다.
 - 기본 보폭은 `+1`이므로 `pace` 없이 `5 edging 0`처럼 시작값이 끝값보다 크면 빈 리스트 `[]`가 됩니다.
-- 메모리 보호를 위해 최대 **100,000개**까지만 생성할 수 있으며, 초과 시 **`TooDeepError`**가 발생합니다.
+- 메모리 보호를 위해 최대 **100,000개**까지만 생성할 수 있으며, 초과 시 **`RangeLimitError`**가 발생합니다.
 
 ```lustscript
 foreplay {
@@ -112,7 +112,7 @@ foreplay {
 
 ## 3. 함수와 반환: `position` / `climax`
 
-함수는 `position`으로 선언하고 `climax`로 값을 반환합니다. `climax` 없이 함수가 끝나면 `dry`를 반환합니다. 함수(`position`/`one_night`) 바깥에서 `climax`를 사용하면 `LustSyntaxError`가 발생하며, 재귀 호출 깊이가 150회를 초과하면 `TooDeepError`가 발생합니다.
+함수는 `position`으로 선언하고 `climax`로 값을 반환합니다. `climax` 없이 함수가 끝나면 `dry`를 반환합니다. 함수(`position`/`one_night`) 바깥에서 `climax`를 사용하면 `LustSyntaxError`가 발생하며, 재귀 호출 깊이가 150회를 초과하면 `OverstimulatedError`가 발생합니다.
 
 ```lustscript
 position add(a, b) {
@@ -214,20 +214,20 @@ foreplay {
 
 ---
 
-## 6. 예외 처리: `beg` / `punish` / `aftercare` / `spank`
+## 6. 예외 처리: `beg` / `punish` / `soothe` / `spank`
 
-LustScript는 세 가지 조합의 예외 처리 블록을 지원합니다 (`punish`와 `aftercare` 중 **최소 하나는 필수**이며 둘 다 생략하면 `LustSyntaxError`).
+LustScript는 세 가지 조합의 예외 처리 블록을 지원합니다 (`punish`와 `soothe` 중 **최소 하나는 필수**이며 둘 다 생략하면 `LustSyntaxError`).
 
 | 문법 | 대응 개념 | 설명 |
 | --- | --- | --- |
 | `beg { ... } punish (err) { ... }` | `try / catch` | `beg`에서 발생한 `LustRuntimeError` 하위 예외를 포착 |
-| `beg { ... } aftercare { ... }` | `try / finally` | 예외를 잡지 않고 전파하되, `aftercare` 정리 블록은 반드시 실행 |
-| `beg { ... } punish (err) { ... } aftercare { ... }` | `try / catch / finally` | 예외 복구 후에도 `aftercare` 정리 블록을 항상 실행 |
+| `beg { ... } soothe { ... }` | `try / finally` | 예외를 잡지 않고 전파하되, `soothe` 정리 블록은 반드시 실행 |
+| `beg { ... } punish (err) { ... } soothe { ... }` | `try / catch / finally` | 예외 복구 후에도 `soothe` 정리 블록을 항상 실행 |
 
-- `punish (err)`의 `err` 변수에는 에러 메시지가 **문자열(`String`)** 형태로 바인딩됩니다(`punish` 블록 스코프 전용이며 `aftercare`에서는 접근할 수 없습니다).
-- `aftercare { ... }` 블록은 정상 완료, 예외 포착/미포착 전파, 조기 `climax`, 반복문의 `safeword`/`deeper` 등 **어떤 경로로 `beg`/`punish`를 빠져나가더라도 항상 실행**됩니다.
-  - `beg` 또는 `punish` 안에서 `climax expr`을 실행하면 반환식 `expr`을 먼저 평가한 뒤 `aftercare`를 실행하고 함수를 반환합니다.
-  - 예외 삼킴이나 반환값 가로채기를 방지하기 위해, `aftercare { ... }` 내부에서 **바깥 함수·반복문으로 직접 탈출하는 `climax`, `safeword`, `deeper`는 파싱 단계에서 `LustSyntaxError`로 금지**됩니다. (단, `aftercare` 내부에 선언한 자체 반복문의 `safeword`/`deeper`나 내부 `position`/`one_night`의 `climax`는 정상 허용됩니다.)
+- `punish (err)`의 `err` 변수에는 에러 메시지가 **문자열(`String`)** 형태로 바인딩됩니다(`punish` 블록 스코프 전용이며 `soothe`에서는 접근할 수 없습니다).
+- `soothe { ... }` 블록은 정상 완료, 예외 포착/미포착 전파, 조기 `climax`, 반복문의 `safeword`/`deeper` 등 **어떤 경로로 `beg`/`punish`를 빠져나가더라도 항상 실행**됩니다.
+  - `beg` 또는 `punish` 안에서 `climax expr`을 실행하면 반환식 `expr`을 먼저 평가한 뒤 `soothe`를 실행하고 함수를 반환합니다.
+  - 예외 삼킴이나 반환값 가로채기를 방지하기 위해, `soothe { ... }` 내부에서 **바깥 함수·반복문으로 직접 탈출하는 `climax`, `safeword`, `deeper`는 파싱 단계에서 `LustSyntaxError`로 금지**됩니다. (단, `soothe` 내부에 선언한 자체 반복문의 `safeword`/`deeper`나 내부 `position`/`one_night`의 `climax`는 정상 허용됩니다.)
 - `spank 표현식`: 사용자가 직접 **`SpankError`** 예외를 던집니다.
 
 ```lustscript
@@ -242,9 +242,9 @@ position safe_work(lock) {
     lock.tie_up()
     beg {
         moan("작업 중...")
-        climax "완료"           // 반환 직전에 aftercare가 먼저 실행됨
-    } aftercare {
-        lock.untie()           // 단독 beg ... aftercare로 락 해제 보장
+        climax "완료"           // 반환 직전에 soothe가 먼저 실행됨
+    } soothe {
+        lock.untie()           // 단독 beg ... soothe로 락 해제 보장
         moan("락 해제 완료")
     }
 }
@@ -254,7 +254,7 @@ foreplay {
         moan(divide(10, 0))
     } punish (err) {
         whimper("예외 복구:", err)
-    } aftercare {
+    } soothe {
         moan("나눗셈 뒤처리 완료")
     }
 

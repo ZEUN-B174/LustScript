@@ -70,13 +70,13 @@ invite "std/pleasure" as pleasure
 | --- | --- | --- |
 | `bare(x)` | `abs(x)` | 절댓값 |
 | `root(x)` | `sqrt(x)` | 제곱근 |
-| `climax_pow(x, y)` | `pow(x, y)` | 거듭제곱 ($x^y$) |
+| `escalate(x, y)` | `pow(x, y)` | 거듭제곱 ($x^y$) |
 | `floor_me(x)` | `floor(x)` | 내림 정수 |
 | `ceiling(x)` | `ceil(x)` | 올림 정수 |
 | `smooth(x[, ndigits])` | `round(x, ndigits)` | 반올림 |
-| `bottom(*args)` | `min(...)` | 최솟값 |
-| `peak(*args)` | `max(...)` | 최댓값 |
-| `edge(v, lo, hi)` | `clamp(v, lo, hi)` | `v`를 `[lo, hi]` 범위 안으로 제한 |
+| `bottom(*args)` | `min(...)` | 최솟값 (빈 리스트 전달 시 `DryCollectionError`) |
+| `peak(*args)` | `max(...)` | 최댓값 (빈 리스트 전달 시 `DryCollectionError`) |
+| `restrain(v, lo, hi)` | `clamp(v, lo, hi)` | `v`를 `[lo, hi]` 범위 안으로 제한 |
 | `wave(x)` | `sin(x)` | 사인(라디안) |
 | `rhythm(x)` | `cos(x)` | 코사인(라디안) |
 
@@ -85,14 +85,15 @@ invite "std/pleasure" as pleasure
 | --- | --- |
 | `whim()` | `0.0` 이상 `1.0` 미만의 무작위 실수 |
 | `roulette(a, b)` | `a` 이상 `b` 이하의 무작위 정수 (양끝 포함) |
-| `pick(list)` | 리스트에서 무작위 요소 1개 선택 (리스트가 아니면 `LustTypeError`, 비어 있으면 `DryPullOutError`) |
+| `pick(list)` | 리스트에서 무작위 요소 1개 선택 (리스트가 아니면 `LustTypeError`, 비어 있으면 `DryCollectionError`) |
 
 ```lustscript
 invite "std/pleasure" as pleasure
 
 foreplay {
     moan("PI 반올림:", pleasure.smooth(pleasure.PI, 4))
-    moan("클램프:", pleasure.edge(150, 0, 100))           // 100
+    moan("클램프:", pleasure.restrain(150, 0, 100))       // 100
+    moan("거듭제곱:", pleasure.escalate(2, 8))             // 256.0
     moan("주사위:", pleasure.roulette(1, 6))
     moan("랜덤 픽:", pleasure.pick(["silk", "velvet", "lace"]))
 } aftercare
@@ -100,9 +101,9 @@ foreplay {
 
 ---
 
-## 3. 표준 모듈: `"std/afterglow"` (시간 · 타이머)
+## 3. 표준 모듈: `"std/afterglow"` (시간 · 경과 측정)
 
-현재 시각 조회, 경과 시간 측정, 심야 판정, 대기 기능 6종을 제공합니다.
+현재 시각 조회, 경과 시간 측정, 심야 판정 기능 5종을 제공합니다. (실행 대기는 전역 내장 함수 `refractory(ms)`를 사용하세요.)
 
 ```lustscript
 invite "std/afterglow" as glow
@@ -114,7 +115,6 @@ invite "std/afterglow" as glow
 | `pulse_ms()` | `Number` (int) | 현재 Unix 타임스탬프(밀리초 단위) |
 | `timestamp()` | `String` | 로컬 시각 ISO-8601 문자열 (예: `"2026-12-02T00:15:30"`) |
 | `is_midnight()` | `Bool` | 로컬 시각 기준 밤 22시 ~ 새벽 4시 59분이면 `hard`, 아니면 `soft` |
-| `linger(ms)` | `dry` | 지정 밀리초(`ms >= 0`, 불리언 불가)만큼 대기 |
 | `elapsed_ms(start_ms)` | `Number` (int) | `pulse_ms() - start_ms` 경과 밀리초 반환 |
 
 ```lustscript
@@ -122,7 +122,7 @@ invite "std/afterglow" as glow
 
 foreplay {
     touch t0 = glow.pulse_ms()
-    glow.linger(30)
+    refractory(30)
     moan("현재 시각:", glow.timestamp())
     moan("심야 여부:", glow.is_midnight())
     moan("경과 시간(ms):", glow.elapsed_ms(t0))

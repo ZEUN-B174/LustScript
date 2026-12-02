@@ -107,7 +107,7 @@ foreplay {
     moan("============================================================")
 
     touch player = swallow("도전자의 이름을 입력하세요 (엔터 시 '아리하'): ").undress()
-    tease (depth(player) == 0) {
+    tease (player.depth() == 0) {
         player = "아리하"
     }
 
@@ -118,7 +118,7 @@ foreplay {
     touch composure = 100
     touch obedience = 0
     touch used_safeword = soft
-    touch rng_seed = (depth(player) * 7919) + 4242
+    touch rng_seed = (player.depth() * 7919) + 4242
     touch memory_logs = []
 
     touch dom_master = VelvetDom("아르카나", "규율을 지키는 자에게만 자비가 허락된다.")

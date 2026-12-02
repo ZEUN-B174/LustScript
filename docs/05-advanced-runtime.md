@@ -21,7 +21,7 @@ LustScript는 C/Rust의 `unsafe` 블록과 유사한 **`raw { ... }`** 영역과
 | `drain(heap_ptr)` | `stretch()`로 할당한 힙 메모리 해제 | 이중 해제(Double Free) 또는 `VarPointer` 전달 시 `BarebackSegfault` |
 | `maid()` | 미해제 힙 메모리를 전부 회수하고 회수 개수를 반환 | **`raw` 블록 바깥에서도 호출 가능** |
 
-> 프로그램 종료 시 `drain()`이나 `maid()`로 해제되지 않은 힙 블록이 남아 있으면 표준 에러(`stderr`)로 **`StickyLeakWarning`** 경고가 출력됩니다. 작업 중 예외나 조기 `climax`가 발생해도 해제를 보장하려면 `beg { ... } aftercare { drain(h) }` 패턴을 권장합니다.
+> 프로그램 종료 시 `drain()`이나 `maid()`로 해제되지 않은 힙 블록이 남아 있으면 표준 에러(`stderr`)로 **`StickyLeakWarning`** 경고가 출력됩니다. 작업 중 예외나 조기 `climax`가 발생해도 해제를 보장하려면 `beg { ... } soothe { drain(h) }` 패턴을 권장합니다.
 
 ```lustscript
 foreplay {
@@ -115,7 +115,7 @@ foreplay {
 | `lock.tie_up(timeout=2.0)` | 락 획득. `timeout`은 0 이상의 유한한 숫자(불리언 불가, 기본 2.0초). 이미 본인이 잡은 락을 또 잡으려 하면 **Self-Deadlock**, 타임아웃 초과 시 **데드락 타임아웃**으로 `TangledBondageError` 발생 |
 | `lock.untie()` | 락 해제. 잠겨 있지 않거나 다른 스레드가 소유한 락을 풀려 하면 `TangledBondageError` 발생 |
 
-> `lock.tie_up()` 직후 `beg { ... } aftercare { lock.untie() }`로 감싸면 예외나 조기 `climax` 시에도 데드락 없이 안전하게 락이 해제됩니다.
+> `lock.tie_up()` 직후 `beg { ... } soothe { lock.untie() }`로 감싸면 예외나 조기 `climax` 시에도 데드락 없이 안전하게 락이 해제됩니다.
 
 ### `orgy(workers=2)` — 워커 스레드 풀
 `workers`는 1 이상의 정수여야 합니다(기본값 `2`).

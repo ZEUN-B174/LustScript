@@ -3,7 +3,7 @@
 컴퓨터공학의 핵심 개념(렉시컬 스코프, 클로저, 데코레이터, 가상 포인터·힙 메모리, OOP·인터페이스·접근 제어, 비동기 Promise, 뮤텍스·스레드 풀, 모듈 시스템)을 **LustScript** 어휘와 세계관으로 구현한 단일 파일 재귀 하강(Recursive-Descent) 인터프리터입니다. 왜 이딴걸 만들었는지 궁금하시다면 아니 원래는 걍 심심풀이로 만들려던거였는데 llm이랑 신나서 대화하다가 이지경까지 옴;
 
 - **단일 파일 · 무의존성**: Python 표준 라이브러리만 사용하며 별도 패키지 설치가 필요 없습니다.
-- **완전한 몰입(Full-Immersion)**: 파이썬 내장 메서드의 누수를 차단하고 리스트·딕셔너리·문자열 전용 메서드와 21종의 커스텀 예외를 제공합니다.
+- **완전한 몰입(Full-Immersion)**: 파이썬 내장 메서드의 누수를 차단하고 리스트·딕셔너리·문자열 전용 메서드와 25종의 커스텀 예외를 제공합니다.
 - **실용적인 실행 환경**: `.ah` 스크립트 실행, 내장 종합 데모, 중괄호 자동 균형을 지원하는 대화형 REPL을 제공합니다.
 
 ---
@@ -62,9 +62,9 @@ foreplay {
 | 함수 / 반환 | `def` / `return` | `position` / `climax` | 도달 불가 코드 시 에러 |
 | 익명 함수 (람다) | `x => expr` | `one_night(x) -> expr` | `{ ... }` 블록 본문 가능 |
 | 데코레이터 | `@decorator` | `@gag`, `@blindfold` | 음소거 / 에러 은폐 |
-| 예외 처리 / 발생 | `try` / `catch` / `finally` / `throw` | `beg` / `punish (e)` / `aftercare { ... }` / `spank` | `punish`·`aftercare` 중 하나 이상 필수 |
+| 예외 처리 / 발생 | `try` / `catch` / `finally` / `throw` | `beg` / `punish (e)` / `soothe { ... }` / `spank` | `punish`·`soothe` 중 하나 이상 필수 |
 | 출력 / 에러 / 디버그 | `print` / `stderr` / `debug` | `moan` / `whimper` / `whisper` | `--quiet` 시 `whisper` 숨김 |
-| 입력 / 대기 / 길이 | `input` / `sleep` / `len` | `swallow` / `refractory(ms)` / `depth` | `.depth()` 메서드도 지원 |
+| 입력 / 대기 / 길이 | `input` / `sleep` / `len` | `swallow` / `refractory(ms)` / `.depth()` | 길이 조회는 메서드 전용 |
 | 형변환 | `str(x)`, `int(x)` | `x roleplay_as String` | `String`, `Number`, `Bool`, `List` |
 | 클래스 / 상속 | `class` / `extends` | `dom role`, `role` / `sub` | `self`, `master`(super) |
 | 인터페이스 / 오버라이드 | `interface` / `implements` / `@Override` | `contract` / `submits_to` / `obey` | 계약 위반 시 에러 |
@@ -81,12 +81,12 @@ foreplay {
 주제별로 정리된 공식 문서를 순서대로 읽거나 필요한 파트만 찾아보세요.
 
 1. **[기초 문법](docs/01-basics.md)** — `foreplay`/`aftercare`, 변수·상수, 리터럴·타입, 연산자 우선순위, `roleplay_as`, 입출력 내장 함수
-2. **[제어문 · 함수 · 데코레이터 · 예외 처리](docs/02-control-and-functions.md)** — `tease`/`rough`, `thrust`, `caress`, `position`/`climax`, `one_night`, `@gag`/`@blindfold`, `beg`/`punish`/`aftercare`/`spank`
+2. **[제어문 · 함수 · 데코레이터 · 예외 처리](docs/02-control-and-functions.md)** — `tease`/`rough`, `thrust`, `caress`, `position`/`climax`, `one_night`, `@gag`/`@blindfold`, `beg`/`punish`/`soothe`/`spank`
 3. **[컬렉션 · 문자열 메서드 & 정조대(`collar`)](docs/03-collections-and-strings.md)** — `List`/`Dict`/`String` 전용 메서드 전체 목록, 파이썬 메서드 대체표, `collar`/`uncollar` 불변 잠금
 4. **[객체지향 (Role · 상속 · Contract · 접근 제어)](docs/04-oop.md)** — `dom role`/`role`, `init`, `sub`/`obey`/`master`, `exposed`/`intimate`/`locked` 격리, `contract`/`submits_to`
 5. **[심화 런타임 (`raw` 메모리 · 비동기 · 동시성)](docs/05-advanced-runtime.md)** — 가상 힙과 포인터(`leash`/`yank`/`stretch`/`drain`/`maid`), 비동기 Promise(`crave`/`kneel`/`.then()`/`.on_ruin()`), 멀티스레드(`cuffs`/`orgy`)
 6. **[모듈 시스템(`invite`)과 표준 모듈](docs/06-modules-and-stdlib.md)** — 외부 `.ah` 파일 불러오기, 캐싱·순환 참조 감지, `std/pleasure` 및 `std/afterglow` 전체 API
-7. **[에러 · 경고 사전 & CLI/REPL 가이드](docs/07-errors-and-repl.md)** — 21종 예외 계층도와 해결법, 경고 메시지, REPL 사용법, 자주 하는 실수(Gotchas)
+7. **[에러 · 경고 사전 & CLI/REPL 가이드](docs/07-errors-and-repl.md)** — 25종 예외 계층도와 해결법, 경고 메시지, REPL 사용법, 자주 하는 실수(Gotchas)
 
 ---
 
@@ -106,7 +106,7 @@ foreplay {
 
 저장소의 [`lustscript-vscode/`](lustscript-vscode/) 폴더에 **LustScript (`.ah`) 공식 VS Code 확장(`v1.4.0`)**이 포함되어 있습니다. 외부 패키지(`node_modules`) 없이 폴더 복사만으로 바로 동작합니다.
 
-- **문법 하이라이팅**: LustScript v2.1 예약어, 내장 함수, 전용 메서드, 데코레이터(`@gag`, `@blindfold`), 주석(`//`, `#`, `/* */`) 지원
+- **문법 하이라이팅**: LustScript v2.1 예약어(46개), 내장 함수, 전용 메서드, 데코레이터(`@gag`, `@blindfold`), 주석(`//`, `/* */`) 지원
 - **스마트 자동완성 · 호버 설명 · 인자 힌트**: 마우스 호버 시 한글 문서/시그니처 표시, 경량 타입 추론 및 `invite` 모듈 별칭 인식으로 `.` 뒤 정확한 메서드 추천, 괄호 입력 시 매개변수 힌트 팝업
 - **실시간 진단 & Quick Fix**: 파이썬/JS 메서드(`.append()`, `.split()`, `len()` 등) 오용 감지 + 원클릭 자동 치환, `aftercare` 누락·`raw` 외부 호출·`climax` 뒤 도달 불가 코드·`chastity` 위반 사전 경고
 - **정의로 이동 (`F12`) & 아웃라인 (`Ctrl+Shift+O`)**: 파일 내 심볼 및 `invite` 로컬 `.ah` 모듈 탐색 지원

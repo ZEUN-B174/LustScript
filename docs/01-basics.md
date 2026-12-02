@@ -18,18 +18,17 @@ foreplay {
 
 - `foreplay { ... }` 블록은 자체 지역 스코프를 생성합니다.
 - 끝의 `aftercare`를 생략해도 코드는 실행되지만, 블록이 끝날 때 표준 에러(`stderr`)로 **`NoAftercareWarning`** 경고가 출력됩니다.
-- 참고: `aftercare` 키워드는 예외 처리 구문 `beg { ... } [punish (err) { ... }] aftercare { ... }`에서는 `finally` 정리 블록으로도 사용됩니다([예외 처리 가이드](02-control-and-functions.md#6-예외-처리-beg--punish--aftercare--spank)).
+- 참고: 예외 처리의 `finally` 정리 블록에는 별도 키워드 `soothe { ... }`를 사용합니다([예외 처리 가이드](02-control-and-functions.md#6-예외-처리-beg--punish--soothe--spank)).
 
 ---
 
 ## 2. 주석 · 세미콜론 · 줄바꿈 규칙
 
 ### 주석
-세 가지 주석 형식을 모두 지원합니다.
+한 줄 주석(`//`)과 블록 주석(`/* ... */`) 두 가지를 지원합니다. (`#` 주석은 지원하지 않습니다.)
 
 ```lustscript
-// 한 줄 주석 (C/JS 스타일)
-# 한 줄 주석 (Python 스타일)
+// 한 줄 주석
 /* 여러 줄
    블록 주석 */
 ```
@@ -47,7 +46,7 @@ foreplay {
 ```lustscript
 touch text = "  hello world  "
     .undress()
-    .roleplay("world", "LustScript")
+    .swap("world", "LustScript")
     .scream()
 ```
 
@@ -124,27 +123,28 @@ foreplay {
 | --- | --- | --- |
 | 1 | `.attr`, `()`, `[]` | 멤버 접근, 함수 호출, 인덱싱 |
 | 2 | `roleplay_as Type` | 명시적 형변환 |
-| 3 | `not` / `!`, `-` | 논리 부정(Bool 반환), 단항 음수(숫자 전용) |
+| 3 | `not`, `-` | 논리 부정(Bool 반환), 단항 음수(숫자 전용) |
 | 4 | `*`, `/`, `%` | 곱셈, 나눗셈(실수 반환), 나머지 (숫자 전용) |
-| 5 | `+`, `-` | `+`는 같은 타입끼리(숫자/문자열/리스트/딕셔너리), `-`는 숫자 전용 |
+| 5 | `+`, `-` | `+`는 같은 타입끼리(숫자/문자열/리스트), `-`는 숫자 전용 |
 | 6 | `edging`, `all_the_way`, `pace` | 정수 범위 `List` 생성 (`[start, end)`, `[start, end]`, 선택 보폭 `pace`) |
 | 7 | `<`, `<=`, `>`, `>=` | 크기 비교 (숫자 전용) |
 | 8 | `==`, `!=` | 동등 비교 |
-| 9 | `and` / `&&` | 단락(short-circuit) 논리곱 |
-| 10 | `or` / <code>&#124;&#124;</code> | 단락(short-circuit) 논리합 |
+| 9 | `and` | 단락(short-circuit) 논리곱 |
+| 10 | `or` | 단락(short-circuit) 논리합 |
 
 ### 연산자 주의사항
-- **`+`는 암묵적 형변환을 하지 않습니다.** `"점수: " + 10`은 `LustTypeError`가 발생하므로 `10 roleplay_as String`으로 변환해야 합니다.
-- **딕셔너리 `+` 딕셔너리**는 두 딕셔너리를 합친 새 딕셔너리를 반환합니다(오른쪽 키가 우선).
+- **`+`는 암묵적 형변환을 하지 않습니다.** `"점수: " + 10`은 `LustTypeError`가 발생하므로 `m"점수: {10}"` 또는 `10 roleplay_as String`으로 변환해야 합니다.
+- **딕셔너리에는 `+`를 사용할 수 없습니다.** 비파괴 병합은 `d1.entangle(d2)`, 제자리 병합은 `d1.claim(d2)`를 사용하세요.
+- **논리 연산자는 단어 형태(`and`, `or`, `not`)만 지원합니다.** (`&&`, `||`, `!`는 `LustSyntaxError`)
 - **숫자 전용 연산자**(`-`, `*`, `/`, `%`, `<`, `<=`, `>`, `>=`, 단항 `-`)에는 불리언(`hard`, `soft`)을 넣을 수 없습니다.
 - **동등 비교(`==`, `!=`)** 역시 불리언과 숫자를 엄격히 구분합니다(`hard == 1`, `soft == 0`은 모두 `soft`). 반면 정수와 실수는 같은 `Number`로 취급됩니다(`1 == 1.0`은 `hard`).
 - **`and` / `or`**는 Python·JS와 마찬가지로 단락 평가하며, 불리언으로 강제 변환하지 않고 **결정된 피연산자 값 자체**를 반환합니다.
 
 ```lustscript
 foreplay {
-    touch a = [1, 2] + [3, 4]                   // [1, 2, 3, 4]
-    touch d = {"x": 1} + {"x": 9, "y": 2}       // {'x': 9, 'y': 2}
-    touch fallback = "" or "기본값"              // "기본값"
+    touch a = [1, 2] + [3, 4]                        // [1, 2, 3, 4]
+    touch d = {"x": 1}.entangle({"x": 9, "y": 2})    // {'x': 9, 'y': 2}
+    touch fallback = "" or "기본값"                   // "기본값"
     moan(a, d, fallback)
 } aftercare
 ```
@@ -179,7 +179,7 @@ foreplay {
 
 - 적용 가능 대상: 변수, 객체 필드(`obj.hp`), 리스트 요소(`arr[0]`), 딕셔너리 값(`dict["score"]`), 포인터 역참조(`yank(ptr)`)
 - 대상과 반드시 **같은 줄**에 써야 하며, 숫자(불리언 제외)가 아니면 `LustTypeError`가 발생합니다.
-- 상수(`chastity`)나 정조대(`collar`)가 걸린 컬렉션 요소에 사용하면 `ChastityViolationError`가 발생합니다.
+- 상수(`chastity`)에 사용하면 `ChastityViolationError`, 정조대(`collar`)가 걸린 컬렉션 요소에 사용하면 `CollarViolationError`가 발생합니다.
 
 ```lustscript
 foreplay {
@@ -206,14 +206,13 @@ foreplay {
 | `whisper(*args)` | `stdout` / `dry` | `[whisper] ...` 디버그 로그 출력 (`--quiet` 실행 시 생략) |
 | `swallow(prompt="")` | `stdin` / `String` | 프롬프트를 보여주고 한 줄 입력받음 |
 | `refractory(ms)` | `dry` | 지정한 밀리초(`ms >= 0`, 유한한 숫자, 불리언 불가)만큼 현재 스레드 대기 |
-| `depth(target)` | `Number` | 문자열·리스트·딕셔너리의 길이 반환 (`.depth()` 메서드와 동일) |
 
 ```lustscript
 foreplay {
     moan("일반 출력:", 1, hard, dry)
     whisper("디버그 메시지 (--quiet로 숨김 가능)")
     whimper("경고 또는 에러 기록")
-    moan("길이:", depth("velvet"), depth([10, 20, 30]))
+    moan("길이:", "velvet".depth(), [10, 20, 30].depth())
     refractory(50)
 } aftercare
 ```

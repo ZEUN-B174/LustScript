@@ -45,7 +45,7 @@ class LineIndex {
 }
 
 /**
- * Masks comments (//, #, block) and string interiors with spaces while keeping
+ * Masks comments (//, block) and string interiors with spaces while keeping
  * exact character offsets, newlines, and string delimiters (" / ').
  * For moan-strings (m"..." / m'...'), literal parts are masked while `{expr}`
  * interpolation bodies stay visible for IntelliSense & diagnostics (with braces masked
@@ -198,8 +198,8 @@ function maskCode(text) {
       continue;
     }
 
-    // Line comment // ... or # ...
-    if ((ch === '/' && next === '/') || ch === '#') {
+    // Line comment // ...
+    if (ch === '/' && next === '/') {
       const start = i;
       while (i < text.length && text[i] !== '\n' && text[i] !== '\r') {
         chars[i] = ' ';
@@ -514,7 +514,7 @@ function isTopLevelRangeExpr(expr) {
   }
 
   if (!/\b(edging|all_the_way)\b/.test(topLevel)) return false;
-  if (/(==|!=|<=|>=|<|>|&&|\|\|)|\b(and|or)\b/.test(topLevel)) return false;
+  if (/(==|!=|<=|>=|<|>)|\b(and|or)\b/.test(topLevel)) return false;
   return true;
 }
 
@@ -670,9 +670,9 @@ function looksLikeDictLiteral(masked, openPos, closePos) {
   const inner = masked.slice(openPos + 1, closePos);
   const trimmed = inner.trim();
   if (!trimmed) {
-    // Empty `{}` is a dict literal if followed by a loop/block body `{` or operator/dot
+    // Empty `{}` is a dict literal if followed by a loop/block body `{` or dot
     const after = masked.slice(closePos + 1).trimStart();
-    return after.startsWith('{') || after.startsWith('.') || after.startsWith('+');
+    return after.startsWith('{') || after.startsWith('.');
   }
   if (
     /^(?:@|(?:foreplay|touch|chastity|tease|thrust|caress|deeper|safeword|position|climax|beg|spank|raw|contract|dom|role|crave|invite)\b)/.test(
@@ -742,7 +742,7 @@ function analyzeDocument(text) {
   const rawBlocks = [];
   const foreplayBlocks = [];
   const begBlocks = [];
-  const aftercareBlocks = [];
+  const sootheBlocks = [];
   const loopBodyBlocks = [];
   const lambdaBodyBlocks = [];
 
@@ -774,7 +774,7 @@ function analyzeDocument(text) {
     });
   }
 
-  // 2b. Collect beg { ... } [punish (err) { ... }] [aftercare { ... }] blocks
+  // 2b. Collect beg { ... } [punish (err) { ... }] [soothe { ... }] blocks
   const begRe = /\bbeg\s*\{/g;
   while ((m = begRe.exec(masked)) !== null) {
     const openPos = m.index + m[0].length - 1;
@@ -783,7 +783,7 @@ function analyzeDocument(text) {
 
     let cursor = closePos + 1;
     let hasPunish = false;
-    let hasAftercare = false;
+    let hasSoothe = false;
 
     const afterBeg = masked.slice(cursor);
     if (/^\s*punish\b/.test(afterBeg)) {
@@ -799,13 +799,13 @@ function analyzeDocument(text) {
     }
 
     const afterCatch = masked.slice(cursor);
-    if (/^\s*aftercare\b/.test(afterCatch)) {
-      hasAftercare = true;
-      const acMatch = afterCatch.match(/^\s*aftercare\s*\{/);
-      if (acMatch) {
-        const acOpen = cursor + acMatch[0].length - 1;
-        const acClose = openToClose.get(acOpen) ?? masked.length;
-        aftercareBlocks.push({ start: acOpen, end: acClose });
+    if (/^\s*soothe\b/.test(afterCatch)) {
+      hasSoothe = true;
+      const soMatch = afterCatch.match(/^\s*soothe\s*\{/);
+      if (soMatch) {
+        const soOpen = cursor + soMatch[0].length - 1;
+        const soClose = openToClose.get(soOpen) ?? masked.length;
+        sootheBlocks.push({ start: soOpen, end: soClose });
       }
     }
 
@@ -815,7 +815,7 @@ function analyzeDocument(text) {
       openPos,
       closePos,
       hasPunish,
-      hasAftercare,
+      hasSoothe,
     });
   }
 
@@ -1122,7 +1122,7 @@ function analyzeDocument(text) {
     rawBlocks,
     foreplayBlocks,
     begBlocks,
-    aftercareBlocks,
+    sootheBlocks,
     loopBodyBlocks,
     lambdaBodyBlocks,
   };
@@ -1228,7 +1228,7 @@ function collectDiagnostics(docInfo) {
     rawBlocks,
     foreplayBlocks,
     begBlocks,
-    aftercareBlocks,
+    sootheBlocks,
     loopBodyBlocks,
     lambdaBodyBlocks,
     customRoleMethodNames,
@@ -1289,9 +1289,9 @@ function collectDiagnostics(docInfo) {
     });
   }
 
-  // C. Python forbidden global builtins (len, print, input)
+  // C. Python forbidden / removed global builtins (len, depth, print, input)
   const userFuncNames = new Set(functions.map((f) => f.name));
-  const forbiddenBuiltinRe = /(?<![.\w])(len|print|input)[ \t]*\(/g;
+  const forbiddenBuiltinRe = /(?<![.\w])(len|depth|print|input)[ \t]*\(/g;
   while ((m = forbiddenBuiltinRe.exec(masked)) !== null) {
     const name = m[1];
     if (userFuncNames.has(name)) continue;
@@ -1299,19 +1299,22 @@ function collectDiagnostics(docInfo) {
     if (/\bposition\s+$/.test(before)) continue;
 
     const info = FORBIDDEN_BUILTINS[name];
-    diagnostics.push({
+    const diag = {
       code: 'forbidden-builtin',
       severity: 'error',
       start: m.index,
       end: m.index + name.length,
       message: `LustNameError: ${info.reason}`,
-      quickFix: {
+    };
+    if (info.replacement) {
+      diag.quickFix = {
         title: `${info.replacement}()로 변경`,
         replaceStart: m.index,
         replaceEnd: m.index + name.length,
         replaceText: info.replacement,
-      },
-    });
+      };
+    }
+    diagnostics.push(diag);
   }
 
   // D. RawRequiredError: leash / yank / stretch / drain outside raw { ... }
@@ -1446,21 +1449,21 @@ function collectDiagnostics(docInfo) {
     });
   }
 
-  // I. beg { ... } missing both punish and aftercare
+  // I. beg { ... } missing both punish and soothe
   for (const bb of begBlocks) {
-    if (!bb.hasPunish && !bb.hasAftercare) {
+    if (!bb.hasPunish && !bb.hasSoothe) {
       diagnostics.push({
         code: 'beg-missing-handler',
         severity: 'error',
         start: bb.closePos,
         end: bb.closePos + 1,
-        message: "LustSyntaxError: 'beg' 블록 뒤에는 'punish' 또는 'aftercare'가 필요합니다.",
+        message: "LustSyntaxError: 'beg' 블록 뒤에는 'punish' 또는 'soothe'가 필요합니다.",
       });
     }
   }
 
-  // J. Control flow escaping beg's aftercare { ... } block (climax / safeword / deeper)
-  if (aftercareBlocks.length > 0) {
+  // J. Control flow escaping beg's soothe { ... } block (climax / safeword / deeper)
+  if (sootheBlocks.length > 0) {
     const funcScopes = [
       ...functions.filter((f) => f.bodyStart !== null).map((f) => ({ start: f.bodyStart, end: f.bodyEnd })),
       ...roles.flatMap((r) =>
@@ -1469,19 +1472,19 @@ function collectDiagnostics(docInfo) {
       ...lambdaBodyBlocks,
     ];
 
-    const findInnermostAftercare = (offset) => {
+    const findInnermostSoothe = (offset) => {
       let best = null;
-      for (const ac of aftercareBlocks) {
-        if (ac.start < offset && offset < ac.end) {
-          if (!best || ac.start > best.start) best = ac;
+      for (const so of sootheBlocks) {
+        if (so.start < offset && offset < so.end) {
+          if (!best || so.start > best.start) best = so;
         }
       }
       return best;
     };
 
-    const hasInnerContainer = (containers, ac, offset) => {
+    const hasInnerContainer = (containers, so, offset) => {
       for (const c of containers) {
-        if (c.start > ac.start && c.start < offset && offset < c.end) {
+        if (c.start > so.start && c.start < offset && offset < c.end) {
           return true;
         }
       }
@@ -1491,25 +1494,25 @@ function collectDiagnostics(docInfo) {
     const escapeCtrlRe = /(?<![.\w])(climax|safeword|deeper)\b/g;
     while ((m = escapeCtrlRe.exec(masked)) !== null) {
       const kw = m[1];
-      const ac = findInnermostAftercare(m.index);
-      if (!ac) continue;
-      if (hasInnerContainer(funcScopes, ac, m.index)) continue;
+      const so = findInnermostSoothe(m.index);
+      if (!so) continue;
+      if (hasInnerContainer(funcScopes, so, m.index)) continue;
 
       if (kw === 'climax') {
         diagnostics.push({
-          code: 'aftercare-control-flow',
+          code: 'soothe-control-flow',
           severity: 'error',
           start: m.index,
           end: m.index + kw.length,
-          message: "LustSyntaxError: aftercare 블록 내부에서는 바깥으로 탈출하는 'climax'를 사용할 수 없습니다.",
+          message: "LustSyntaxError: soothe 블록 내부에서는 바깥으로 탈출하는 'climax'를 사용할 수 없습니다.",
         });
-      } else if (!hasInnerContainer(loopBodyBlocks, ac, m.index)) {
+      } else if (!hasInnerContainer(loopBodyBlocks, so, m.index)) {
         diagnostics.push({
-          code: 'aftercare-control-flow',
+          code: 'soothe-control-flow',
           severity: 'error',
           start: m.index,
           end: m.index + kw.length,
-          message: `LustSyntaxError: aftercare 블록 내부에서는 바깥 반복문으로 탈출하는 '${kw}'를 사용할 수 없습니다.`,
+          message: `LustSyntaxError: soothe 블록 내부에서는 바깥 반복문으로 탈출하는 '${kw}'를 사용할 수 없습니다.`,
         });
       }
     }

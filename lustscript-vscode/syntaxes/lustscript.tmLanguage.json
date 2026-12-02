@@ -63,10 +63,6 @@
         {
           "name": "comment.line.double-slash.lustscript",
           "match": "//.*$"
-        },
-        {
-          "name": "comment.line.number-sign.lustscript",
-          "match": "#.*$"
         }
       ]
     },
@@ -333,16 +329,12 @@
     "keywords": {
       "patterns": [
         {
-          "name": "keyword.control.flow.lustscript",
-          "match": "\\b(aftercare)(?=\\s*\\{)"
-        },
-        {
           "name": "keyword.control.structure.lustscript",
           "match": "\\b(foreplay|aftercare|raw)\\b"
         },
         {
           "name": "keyword.control.flow.lustscript",
-          "match": "\\b(tease|rough|thrust|caress|in|deeper|safeword|climax|beg|punish|spank|kneel|invite|as)\\b"
+          "match": "\\b(tease|rough|thrust|caress|in|deeper|safeword|climax|beg|punish|soothe|spank|kneel|invite|as)\\b"
         },
         {
           "name": "storage.type.lustscript",
@@ -386,7 +378,7 @@
       "patterns": [
         {
           "name": "support.function.io.lustscript",
-          "match": "(?<!\\.)\\b(moan|whimper|whisper|swallow|refractory|depth)\\b"
+          "match": "(?<!\\.)\\b(moan|whimper|whisper|swallow|refractory)\\b"
         },
         {
           "name": "support.function.memory.lustscript",
@@ -402,11 +394,11 @@
       "patterns": [
         {
           "name": "support.function.method.collection.lustscript",
-          "match": "(?<=\\.)(slide_in|pull_out|dress_up|seduce|climax_into|stroke|holds|spot|tie_together|peel|flip|edge|collar|uncollar|is_collared|spoil|depth|kinks|desires|pairs|into|peek|unfasten|entangle|dominate|confess)(?=\\s*\\()"
+          "match": "(?<=\\.)(slide_in|pull_out|dress_up|seduce|melt_into|stroke|holds|spot|lace|peel|flip|hold_back|collar|uncollar|is_collared|spoil|depth|kinks|desires|pairs|into|peek|unfasten|entangle|claim|confess)(?=\\s*\\()"
         },
         {
           "name": "support.function.method.string.lustscript",
-          "match": "(?<=\\.)(scream|purr|undress|tear|roleplay|hides|foreplays_with|finishes_with|gag_text|tease_repeat)(?=\\s*\\()"
+          "match": "(?<=\\.)(scream|purr|undress|tear|swap|hides|leads_with|trails_with|muffle|pant)(?=\\s*\\()"
         },
         {
           "name": "support.function.method.runtime.lustscript",
@@ -414,7 +406,7 @@
         },
         {
           "name": "support.function.method.stdlib.lustscript",
-          "match": "(?<=\\.)(bare|root|climax_pow|floor_me|ceiling|smooth|bottom|peak|wave|rhythm|whim|roulette|pick|pulse|pulse_ms|timestamp|is_midnight|linger|elapsed_ms)(?=\\s*\\()"
+          "match": "(?<=\\.)(bare|root|escalate|floor_me|ceiling|smooth|bottom|peak|restrain|wave|rhythm|whim|roulette|pick|pulse|pulse_ms|timestamp|is_midnight|elapsed_ms)(?=\\s*\\()"
         },
         {
           "name": "support.variable.property.lustscript",
@@ -451,10 +443,6 @@
         {
           "name": "keyword.operator.comparison.lustscript",
           "match": "==|!=|<=|>=|<|>"
-        },
-        {
-          "name": "keyword.operator.logical.lustscript",
-          "match": "&&|\\|\\||!"
         },
         {
           "name": "keyword.operator.arithmetic.lustscript",

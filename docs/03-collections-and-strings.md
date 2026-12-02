@@ -10,19 +10,19 @@ LustScript v2.1은 **파이썬 내장 메서드의 누수를 완전히 차단**�
 
 | 기존 메서드 (사용 불가) | LustScript 전용 메서드 | 대상 |
 | --- | --- | --- |
-| `len(x)` | `depth(x)` 또는 `x.depth()` | 공통 (List/Dict/String) |
+| `len(x)` | `x.depth()` | 공통 (List/Dict/String) |
 | `.append(x)` / `.extend(...)` | `.slide_in(*items)` | List |
 | `.pop([i])` | `.pull_out([i])` | List |
-| `map` / `filter` / `reduce` / `forEach` | `.dress_up` / `.seduce` / `.climax_into` / `.stroke` | List |
+| `map` / `filter` / `reduce` / `forEach` | `.dress_up` / `.seduce` / `.melt_into` / `.stroke` | List |
 | `x in list` / `.index(x)` | `.holds(x)` / `.spot(x)` | List |
-| `sep.join(list)` / `list[a:b]` | `.tie_together(sep)` / `.peel(a, b)` | List |
+| `sep.join(list)` / `list[a:b]` | `.lace(sep)` / `.peel(a, b)` | List |
 | `.reverse()` / `.copy()` | `.flip()` / `.spoil()` | List |
 | `.keys()` / `.values()` / `.items()` | `.kinks()` / `.desires()` / `.pairs()` | Dict |
 | `k in dict` / `.get(k, d)` / `.pop(k)` | `.into(k)` / `.peek(k, d)` / `.unfasten(k)` | Dict |
-| `{**a, **b}` / `.update(b)` | `.entangle(b)` / `.dominate(b)` | Dict |
+| `{**a, **b}` / `.update(b)` | `.entangle(b)` / `.claim(b)` | Dict |
 | `.upper()` / `.lower()` / `.strip()` | `.scream()` / `.purr()` / `.undress()` | String |
-| `.split(sep)` / `.replace(a, b)` | `.tear(sep)` / `.roleplay(a, b)` | String |
-| `sub in s` / `.startswith` / `.endswith` | `.hides(sub)` / `.foreplays_with` / `.finishes_with` | String |
+| `.split(sep)` / `.replace(a, b)` | `.tear(sep)` / `.swap(a, b)` | String |
+| `sub in s` / `.startswith` / `.endswith` | `.hides(sub)` / `.leads_with` / `.trails_with` | String |
 
 ---
 
@@ -36,14 +36,14 @@ LustScript v2.1은 **파이썬 내장 메서드의 누수를 완전히 차단**�
 | `pull_out([idx])` | O (잠금 검사) | 마지막 요소(또는 `idx` 위치 요소) 제거 후 반환. 비어 있으면 `DryPullOutError`, 범위 초과 시 `TooDeepError` |
 | `dress_up(fn)` | X | 각 요소에 `fn(x)`를 적용한 새 리스트 반환 (`map`) |
 | `seduce(fn)` | X | `fn(x)`가 참인 요소만 모은 새 리스트 반환 (`filter`) |
-| `climax_into(fn, initial)` | X | `acc = fn(acc, x)`로 누적 축약한 최종 값 반환 (`reduce`) |
+| `melt_into(fn, initial)` | X | `acc = fn(acc, x)`로 누적 축약한 최종 값 반환 (`reduce`) |
 | `stroke(fn)` | X | 각 요소마다 `fn(x)` 실행, 반환값 `dry` (`forEach`) |
 | `holds(item)` | X | 요소 포함 여부 (`hard` / `soft`) |
 | `spot(item)` | X | 첫 등장 인덱스 반환, 없으면 `-1` |
-| `tie_together(sep=", ")` | X | 요소들을 문자열로 변환해 `sep`로 이어 붙인 문자열 반환 |
+| `lace(sep=", ")` | X | 요소들을 문자열로 변환해 `sep`로 이어 붙인 문자열 반환 |
 | `peel(start=0, end=dry)` | X | `[start:end]` 구간을 잘라낸 새 리스트 반환 |
 | `flip()` | O (잠금 검사) | 리스트 순서를 제자리에서 뒤집고 자기 자신 반환 |
-| `edge(count=1)` | X | 끝에서 `count`개 직전까지 남긴 새 리스트 반환. 비어 있으면 `DryPullOutError` |
+| `hold_back(count=1)` | X | 끝에서 `count`개 직전까지 남긴 새 리스트 반환. 비어 있으면 `DryCollectionError` |
 | `collar([key])` | O | 정조대 잠금 설정 후 자기 자신 반환 ([상세](#5-정조대collar-불변-잠금)) |
 | `uncollar(key)` | O | 열쇠가 일치하면 잠금 해제 후 자기 자신 반환 |
 | `is_collared()` | X | 잠금 여부 (`hard` / `soft`) |
@@ -59,10 +59,10 @@ foreplay {
     touch evens_sq = nums
         .seduce(one_night(x) -> x % 2 == 0)
         .dress_up(one_night(x) -> x * x)                    // [4, 16]
-    touch total = nums.climax_into(one_night(acc, x) -> acc + x, 0) // 15
+    touch total = nums.melt_into(one_night(acc, x) -> acc + x, 0) // 15
 
-    moan("마지막:", last, "/ 짝수 제곱:", evens_sq.tie_together(" + "), "/ 합계:", total)
-    moan("edge():", nums.edge(), "/ peel(1, 4):", nums.peel(1, 4))
+    moan("마지막:", last, "/ 짝수 제곱:", evens_sq.lace(" + "), "/ 합계:", total)
+    moan("hold_back():", nums.hold_back(), "/ peel(1, 4):", nums.peel(1, 4))
 } aftercare
 ```
 
@@ -82,7 +82,7 @@ foreplay {
 | `peek(k, default=dry)` | X | 키가 있으면 값, 없으면 `default` 반환 |
 | `unfasten(k)` | O (잠금 검사) | 키를 제거하고 해당 값 반환. 없으면 `HardLimitError` |
 | `entangle(other)` | X | 두 딕셔너리를 병합한 **새 딕셔너리** 반환 (`other` 우선) |
-| `dominate(other)` | O (잠금 검사) | `other`의 항목으로 제자리 갱신 후 자기 자신 반환 |
+| `claim(other)` | O (잠금 검사) | `other`의 항목으로 제자리 갱신 후 자기 자신 반환 |
 | `confess(fn)` | X | `fn(k, v)`가 참인 항목만 모은 새 딕셔너리 반환 |
 | `collar([key])` | O | 정조대 잠금 설정 후 자기 자신 반환 |
 | `uncollar(key)` | O | 열쇠 일치 시 잠금 해제 후 자기 자신 반환 |
@@ -116,13 +116,13 @@ foreplay {
 | `purr()` | 모두 소문자로 변환 |
 | `undress(chars=dry)` | 양쪽 공백(또는 지정 문자들) 제거 |
 | `tear(sep=dry)` | 구분자 기준으로 분할한 리스트 반환 (`sep` 생략 시 공백 기준) |
-| `roleplay(old, new)` | 부분 문자열 치환 |
+| `swap(old, new)` | 부분 문자열 치환 |
 | `hides(sub)` | 부분 문자열 포함 여부 (`hard` / `soft`) |
-| `foreplays_with(prefix)` | 접두사 일치 여부 (`hard` / `soft`) |
-| `finishes_with(suffix)` | 접미사 일치 여부 (`hard` / `soft`) |
+| `leads_with(prefix)` | 접두사 일치 여부 (`hard` / `soft`) |
+| `trails_with(suffix)` | 접미사 일치 여부 (`hard` / `soft`) |
 | `peel(start=0, end=dry)` | `[start:end]` 슬라이스 문자열 반환 |
-| `gag_text(mask="*")` | 공백을 제외한 모든 문자를 `mask`로 마스킹 |
-| `tease_repeat(n)` | 문자열을 `n`회(`n >= 0` 정수) 반복 |
+| `muffle(mask="*")` | 공백을 제외한 모든 문자를 `mask`로 마스킹 |
+| `pant(n)` | 문자열을 `n`회(`n >= 0` 정수) 반복 |
 | `depth()` | 문자 길이 반환 |
 
 ```lustscript
@@ -131,8 +131,8 @@ foreplay {
     touch clean = raw_text.undress()
     moan("대문자:", clean.scream())
     moan("분할:", clean.tear(" "))
-    moan("마스킹:", clean.gag_text("읍"))
-    moan("반복:", "ha".tease_repeat(3))
+    moan("마스킹:", clean.muffle("읍"))
+    moan("반복:", "ha".pant(3))
 } aftercare
 ```
 
@@ -146,15 +146,15 @@ foreplay {
 - **열쇠 잠금** `col.collar("master_key")`: 나중에 정확히 같은 열쇠로 `col.uncollar("master_key")`를 호출해야 풀립니다.
   - 열쇠 비교 시 불리언과 숫자를 엄격히 구분합니다(`hard`와 `1`은 다른 열쇠로 판정).
 - **영구 잠금** `col.collar()` (인자 생략): 열쇠가 없으므로 **절대 `uncollar`할 수 없습니다.**
-- 이미 잠겨 있는 컬렉션에 다시 `collar()`를 호출하거나, 잘못된 열쇠로 `uncollar()`를 시도하면 **`ChastityViolationError`**가 발생합니다.
+- 이미 잠겨 있는 컬렉션에 다시 `collar()`를 호출하거나, 잘못된 열쇠로 `uncollar()`를 시도하면 **`CollarViolationError`**(`ChastityViolationError` 하위)가 발생합니다.
 
 ### 잠금 중 차단되는 작업 vs 허용되는 작업
-- **차단 (`ChastityViolationError`)**:
+- **차단 (`CollarViolationError`)**:
   - 리스트: `slide_in`, `pull_out`, `flip`, `lst[i] = val`, `lst[i] harder/gentler`
-  - 딕셔너리: `unfasten`, `dominate`, `d[k] = val`, `d[k] harder/gentler`
+  - 딕셔너리: `unfasten`, `claim`, `d[k] = val`, `d[k] harder/gentler`
 - **허용**:
   - 읽기·조회 메서드(`holds`, `spot`, `peek`, `into`, `depth`, `is_collared` 등)
-  - 새 컬렉션을 만들어 반환하는 메서드(`dress_up`, `seduce`, `peel`, `edge`, `entangle`, `confess`)
+  - 새 컬렉션을 만들어 반환하는 메서드(`dress_up`, `seduce`, `peel`, `hold_back`, `entangle`, `confess`)
   - **`spoil()`**: 잠기지 않은 새 얕은 복제본을 얻어 자유롭게 수정할 수 있습니다.
 
 ```lustscript

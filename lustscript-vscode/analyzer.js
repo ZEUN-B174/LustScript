@@ -47,12 +47,132 @@ class LineIndex {
 /**
  * Masks comments (//, #, block) and string interiors with spaces while keeping
  * exact character offsets, newlines, and string delimiters (" / ').
+ * For moan-strings (m"..." / m'...'), literal parts are masked while `{expr}`
+ * interpolation bodies stay visible for IntelliSense & diagnostics (with braces masked
+ * so brace matching is unaffected).
  */
 function maskCode(text) {
   const chars = new Array(text.length);
   const stringRanges = [];
   const commentRanges = [];
   let i = 0;
+
+  function scanPlainString(startIdx, maskDelimitersWithSpace) {
+    const quote = text[startIdx];
+    const start = startIdx;
+    chars[startIdx] = maskDelimitersWithSpace ? ' ' : quote;
+    let idx = startIdx + 1;
+    let rawContent = '';
+    while (idx < text.length) {
+      const c = text[idx];
+      if (c === '\\' && idx + 1 < text.length) {
+        rawContent += c + text[idx + 1];
+        chars[idx] = ' ';
+        chars[idx + 1] = text[idx + 1] === '\n' || text[idx + 1] === '\r' ? text[idx + 1] : ' ';
+        idx += 2;
+        continue;
+      }
+      if (c === quote) {
+        chars[idx] = maskDelimitersWithSpace ? ' ' : quote;
+        idx++;
+        break;
+      }
+      if (c === '\n' || c === '\r') {
+        chars[idx] = c;
+        idx++;
+        break;
+      }
+      rawContent += c;
+      chars[idx] = ' ';
+      idx++;
+    }
+    stringRanges.push({ start, end: idx, quote, content: rawContent });
+    return idx;
+  }
+
+  function scanMoanString(startIdx, outerQuote) {
+    const quote = text[startIdx + 1];
+    const maskSelfQuotes = outerQuote !== null && quote === outerQuote;
+    chars[startIdx] = maskSelfQuotes ? ' ' : 'm';
+    chars[startIdx + 1] = maskSelfQuotes ? ' ' : quote;
+    let idx = startIdx + 2;
+    let segStart = startIdx + 1;
+    let segContent = '';
+
+    while (idx < text.length) {
+      const c = text[idx];
+      const nxt = text[idx + 1];
+      if (c === '\\' && idx + 1 < text.length) {
+        segContent += c + nxt;
+        chars[idx] = ' ';
+        chars[idx + 1] = nxt === '\n' || nxt === '\r' ? nxt : ' ';
+        idx += 2;
+        continue;
+      }
+      if (c === quote) {
+        chars[idx] = maskSelfQuotes ? ' ' : quote;
+        idx++;
+        stringRanges.push({ start: segStart, end: idx, quote, content: segContent });
+        return idx;
+      }
+      if (c === '{' && nxt === '{') {
+        segContent += '{{';
+        chars[idx] = ' ';
+        chars[idx + 1] = ' ';
+        idx += 2;
+        continue;
+      }
+      if (c === '}' && nxt === '}') {
+        segContent += '}}';
+        chars[idx] = ' ';
+        chars[idx + 1] = ' ';
+        idx += 2;
+        continue;
+      }
+      if (c === '{') {
+        stringRanges.push({ start: segStart, end: idx, quote, content: segContent });
+        chars[idx] = ' ';
+        idx++;
+        let depth = 1;
+        const activeOuter = outerQuote || quote;
+        while (idx < text.length && depth > 0) {
+          const ic = text[idx];
+          const inxt = text[idx + 1];
+          const prev = idx > 0 ? text[idx - 1] : '';
+          if (ic === 'm' && (inxt === '"' || inxt === "'") && !/[A-Za-z0-9_]/.test(prev)) {
+            idx = scanMoanString(idx, activeOuter);
+            continue;
+          }
+          if (ic === '"' || ic === "'") {
+            idx = scanPlainString(idx, ic === activeOuter);
+            continue;
+          }
+          if (ic === '{') {
+            depth++;
+            chars[idx] = ' ';
+            idx++;
+            continue;
+          }
+          if (ic === '}') {
+            depth--;
+            chars[idx] = ' ';
+            idx++;
+            continue;
+          }
+          chars[idx] = ic;
+          idx++;
+        }
+        segStart = idx;
+        segContent = '';
+        continue;
+      }
+      segContent += c;
+      chars[idx] = c === '\n' || c === '\r' ? c : ' ';
+      idx++;
+    }
+    stringRanges.push({ start: segStart, end: idx, quote, content: segContent });
+    return idx;
+  }
 
   while (i < text.length) {
     const ch = text[i];
@@ -89,37 +209,16 @@ function maskCode(text) {
       continue;
     }
 
-    // String literal "..." or '...'
+    // Moan-string literal m"..." or m'...'
+    const prevCh = i > 0 ? text[i - 1] : '';
+    if (ch === 'm' && (next === '"' || next === "'") && !/[A-Za-z0-9_]/.test(prevCh)) {
+      i = scanMoanString(i, null);
+      continue;
+    }
+
+    // Plain string literal "..." or '...'
     if (ch === '"' || ch === "'") {
-      const quote = ch;
-      const start = i;
-      chars[i] = quote;
-      i++;
-      let rawContent = '';
-      while (i < text.length) {
-        const c = text[i];
-        if (c === '\\' && i + 1 < text.length) {
-          rawContent += c + text[i + 1];
-          chars[i] = ' ';
-          chars[i + 1] = text[i + 1] === '\n' || text[i + 1] === '\r' ? text[i + 1] : ' ';
-          i += 2;
-          continue;
-        }
-        if (c === quote) {
-          chars[i] = quote;
-          i++;
-          break;
-        }
-        if (c === '\n' || c === '\r') {
-          chars[i] = c;
-          i++;
-          break;
-        }
-        rawContent += c;
-        chars[i] = ' ';
-        i++;
-      }
-      stringRanges.push({ start, end: i, quote, content: rawContent });
+      i = scanPlainString(i, false);
       continue;
     }
 
@@ -431,8 +530,11 @@ function inferExpressionType(rawExpr, docInfo, offset, depth = 0) {
   // Range expression: start edging end [pace step] | start all_the_way end [pace step] -> List
   if (isTopLevelRangeExpr(expr)) return 'List';
 
-  // Literals
-  if ((expr.startsWith('"') && expr.endsWith('"')) || (expr.startsWith("'") && expr.endsWith("'"))) {
+  // Literals (including Moan-strings m"..." / m'...')
+  if (
+    ((expr.startsWith('"') || expr.startsWith('m"')) && expr.endsWith('"')) ||
+    ((expr.startsWith("'") || expr.startsWith("m'")) && expr.endsWith("'"))
+  ) {
     return 'String';
   }
   if (expr.startsWith('[') && expr.endsWith(']')) return 'List';
@@ -1172,7 +1274,8 @@ function collectDiagnostics(docInfo) {
   }
 
   // H. String + Number direct concatenation (LustTypeError)
-  const strNumRe = /(?:"[^"]*"|'[^']*')[ \t]*\+[ \t]*\d+(?:\.\d+)?\b|\b\d+(?:\.\d+)?[ \t]*\+[ \t]*(?:"[^"]*"|'[^']*')/g;
+  const strNumRe =
+    /(?:m?"[^"]*"|m?'[^']*')[ \t]*\+[ \t]*\d+(?:\.\d+)?\b|\b\d+(?:\.\d+)?[ \t]*\+[ \t]*(?:m?"[^"]*"|m?'[^']*')/g;
   while ((m = strNumRe.exec(masked)) !== null) {
     diagnostics.push({
       code: 'string-number-concat',

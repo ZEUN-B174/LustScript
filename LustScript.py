@@ -7,7 +7,7 @@ LustScript (.ah) Interpreter v2.1 (Full-Immersion Edition)
 지원 기능:
 - 프로그램 구조: foreplay { ... } aftercare (누락 시 NoAftercareWarning)
 - 변수/상수: touch / chastity (재할당 시 ChastityViolationError)
-- 리터럴/컬렉션/형변환: hard, soft, dry, 리스트([...]), 딕셔너리({k: v}), roleplay_as
+- 리터럴/컬렉션/형변환: hard, soft, dry, 문자열("..."/'...'), Moan-string(m"...{expr}..."), 리스트([...]), 딕셔너리({k: v}), roleplay_as
 - 컬렉션/문자열 전용 메서드 & 정조대(collar) 락 (파이썬 내장 메서드 누수 완전 차단):
   - 공통 길이: depth(x) / .depth()
   - List: slide_in, pull_out, dress_up, seduce, climax_into, stroke, holds, spot,
@@ -276,10 +276,10 @@ class Token:
 class Lexer:
     """LustScript 소스 코드를 토큰 스트림으로 분해합니다."""
 
-    def __init__(self, source: str) -> None:
+    def __init__(self, source: str, start_line: int = 1) -> None:
         self.source = source
         self.pos = 0
-        self.line = 1
+        self.line = start_line
         self.col = 1
         self.length = len(source)
 
@@ -343,6 +343,152 @@ class Lexer:
         self._advance()
         return Token("STRING", "".join(chars), start_line, start_col)
 
+    def _scan_raw_string(self, quote: str, start_line: int) -> str:
+        """보간 표현식 내부의 일반 문자열 리터럴을 원문 그대로 스캔합니다."""
+        buf: List[str] = [self._advance()]  # opening quote
+        while self.pos < self.length and self._peek() != quote:
+            ch = self._advance()
+            buf.append(ch)
+            if ch == "\\":
+                if self.pos >= self.length:
+                    raise LustSyntaxError("문자열 이스케이프가 끝나지 않았습니다.", start_line)
+                buf.append(self._advance())
+        if self.pos >= self.length:
+            raise LustSyntaxError("닫히지 않은 문자열 리터럴입니다.", start_line)
+        buf.append(self._advance())  # closing quote
+        return "".join(buf)
+
+    def _scan_raw_moan_string(self, start_line: int) -> str:
+        """보간 표현식 내부의 중첩 moan-string(m\"...\")을 원문 그대로 스캔합니다."""
+        buf: List[str] = [self._advance()]  # 'm'
+        quote = self._advance()
+        buf.append(quote)
+        while self.pos < self.length and self._peek() != quote:
+            ch = self._peek()
+            if ch == "\\":
+                buf.append(self._advance())
+                if self.pos >= self.length:
+                    raise LustSyntaxError("문자열 이스케이프가 끝나지 않았습니다.", start_line)
+                buf.append(self._advance())
+            elif ch == "{":
+                if self._peek(1) == "{":
+                    buf.append(self._advance())
+                    buf.append(self._advance())
+                else:
+                    nested_line = self.line
+                    buf.append(self._advance())  # '{'
+                    buf.append(self._read_interpolation_expr(nested_line))
+                    buf.append("}")
+            elif ch == "}":
+                if self._peek(1) == "}":
+                    buf.append(self._advance())
+                    buf.append(self._advance())
+                else:
+                    raise LustSyntaxError(
+                        "moan-string 안에서 단독 '}'는 '}}'로 이스케이프해야 합니다.", self.line
+                    )
+            else:
+                buf.append(self._advance())
+        if self.pos >= self.length:
+            raise LustSyntaxError("닫히지 않은 moan-string 리터럴입니다.", start_line)
+        buf.append(self._advance())  # closing quote
+        return "".join(buf)
+
+    def _read_interpolation_expr(self, expr_line: int) -> str:
+        """moan-string의 '{' 직후부터 대응되는 '}' 직전까지 표현식 원문을 추출합니다."""
+        depth = 1
+        buf: List[str] = []
+        while self.pos < self.length:
+            ch = self._peek()
+            if ch == "m" and self._peek(1) in ('"', "'") and (
+                not buf or not (buf[-1].isalnum() or buf[-1] == "_")
+            ):
+                buf.append(self._scan_raw_moan_string(self.line))
+            elif ch in ('"', "'"):
+                buf.append(self._scan_raw_string(ch, self.line))
+            elif ch == "/" and self._peek(1) == "*":
+                c_line = self.line
+                buf.append(self._advance())
+                buf.append(self._advance())
+                closed = False
+                while self.pos < self.length:
+                    if self._peek() == "*" and self._peek(1) == "/":
+                        buf.append(self._advance())
+                        buf.append(self._advance())
+                        closed = True
+                        break
+                    buf.append(self._advance())
+                if not closed:
+                    raise LustSyntaxError("닫히지 않은 블록 주석(/* ... */)입니다.", c_line)
+            elif (ch == "/" and self._peek(1) == "/") or ch == "#":
+                while self.pos < self.length and self._peek() != "\n":
+                    buf.append(self._advance())
+            elif ch == "{":
+                depth += 1
+                buf.append(self._advance())
+            elif ch == "}":
+                depth -= 1
+                self._advance()
+                if depth == 0:
+                    return "".join(buf)
+                buf.append("}")
+            else:
+                buf.append(self._advance())
+        raise LustSyntaxError("닫히지 않은 moan-string 보간('{')입니다.", expr_line)
+
+    def _read_moan_string(self, start_line: int, start_col: int) -> Token:
+        self._advance()  # 'm'
+        quote = self._advance()
+        parts: List[Tuple[bool, str, int]] = []
+        lit_chars: List[str] = []
+        lit_line = self.line
+        escapes = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", '"': '"', "'": "'"}
+
+        while self.pos < self.length and self._peek() != quote:
+            ch = self._peek()
+            if ch == "\\":
+                self._advance()
+                if self.pos >= self.length:
+                    raise LustSyntaxError("문자열 이스케이프가 끝나지 않았습니다.", start_line)
+                esc = self._advance()
+                lit_chars.append(escapes.get(esc, esc))
+            elif ch == "{":
+                if self._peek(1) == "{":
+                    self._advance()
+                    self._advance()
+                    lit_chars.append("{")
+                else:
+                    if lit_chars:
+                        parts.append((False, "".join(lit_chars), lit_line))
+                        lit_chars = []
+                    expr_line = self.line
+                    self._advance()  # '{'
+                    expr_src = self._read_interpolation_expr(expr_line)
+                    if not expr_src.strip():
+                        raise LustSyntaxError(
+                            "moan-string 보간 '{}' 안에는 표현식이 필요합니다.", expr_line
+                        )
+                    parts.append((True, expr_src, expr_line))
+                    lit_line = self.line
+            elif ch == "}":
+                if self._peek(1) == "}":
+                    self._advance()
+                    self._advance()
+                    lit_chars.append("}")
+                else:
+                    raise LustSyntaxError(
+                        "moan-string 안에서 단독 '}'는 '}}'로 이스케이프해야 합니다.", self.line
+                    )
+            else:
+                lit_chars.append(self._advance())
+
+        if self.pos >= self.length:
+            raise LustSyntaxError("닫히지 않은 moan-string 리터럴입니다.", start_line)
+        self._advance()  # closing quote
+        if lit_chars:
+            parts.append((False, "".join(lit_chars), lit_line))
+        return Token("MOAN_STRING", parts, start_line, start_col)
+
     def _read_number(self, start_line: int, start_col: int) -> Token:
         chars: List[str] = []
         is_float = False
@@ -374,7 +520,9 @@ class Lexer:
             start_line, start_col = self.line, self.col
             ch = self._peek()
 
-            if ch in ('"', "'"):
+            if ch == "m" and self._peek(1) in ('"', "'"):
+                tokens.append(self._read_moan_string(start_line, start_col))
+            elif ch in ('"', "'"):
                 tokens.append(self._read_string(ch, start_line, start_col))
             elif ch.isdigit():
                 tokens.append(self._read_number(start_line, start_col))
@@ -399,14 +547,16 @@ class Lexer:
 def count_brace_balance(source: str) -> int:
     """
     REPL 입력 버퍼의 중괄호({ / }) 균형을 계산합니다.
-    문자열 리터럴과 주석(//, #, /* ... */) 내부의 중괄호는 무시하며,
-    닫히지 않은 블록 주석이 남아 있으면 양수(1 이상)를 반환해 계속 입력받도록 합니다.
+    일반 문자열, moan-string(m"..." 보간 포함), 주석(//, #, /* ... */)을 인식하며,
+    닫히지 않은 블록 주석이나 moan-string 보간이 남아 있으면 양수(1 이상)를 반환합니다.
     """
     balance = 0
     i = 0
     n = len(source)
     in_string: Optional[str] = None
     in_block_comment = False
+    # 각 원소는 [quote, interp_brace_depth]; interp_brace_depth == 0이면 리터럴 영역
+    moan_stack: List[List[Any]] = []
 
     while i < n:
         ch = source[i]
@@ -429,8 +579,34 @@ def count_brace_balance(source: str) -> int:
             i += 1
             continue
 
-        # 일반 코드 구간
-        if ch in ('"', "'"):
+        if moan_stack and moan_stack[-1][1] == 0:
+            quote = moan_stack[-1][0]
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == quote:
+                moan_stack.pop()
+                i += 1
+                continue
+            if ch == "{" and nxt == "{":
+                i += 2
+                continue
+            if ch == "}" and nxt == "}":
+                i += 2
+                continue
+            if ch == "{":
+                moan_stack[-1][1] = 1
+                i += 1
+                continue
+            i += 1
+            continue
+
+        # 일반 코드 구간 (또는 moan-string 보간 표현식 내부)
+        prev_ch = source[i - 1] if i > 0 else ""
+        if ch == "m" and nxt in ('"', "'") and not (prev_ch.isalnum() or prev_ch == "_"):
+            moan_stack.append([nxt, 0])
+            i += 2
+        elif ch in ('"', "'"):
             in_string = ch
             i += 1
         elif ch == "/" and nxt == "/":
@@ -445,15 +621,21 @@ def count_brace_balance(source: str) -> int:
             in_block_comment = True
             i += 2
         elif ch == "{":
-            balance += 1
+            if moan_stack:
+                moan_stack[-1][1] += 1
+            else:
+                balance += 1
             i += 1
         elif ch == "}":
-            balance -= 1
+            if moan_stack:
+                moan_stack[-1][1] -= 1
+            else:
+                balance -= 1
             i += 1
         else:
             i += 1
 
-    if in_block_comment:
+    if in_block_comment or moan_stack:
         return max(balance, 1)
     return balance
 
@@ -644,6 +826,12 @@ class ExprStmt:
 @dataclass
 class LiteralExpr:
     value: Any
+    line: int
+
+
+@dataclass
+class MoanStringExpr:
+    parts: List[Tuple[bool, Any]]  # (is_expr, str | Expr)
     line: int
 
 
@@ -1267,6 +1455,21 @@ class Parser:
 
         if self._match("NUMBER", "STRING"):
             return LiteralExpr(tok.value, tok.line)
+        if self._match("MOAN_STRING"):
+            parsed_parts: List[Tuple[bool, Any]] = []
+            for is_expr, content, part_line in tok.value:
+                if not is_expr:
+                    parsed_parts.append((False, content))
+                else:
+                    sub_tokens = Lexer(content, start_line=part_line).tokenize()
+                    sub_parser = Parser(sub_tokens)
+                    sub_expr = sub_parser._parse_expression()
+                    sub_parser._expect(
+                        "EOF",
+                        "moan-string 보간('{...}') 안에는 단일 표현식만 넣을 수 있습니다.",
+                    )
+                    parsed_parts.append((True, sub_expr))
+            return MoanStringExpr(parsed_parts, tok.line)
         if self._match("HARD"):
             return LiteralExpr(True, tok.line)
         if self._match("SOFT"):
@@ -2890,6 +3093,15 @@ class Interpreter:
         if isinstance(expr, LiteralExpr):
             return expr.value
 
+        if isinstance(expr, MoanStringExpr):
+            chunks: List[str] = []
+            for is_expr, part in expr.parts:
+                if is_expr:
+                    chunks.append(format_lust_value(self.eval_expr(part, env)))
+                else:
+                    chunks.append(part)
+            return "".join(chunks)
+
         if isinstance(expr, ListExpr):
             return LustList(self.eval_expr(el, env) for el in expr.elements)
 
@@ -3363,6 +3575,7 @@ foreplay {
         range_sum = range_sum + n
     }
     moan("1 edging 10 pace 2 홀수 합:", range_sum)
+    moan(m"Moan-string 보간 -> {profile['name']} 점수={profile['score']}, 합계={range_sum}, 상태={hard}")
 
     moan("caress 딕셔너리 순회:")
     caress k, val in profile.confess(one_night(k, val) -> k != "tags") {

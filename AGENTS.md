@@ -37,7 +37,7 @@ python LustScript.py --repl             # 대화형 REPL
 ## 2. AI가 가장 자주 틀리는 절대 금지 사항 (Hard Rules)
 
 1. **파이썬/JS 내장 메서드 호출 금지**: `.append()`, `.pop()`, `.push()`, `.map()`, `.filter()`, `.strip()`, `.split()`, `.upper()`, `.lower()`, `.replace()`, `.join()`, `.keys()`, `.values()`, `.items()`, `.get()`, `.copy()`, `.reverse()`, `len()` 등은 **전부 차단되어 `LustRuntimeError`**가 발생합니다. 반드시 4절의 LustScript 전용 메서드와 `depth()`만 쓰세요.
-2. **`+` 이종 타입 결합 금지**: `"점수: " + 10`은 `LustTypeError`입니다. 반드시 `"점수: " + (10 roleplay_as String)`으로 명시 형변환하세요. (`+`는 숫자+숫자, 문자열+문자열, 리스트+리스트, 딕셔너리+딕셔너리만 허용)
+2. **`+` 이종 타입 결합 금지**: `"점수: " + 10`은 `LustTypeError`입니다. 반드시 Moan-string `m"점수: {10}"` 또는 `"점수: " + (10 roleplay_as String)`을 사용하세요. (`+`는 숫자+숫자, 문자열+문자열, 리스트+리스트, 딕셔너리+딕셔너리만 허용)
 3. **불리언 산술/비교 금지**: `hard`/`soft`는 `+`, `-`, `*`, `/`, `%`, `<`, `<=`, `>`, `>=`, 단항 `-`, `harder`/`gentler`에 사용할 수 없습니다(`LustTypeError`).
 4. **같은 블록 내 `climax` 뒤 코드 금지**: `climax` 실행 시 같은 블록에 후속 문장이 남아 있으면 **`PrematureClimaxError`**가 발생합니다. 조기 반환은 반드시 `tease (...) { climax x }`처럼 하위 블록의 마지막 문장으로 작성하세요.
 5. **줄바꿈 규칙 준수**:
@@ -56,7 +56,7 @@ python LustScript.py --repl             # 대화형 REPL
 
 - **주석 / 세미콜론**: `// ...`, `# ...`, `/* ... */` / `;` 선택
 - **변수 / 상수**: `touch x = 1` (`touch x`는 `dry` 초기화), `chastity C = 1` (초기화 필수, 재할당 시 `ChastityViolationError`)
-- **리터럴 / Falsy**: `hard`(True), `soft`(False), `dry`(None), `[...]`, `{k: v}` / Falsy는 `dry`, `soft`, `0`, `0.0`, `""`, `[]`, `{}`뿐
+- **리터럴 / Falsy**: `hard`(True), `soft`(False), `dry`(None), `"..."`/`'...'`, Moan-string `m"...{expr}..."`/`m'...{expr}...'`(표현식 보간, `{{`/`}}` 또는 `\{`/`\}` 리터럴 중괄호), `[...]`, `{k: v}` / Falsy는 `dry`, `soft`, `0`, `0.0`, `""`, `[]`, `{}`뿐
 - **연산자**: 논리 `and`/`&&`, `or`/<code>&#124;&#124;</code>(단락 평가, 피연산자 값 반환), `not`/`!`; 비교 `==`, `!=`, `<`, `<=`, `>`, `>=`; 산술 `+`, `-`, `*`, `/`(실수), `%`; 형변환 `expr roleplay_as String|Number|Bool|List`; 증감 문장 `target harder`(+1) / `target gentler`(-1)
 - **제어문**:
   - `tease cond { ... } rough tease cond2 { ... } rough { ... }`

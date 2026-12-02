@@ -151,5 +151,12 @@
       "}"
     ],
     "description": "Raw pointer/heap memory block"
+  },
+  "Moan-String Interpolation": {
+    "prefix": "moanm",
+    "body": [
+      "moan(m\"${1:text}: {${2:expr}}\")$0"
+    ],
+    "description": "Output formatted Moan-string (m\"...{expr}...\")"
   }
 }

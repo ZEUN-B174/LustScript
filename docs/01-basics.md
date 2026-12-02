@@ -82,11 +82,30 @@ LustScript는 6가지 기본 값을 사용합니다.
 | 타입 | 리터럴 예시 | 설명 |
 | --- | --- | --- |
 | Number | `42`, `3.14`, `-7` | 정수(`int`)와 실수(`float`) |
-| String | `"hello"`, `'world'` | `\n`, `\t`, `\r`, `\\`, `\"`, `\'` 이스케이프 지원 |
+| String | `"hello"`, `'world'`, `m"hi {x}"` | `\n`, `\t`, `\r`, `\\`, `\"`, `\'` 이스케이프 및 Moan-string(`m"..."`) 보간 지원 |
 | Bool | `hard`, `soft` | 참(`true`), 거짓(`false`) |
 | Null | `dry` | 값 없음(`None` / `null`) |
 | List | `[1, "a", hard]` | 순서가 있는 가변 컬렉션 (끝 쉼표 허용) |
 | Dict | `{"name": "Luna", "lv": 3}` | 키-값 매핑 (끝 쉼표 허용) |
+
+### Moan-string (문자열 보간: `m"..."` / `m'...'`)
+문자열 앞에 `m` 접두사를 붙이면 `{표현식}` 형태로 변수·연산·메서드 호출·범위 표현식 등을 바로 녹여 넣을 수 있습니다. 보간된 값은 `roleplay_as String`과 동일한 LustScript 표기법(`hard`, `soft`, `dry` 등)으로 자동 포맷되며 결과 타입은 일반 `String`입니다.
+
+- 중괄호 문자 자체를 출력하려면 `{{` / `}}` (또는 `\{` / `\}`)로 이스케이프합니다.
+- 보간 `{...}` 안에는 빈 표현식을 둘 수 없으며(`LustSyntaxError`), 일반 문자열·딕셔너리 리터럴·중첩 `m"..."`도 자유롭게 넣을 수 있습니다.
+- `m`은 예약어가 아니므로 `touch m = 10`처럼 일반 변수명과 충돌하지 않습니다 (`m` 바로 뒤에 공백 없이 `"` 또는 `'`가 올 때만 Moan-string으로 해석).
+
+```lustscript
+foreplay {
+    touch name = "luna"
+    touch score = 95
+    touch profile = {"rank": "S"}
+
+    moan(m"환영합니다, {name.scream()}! 점수: {score + 5}, 등급: {profile['rank']}")
+    moan(m"중괄호 출력: {{raw}} / 상태: {hard} / 범위: {1 all_the_way 3}")
+    moan(m"체이닝도 가능: {name}".scream())
+} aftercare
+```
 
 ### 참/거짓 판정 (Truthiness)
 조건문(`tease`, `thrust`), 논리 연산(`and`, `or`, `not`), `roleplay_as Bool`에서 아래 값만 거짓(Falsy)으로 취급되며, 그 외 모든 값은 참(Truthy)입니다.

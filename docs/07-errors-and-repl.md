@@ -83,7 +83,7 @@ ah> exit
    - ✅ `" hi ".undress()`, `arr.slide_in(1)`, `d.kinks()` ([전체 대체표](03-collections-and-strings.md#1-기존-언어-메서드-빠른-대체표))
 2. **`+` 연산자로 문자열과 숫자를 바로 합침**
    - ❌ `"레벨: " + 5` → `LustTypeError`
-   - ✅ `"레벨: " + (5 roleplay_as String)`
+   - ✅ `m"레벨: {5}"` (Moan-string 보간) 또는 `"레벨: " + (5 roleplay_as String)`
 3. **같은 블록 안에서 `climax` 뒤에 문장을 남겨둠**
    - ❌ `position f() { climax 1; moan("끝") }` → `PrematureClimaxError`
    - ✅ 조기 반환은 반드시 `tease (...) { climax 1 }`처럼 하위 블록의 마지막 문장으로 작성

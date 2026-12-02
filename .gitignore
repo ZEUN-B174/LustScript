@@ -12,3 +12,6 @@ venv/
 # VS Code extension build artifacts & deps
 *.vsix
 lustscript-vscode/node_modules/
+
+# LustScript syntax test code
+syntaxtest.ah

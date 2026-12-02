@@ -4,7 +4,7 @@ LustScript v2.1 (Full-Immersion Edition) 전용 VS Code 확장 패키지입니�
 
 ## 제공 기능
 
-- **문법 하이라이팅 & 괄호/주석 지원**: 45개 예약어, 내장 함수, 전용 메서드, `@gag`/`@blindfold`, 3종 주석(`//`, `#`, `/* */`)
+- **문법 하이라이팅 & 괄호/주석 지원**: 45개 예약어, 내장 함수, 전용 메서드, Moan-string(`m"...{expr}..."`) 보간 하이라이팅, `@gag`/`@blindfold`, 3종 주석(`//`, `#`, `/* */`)
 - **스마트 자동완성 (IntelliSense)**:
   - 키워드, 전역 함수, `@` 데코레이터, `roleplay_as` 타입, `invite "..."` 표준·로컬 모듈 경로 자동완성
   - 경량 타입 추론을 통한 `.` 뒤 컨텍스트별 메서드 추천 (`List`/`Dict`/`String`/`Promise`/`Cuffs`/`Orgy`, `std/pleasure`·`std/afterglow`, `self`/`master`/`role` 멤버, 외부 `.ah` 모듈 export)
@@ -15,7 +15,7 @@ LustScript v2.1 (Full-Immersion Edition) 전용 VS Code 확장 패키지입니�
   - `foreplay` 뒤 `aftercare` 누락 경고 및 원클릭 추가
   - `raw { ... }` 밖 저수준 메모리 호출(`RawRequiredError`), `climax` 뒤 도달 불가 코드(`PrematureClimaxError`), `chastity` 미초기화·재할당(`ChastityViolationError`), 문자열+숫자 직접 결합(`LustTypeError`) 감지
 - **정의로 이동 (`Ctrl+클릭` / `F12`) & 아웃라인 (`Ctrl+Shift+O`)**: 파일 내 변수·함수·`role`·`contract` 및 `invite` 로컬 `.ah` 파일로 이동
-- **코드 스니펫 15종, 보라색 하트 아이콘, Velvet Manor Dark 전용 테마**
+- **코드 스니펫 16종, 보라색 하트 아이콘, Velvet Manor Dark 전용 테마**
 
 ## 설치 / 업데이트 방법
 

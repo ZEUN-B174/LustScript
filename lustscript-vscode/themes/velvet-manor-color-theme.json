@@ -37,6 +37,24 @@
     },
     {
       "scope": [
+        "meta.embedded.expression.lustscript"
+      ],
+      "settings": {
+        "foreground": "#EAE1EE"
+      }
+    },
+    {
+      "scope": [
+        "punctuation.section.interpolation.begin.lustscript",
+        "punctuation.section.interpolation.end.lustscript"
+      ],
+      "settings": {
+        "foreground": "#FF4D8D",
+        "fontStyle": "bold"
+      }
+    },
+    {
+      "scope": [
         "constant.character.escape"
       ],
       "settings": {

@@ -13,23 +13,25 @@ AGENTS.md              # AI 에이전트용 압축 규칙서 (본 파일)
 README.md              # 사람용 프로젝트 소개 및 치트시트
 docs/01~07-*.md        # 주제별 상세 문법 레퍼런스
 lustscript-vscode/     # VS Code 확장 (문법 강조, 스니펫, Velvet Manor 테마, 아이콘)
+tests/                 # 표준 라이브러리 unittest 회귀 테스트 스위트
 hello.ah               # 최소 Hello World
 hello_world.ah         # 풀 기능 Hello World
 velvet_trial.ah        # 대화형 턴제 시뮬레이터 (swallow 표준입력 사용)
 ```
 
 ```bash
-python LustScript.py                    # 내장 v2.1 종합 데모 + 외부 모듈 데모 실행
-python LustScript.py <script.ah>        # .ah 파일 실행
-python LustScript.py --quiet <file.ah>  # whisper() 디버그 로그 비활성화
-python LustScript.py --repl             # 대화형 REPL
+python LustScript.py                       # 내장 v2.1 종합 데모 + 외부 모듈 데모 실행
+python LustScript.py <script.ah>           # .ah 파일 실행
+python LustScript.py --quiet <file.ah>     # whisper() 디버그 로그 비활성화
+python LustScript.py --repl                # 대화형 REPL
+python -m unittest discover -s tests -v    # 전체 회귀 테스트 스위트 실행
 ```
 
 ### 필수 검증 규칙
 - `.ah` 파일을 생성·수정했다면 반드시 `python LustScript.py <파일.ah>`로 직접 실행해 **종료 코드 0** 및 의도치 않은 `[WARNING]`(`NoAftercareWarning`, `StickyLeakWarning`) 미발생을 확인하세요.
 - `LustScript.py`를 수정했다면:
   1. 단일 파일·외부 의존성 0개 원칙과 파이썬 내장 메서드 누수 차단 원칙을 유지하세요.
-  2. `python LustScript.py`, `python LustScript.py hello.ah`, `python LustScript.py hello_world.ah`를 모두 실행해 회귀가 없는지 확인하세요.
+  2. `python -m unittest discover -s tests -v`, `python LustScript.py`, `python LustScript.py hello.ah`, `python LustScript.py hello_world.ah`를 모두 실행해 회귀가 없는지 확인하세요.
   3. 문법·메서드·예외·표준 모듈이 바뀌면 `README.md`, `docs/`, `AGENTS.md`를 함께 동기화하세요.
 
 ---
@@ -98,11 +100,11 @@ python LustScript.py --repl             # 대화형 REPL
 ## 5. OOP · 비동기 · 동시성 · 모듈
 
 ### OOP (`dom role`, `role`, `contract`)
-- 선언: `dom role Base { ... }`, `role Child sub Base submits_to C1, C2 { ... }`
+- 선언: `dom role Base { ... }`, `role Child sub Base submits_to C1, C2 { ... }` (`sub` 상속 대상은 반드시 `dom role`이어야 하며 일반 `role` 상속 시 `LustTypeError`; 다중 계층 중간 클래스는 `dom role Mid sub Base`)
 - 생성자: `position init(...) { ... }` (`init` 없이 인자 전달 시 `LustTypeError`). 메서드 내부 `self.new_f = v`는 `exposed` 동적 필드 생성(외부에서 미선언 필드 대입은 `LustRuntimeError`).
 - 접근 제어(기본 `exposed`, 멤버당 최대 1개): `exposed`(공개), `intimate`(상속 내부), `locked`(본 클래스 전용, 필드·메서드 모두 **상속 간 완전 격리**). 위반 시 `BoundaryViolationError`.
 - `obey`: 상위 `dom`에 오버라이드 가능한(비-`locked`) 메서드가 없으면 `DisobedienceError`. 부모 호출은 `master.method(...)`.
-- `contract Name { [exposed] [crave] position m(a, b) }`: `role` 선언 시 즉시 검증(존재, `exposed`, 인자 수 일치, `crave` 여부) → 위반 시 `ContractBreachError`.
+- `contract Name { [exposed] [crave] position m(a, b) }`: `role` 선언 시 즉시 검증(존재, `exposed`, 인자 수 일치, `crave` 여부 양방향 일치) → 위반 시 `ContractBreachError`.
 
 ### `raw` 메모리 · `crave`/`kneel` 비동기 · `cuffs`/`orgy` 동시성
 - `raw { touch p = leash(x); yank(p) = 1; touch h = stretch(v); drain(h) }` — `raw` 여부는 동적 스코프 판정. Use-After-Free / Double Free / 잘못된 포인터는 `BarebackSegfault`.

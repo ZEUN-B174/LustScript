@@ -1621,9 +1621,7 @@ class Parser:
                     params.append(self._expect("IDENT", "매개변수 이름이 필요합니다.").value)
             self._expect("RPAREN", "')'가 필요합니다.")
             self._expect("ARROW", "one_night 매개변수 뒤에 '->'가 필요합니다.")
-            if self._check("LBRACE"):
-                if self._looks_like_dict_literal():
-                    return OneNightExpr(params, self._parse_dict(), False, tok.line)
+            if self._check("LBRACE") and not self._looks_like_dict_literal():
                 saved_loop_depth = self._loop_depth
                 self._loop_depth = 0
                 self._func_depth += 1
@@ -3626,6 +3624,12 @@ class Interpreter:
                         f"'{stmt.parent_name}'은(는) 상속 가능한 dom role이 아닙니다.",
                         stmt.line,
                     )
+                if not candidate.is_dom:
+                    raise LustTypeError(
+                        f"일반 role '{stmt.parent_name}'은(는) 상속할 수 없습니다. "
+                        f"상위 클래스는 'dom role'로 선언하세요.",
+                        stmt.line,
+                    )
                 parent_role = candidate
 
             contracts: List[LustContract] = []
@@ -3696,6 +3700,12 @@ class Interpreter:
                         raise ContractBreachError(
                             f"contract '{contract.name}'의 '{sig.name}'은(는) "
                             f"비동기(crave) 메서드로 구현해야 합니다.",
+                            stmt.line,
+                        )
+                    if not sig.is_async and found.fn.is_async:
+                        raise ContractBreachError(
+                            f"contract '{contract.name}'의 '{sig.name}'은(는) "
+                            f"동기(비-crave) 메서드로 구현해야 합니다.",
                             stmt.line,
                         )
 

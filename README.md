@@ -27,6 +27,9 @@ python LustScript.py --quiet hello_world.ah
 
 # 4) 대화형 REPL 실행 (종료: exit 또는 quit)
 python LustScript.py --repl
+
+# 5) 전체 자동 회귀 테스트 실행 (표준 라이브러리 unittest)
+python -m unittest discover -s tests -v
 ```
 
 ### 첫 번째 프로그램 (`hello.ah`)
@@ -136,6 +139,8 @@ foreplay {
 │   ├── 06-modules-and-stdlib.md
 │   └── 07-errors-and-repl.md
 ├── lustscript-vscode/   # VS Code 확장 (문법 강조, 스니펫, Velvet Manor 테마, 아이콘)
+├── tests/
+│   └── test_lustscript.py  # 표준 라이브러리 unittest 종합 회귀 테스트 스위트
 ├── hello.ah             # 최소 Hello World 예제
 ├── hello_world.ah       # 풀 기능 활용 Hello World 예제
 └── velvet_trial.ah      # 대화형 턴제 게임 예제

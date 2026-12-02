@@ -881,11 +881,25 @@ function analyzeDocument(text) {
       : [];
     const openPos = m.index + m[0].length - 1;
     const closePos = openToClose.get(openPos) ?? masked.length;
-    const nameStart = m.index + m[0].indexOf(name);
+    const roleKwMatch = m[0].match(/\brole\s+([A-Za-z_][A-Za-z0-9_]*)/);
+    const nameStart = roleKwMatch
+      ? m.index + roleKwMatch.index + roleKwMatch[0].lastIndexOf(name)
+      : m.index + m[0].indexOf(name);
+    let parentNameStart = null;
+    let parentNameEnd = null;
+    if (parentName) {
+      const subMatch = m[0].match(/\bsub\s+([A-Za-z_][A-Za-z0-9_]*)/);
+      if (subMatch) {
+        parentNameStart = m.index + subMatch.index + subMatch[0].lastIndexOf(parentName);
+        parentNameEnd = parentNameStart + parentName.length;
+      }
+    }
     const roleObj = {
       name,
       isDom,
       parentName,
+      parentNameStart,
+      parentNameEnd,
       contracts: contractsList,
       start: m.index,
       end: closePos + 1,
@@ -936,7 +950,7 @@ function analyzeDocument(text) {
 
   // 6. Collect functions & methods (position)
   const posRe =
-    /(?:\b((?:(?:exposed|intimate|locked|obey|crave)\s+)*))?\bposition\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/g;
+    /((?:(?:\b(?:exposed|intimate|locked|obey|crave)\b|@[A-Za-z_][A-Za-z0-9_]*)\s+)*)\bposition\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/g;
   while ((m = posRe.exec(masked)) !== null) {
     const modifiersStr = (m[1] || '').trim();
     const mods = modifiersStr ? modifiersStr.split(/\s+/) : [];
@@ -945,7 +959,8 @@ function analyzeDocument(text) {
     const isOverride = mods.includes('obey');
     const name = m[2];
     const params = parseParams(m[3]);
-    const nameIdx = masked.indexOf(name, m.index + (m[1] ? m[1].length : 0));
+    const posKwIdx = masked.indexOf('position', m.index + (m[1] ? m[1].length : 0));
+    const nameIdx = masked.indexOf(name, posKwIdx + 'position'.length);
 
     // Check if followed by '{'
     const afterParen = masked.slice(m.index + m[0].length);
@@ -1427,7 +1442,7 @@ function collectDiagnostics(docInfo) {
       severity: 'error',
       start: m.index,
       end: m.index + m[0].length,
-      message: 'LustTypeError: 문자열과 숫자를 +로 직접 결합할 수 없습니다. (숫자 roleplay_as String)으로 형변환하세요.',
+      message: 'LustTypeError: 문자열과 숫자를 +로 직접 결합할 수 없습니다. Moan-string(m"...{값}...") 또는 (숫자 roleplay_as String)을 사용하세요.',
     });
   }
 
@@ -1497,6 +1512,26 @@ function collectDiagnostics(docInfo) {
           message: `LustSyntaxError: aftercare 블록 내부에서는 바깥 반복문으로 탈출하는 '${kw}'를 사용할 수 없습니다.`,
         });
       }
+    }
+  }
+
+  // K. Inheriting from a non-dom role (LustTypeError)
+  for (const r of roles) {
+    if (!r.parentName || r.parentNameStart === null) continue;
+    const parentRole = docInfo.rolesByName.get(r.parentName);
+    if (parentRole && !parentRole.isDom) {
+      diagnostics.push({
+        code: 'non-dom-inherit',
+        severity: 'error',
+        start: r.parentNameStart,
+        end: r.parentNameEnd,
+        message: `LustTypeError: 일반 role '${parentRole.name}'은(는) 상속할 수 없습니다. 상위 클래스는 'dom role'로 선언하세요.`,
+        quickFix: {
+          title: `'${parentRole.name}'을(를) 'dom role'로 변경`,
+          insertOffset: parentRole.start,
+          insertText: 'dom ',
+        },
+      });
     }
   }
 

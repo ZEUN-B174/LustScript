@@ -55,19 +55,19 @@ python LustScript.py --repl             # 대화형 REPL
 ## 3. 핵심 문법 압축 요약
 
 - **주석 / 세미콜론**: `// ...`, `# ...`, `/* ... */` / `;` 선택
-- **변수 / 상수**: `touch x = 1` (`touch x`는 `dry` 초기화), `chastity C = 1` (초기화 필수, 재할당 시 `ChastityViolationError`)
-- **리터럴 / Falsy**: `hard`(True), `soft`(False), `dry`(None), `"..."`/`'...'`, Moan-string `m"...{expr}..."`/`m'...{expr}...'`(표현식 보간, `{{`/`}}` 또는 `\{`/`\}` 리터럴 중괄호), `[...]`, `{k: v}` / Falsy는 `dry`, `soft`, `0`, `0.0`, `""`, `[]`, `{}`뿐
-- **연산자**: 논리 `and`/`&&`, `or`/<code>&#124;&#124;</code>(단락 평가, 피연산자 값 반환), `not`/`!`; 비교 `==`, `!=`, `<`, `<=`, `>`, `>=`; 산술 `+`, `-`, `*`, `/`(실수), `%`; 형변환 `expr roleplay_as String|Number|Bool|List`; 증감 문장 `target harder`(+1) / `target gentler`(-1)
+- **변수 / 상수**: `touch x = 1` (`touch x`는 `dry` 초기화), `chastity C = 1` (초기화 필수, 같은 스코프 재선언·재할당 및 최상위 내장 함수 덮어쓰기 시 `ChastityViolationError`)
+- **리터럴 / Falsy**: `hard`(True), `soft`(False), `dry`(None), `"..."`/`'...'`, Moan-string `m"...{expr}..."`/`m'...{expr}...'`(표현식 보간, `{{`/`}}` 또는 `\{`/`\}` 리터럴 중괄호), `[...]`, `{k: v}` (키에서 `hard`/`1` 구분) / Falsy는 `dry`, `soft`, `0`, `0.0`, `""`, `[]`, `{}`뿐
+- **연산자**: 논리 `and`/`&&`, `or`/<code>&#124;&#124;</code>(단락 평가, 피연산자 값 반환), `not`/`!`; 비교 `==`, `!=` (`hard != 1`, 리스트·딕셔너리 재귀 비교), `<`, `<=`, `>`, `>=`; 산술 `+`, `-`, `*`, `/`(실수), `%`; 형변환 `expr roleplay_as String|Number|Bool|List`; 증감 문장 `target harder`(+1) / `target gentler`(-1)
 - **제어문**:
   - `tease cond { ... } rough tease cond2 { ... } rough { ... }`
   - `thrust cond { ... }` (최대 10,000회 초과 시 `IgnoredSafewordException`)
   - `caress x in iter { ... }` / `caress a, b in iter { ... }` (List·String: `(idx, val)`, Dict: `(key, val)`)
   - 정수 범위 표현식(`LustList` 생성, 최대 100,000개 초과 시 `TooDeepError`): `start edging end` (`[start, end)`), `start all_the_way end` (`[start, end]`), 선택 보폭 `... pace step` (정수 전용, `step == 0` 불가)
-  - `deeper` (`continue`), `safeword` (`break`)
+  - `deeper` (`continue`), `safeword` (`break`) — 반복문 외부 및 내부 함수 경계 너머 사용 시 `LustSyntaxError`
 - **함수 / 람다 / 데코레이터**:
-  - `position fn(a, b) { climax a + b }` (기본 반환 `dry`)
+  - `position fn(a, b) { climax a + b }` (기본 반환 `dry`, 함수 밖 `climax`는 `LustSyntaxError`, 호출 깊이 150 초과 시 `TooDeepError`)
   - `one_night(x) -> expr` / `one_night(x) -> { ... }` / `one_night(x) -> {"k": x}` (렉시컬 클로저 지원)
-  - `@gag` (`moan` 음소거, 하위 호출·`crave`에 전파; `whimper`/`whisper`는 유지), `@blindfold` (탈출하는 `LustRuntimeError`를 `BlindfoldedError`로 은폐)
+  - `@gag` (`moan` 음소거, 하위 호출·`crave`·`orgy`에 전파; `whimper`/`whisper`는 유지), `@blindfold` (탈출하는 `LustRuntimeError`를 `BlindfoldedError`로 은폐); 미지원 데코레이터는 `LustSyntaxError`
 - **예외 처리**: `beg { ... } [punish (err) { ... }] [aftercare { ... }]` (`punish`·`aftercare` 중 하나 이상 필수; `punish`는 `LustRuntimeError` 하위 포착하며 `err`는 문자열, `aftercare`는 `finally` 정리 블록으로 정상·예외·`climax`·`safeword`·`deeper` 모두에서 항상 실행되며 바깥 탈출용 `climax`/`safeword`/`deeper` 금지), `spank expr` (`SpankError` 발생)
 
 ---
@@ -100,19 +100,19 @@ python LustScript.py --repl             # 대화형 REPL
 ### OOP (`dom role`, `role`, `contract`)
 - 선언: `dom role Base { ... }`, `role Child sub Base submits_to C1, C2 { ... }`
 - 생성자: `position init(...) { ... }` (`init` 없이 인자 전달 시 `LustTypeError`). 메서드 내부 `self.new_f = v`는 `exposed` 동적 필드 생성(외부에서 미선언 필드 대입은 `LustRuntimeError`).
-- 접근 제어(기본 `exposed`, 멤버당 최대 1개): `exposed`(공개), `intimate`(상속 내부), `locked`(본 클래스 전용, `(owner_class, name)`으로 **상속 간 완전 격리**). 위반 시 `BoundaryViolationError`.
+- 접근 제어(기본 `exposed`, 멤버당 최대 1개): `exposed`(공개), `intimate`(상속 내부), `locked`(본 클래스 전용, 필드·메서드 모두 **상속 간 완전 격리**). 위반 시 `BoundaryViolationError`.
 - `obey`: 상위 `dom`에 오버라이드 가능한(비-`locked`) 메서드가 없으면 `DisobedienceError`. 부모 호출은 `master.method(...)`.
 - `contract Name { [exposed] [crave] position m(a, b) }`: `role` 선언 시 즉시 검증(존재, `exposed`, 인자 수 일치, `crave` 여부) → 위반 시 `ContractBreachError`.
 
 ### `raw` 메모리 · `crave`/`kneel` 비동기 · `cuffs`/`orgy` 동시성
-- `raw { touch p = leash(x); yank(p) = 1; touch h = stretch(v); drain(h) }` — Use-After-Free / Double Free / 잘못된 포인터는 `BarebackSegfault`.
+- `raw { touch p = leash(x); yank(p) = 1; touch h = stretch(v); drain(h) }` — `raw` 여부는 동적 스코프 판정. Use-After-Free / Double Free / 잘못된 포인터는 `BarebackSegfault`.
 - `crave position fn(...) { ... }` 호출 시 `LustPromise` 반환 (`.status`는 `"aching"`/`"satisfied"`/`"ruined"`, `.is_aching()`, `.is_satisfied()`, `.is_ruined()`, `.then(cb)`, `.on_ruin(cb)`).
-- `kneel p` (단일 대기) / `kneel [p1, p2]` (전부 `LustPromise`인 비어 있지 않은 리스트 병렬 대기 → 결과 `LustList`).
+- `kneel p` (단일 대기) / `kneel [p1, p2]` (리스트에 `LustPromise`가 있으면 각 Promise를 대기해 치환하고 일반 요소는 유지한 `LustList` 반환).
 - `cuffs()`: `.tie_up(timeout=2.0)`, `.untie()` (셀프 데드락·타임아웃·비소유자 해제는 `TangledBondageError`).
-- `orgy(n)`: `.dispatch(fn, *args)`, `.finish() -> LustList` (`finish()` 후 풀 종료됨).
+- `orgy(n)`: `.dispatch(fn, *args)`, `.finish() -> LustList` (`finish()` 후 재호출 시 `LustRuntimeError`).
 
 ### 모듈 시스템 (`invite`) & 표준 모듈
-- `invite "path" [as alias]`: `as` 생략 시 기본 모듈명(파일 스템)으로 `chastity` 바인딩. 상대 경로는 현재 `.ah` 파일 디렉터리 기준, `.ah` 확장자 자동 보완. 최상위 선언 전체 export, 경로 캐싱, 순환 참조 시 `CircularInviteError`.
+- `invite "path" [as alias]`: `as` 생략 시 기본 모듈명(파일 스템)으로 `chastity` 바인딩. 상대 경로는 현재 `.ah` 파일 디렉터리 기준, `.ah` 확장자 자동 보완, UTF-8(BOM 포함) 지원. 각 모듈은 내장 함수만 공유하는 독립 최상위 스코프에서 실행되며 최상위 선언 전체 export, 경로 캐싱, 순환 참조 시 `CircularInviteError`.
 - **`"std/pleasure"`** (17): `PI`, `E`, `GOLDEN_RATIO`, `bare`, `root`, `climax_pow`, `floor_me`, `ceiling`, `smooth`, `bottom`, `peak`, `edge(v, lo, hi)`, `wave`, `rhythm`, `whim`, `roulette(a, b)`, `pick(list)`
 - **`"std/afterglow"`** (6): `pulse`, `pulse_ms`, `timestamp`, `is_midnight`, `linger(ms)`, `elapsed_ms(start_ms)`
 

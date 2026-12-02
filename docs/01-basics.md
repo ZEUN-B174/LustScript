@@ -42,7 +42,7 @@ foreplay {
   - 함수 호출 괄호 `fn(arg)` 및 인덱스 접근 `arr[0]`
   - 증감 문장 `count harder`, `count gentler`
   - 반환값이 있는 `climax expr` (`climax` 바로 뒤에서 줄을 바꾸면 `dry`를 반환합니다)
-- 반면 `.`을 이용한 **메서드 체이닝은 여러 줄에 걸쳐** 작성할 수 있습니다.
+- 반면 `.`을 이용한 **메서드 체이닝**과 이항 연산자(`+`, `-`, `and`, `or` 등)는 여러 줄에 걸쳐 작성할 수 있습니다. (단, 표현식 문장 바로 다음 줄을 단항 `-expr`로 시작하면 이전 줄과 뺄셈으로 이어지므로 주의하세요.)
 
 ```lustscript
 touch text = "  hello world  "
@@ -58,7 +58,7 @@ touch text = "  hello world  "
 | 키워드 | 의미 | 특징 |
 | --- | --- | --- |
 | `touch` | 가변 변수 (`let`) | 초깃값 생략 시 `dry`로 초기화 |
-| `chastity` | 불변 상수 (`const`) | **선언과 동시에 초기화 필수**, 재할당 시 `ChastityViolationError` |
+| `chastity` | 불변 상수 (`const`) | **선언과 동시에 초기화 필수**, 같은 스코프 재선언·재할당 시 `ChastityViolationError` |
 
 ```lustscript
 foreplay {
@@ -137,6 +137,7 @@ foreplay {
 - **`+`는 암묵적 형변환을 하지 않습니다.** `"점수: " + 10`은 `LustTypeError`가 발생하므로 `10 roleplay_as String`으로 변환해야 합니다.
 - **딕셔너리 `+` 딕셔너리**는 두 딕셔너리를 합친 새 딕셔너리를 반환합니다(오른쪽 키가 우선).
 - **숫자 전용 연산자**(`-`, `*`, `/`, `%`, `<`, `<=`, `>`, `>=`, 단항 `-`)에는 불리언(`hard`, `soft`)을 넣을 수 없습니다.
+- **동등 비교(`==`, `!=`)** 역시 불리언과 숫자를 엄격히 구분합니다(`hard == 1`, `soft == 0`은 모두 `soft`). 반면 정수와 실수는 같은 `Number`로 취급됩니다(`1 == 1.0`은 `hard`).
 - **`and` / `or`**는 Python·JS와 마찬가지로 단락 평가하며, 불리언으로 강제 변환하지 않고 **결정된 피연산자 값 자체**를 반환합니다.
 
 ```lustscript
@@ -157,7 +158,7 @@ foreplay {
 | 대상 타입 | 동작 |
 | --- | --- |
 | `String` | LustScript 표기법 문자열로 변환 (`hard` → `"hard"`, `dry` → `"dry"`) |
-| `Number` | `hard` → `1`, `soft` → `0`, 소수점 포함 문자열 → 실수, 그 외 정수 |
+| `Number` | `hard` → `1`, `soft` → `0`, 숫자 값은 그대로 유지, 문자열은 정수·실수(지수 표기 포함)로 파싱 |
 | `Bool` | Truthiness 규칙에 따라 `hard` 또는 `soft` |
 | `List` | 리스트 → 얕은 복제, 딕셔너리 → 키 리스트, 문자열 → 문자 리스트 |
 
@@ -204,7 +205,7 @@ foreplay {
 | `whimper(*args)` | `stderr` / `dry` | `[whimper] ...` 형식으로 에러 스트림에 출력 (`@gag` 영향 없음) |
 | `whisper(*args)` | `stdout` / `dry` | `[whisper] ...` 디버그 로그 출력 (`--quiet` 실행 시 생략) |
 | `swallow(prompt="")` | `stdin` / `String` | 프롬프트를 보여주고 한 줄 입력받음 |
-| `refractory(ms)` | `dry` | 지정한 밀리초(`ms >= 0`)만큼 현재 스레드 대기 |
+| `refractory(ms)` | `dry` | 지정한 밀리초(`ms >= 0`, 유한한 숫자, 불리언 불가)만큼 현재 스레드 대기 |
 | `depth(target)` | `Number` | 문자열·리스트·딕셔너리의 길이 반환 (`.depth()` 메서드와 동일) |
 
 ```lustscript

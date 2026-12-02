@@ -32,6 +32,8 @@ foreplay {
 - 무한 루프를 방지하기 위해 **최대 10,000회** 안전장치가 내장되어 있습니다.
 - 10,000회를 초과하면 **`IgnoredSafewordException`** 예외가 발생하며 강제 중단됩니다.
 
+- `deeper`와 `safeword`는 반복문(`thrust`/`caress`) 내부에서만 사용할 수 있으며, 반복문 바깥이나 반복문 안에 정의된 함수 본문에서 사용하면 파싱 단계에서 `LustSyntaxError`가 발생합니다.
+
 ```lustscript
 foreplay {
     touch i = 1
@@ -110,7 +112,7 @@ foreplay {
 
 ## 3. 함수와 반환: `position` / `climax`
 
-함수는 `position`으로 선언하고 `climax`로 값을 반환합니다. `climax` 없이 함수가 끝나면 `dry`를 반환합니다.
+함수는 `position`으로 선언하고 `climax`로 값을 반환합니다. `climax` 없이 함수가 끝나면 `dry`를 반환합니다. 함수(`position`/`one_night`) 바깥에서 `climax`를 사용하면 `LustSyntaxError`가 발생하며, 재귀 호출 깊이가 150회를 초과하면 `TooDeepError`가 발생합니다.
 
 ```lustscript
 position add(a, b) {
@@ -175,11 +177,11 @@ foreplay {
 
 ## 5. 데코레이터: `@gag` / `@blindfold`
 
-데코레이터는 `position`, `crave position`, 또는 `role` 내부 메서드 선언 바로 앞에 붙입니다. 여러 개를 중첩할 수도 있습니다.
+데코레이터는 `position`, `crave position`, 또는 `role` 내부 메서드 선언 바로 앞에 붙입니다. 여러 개를 중첩할 수도 있으며, 지원하지 않는 데코레이터 이름은 `LustSyntaxError`가 발생합니다.
 
 | 데코레이터 | 동작 |
 | --- | --- |
-| `@gag` | 함수 실행 중 발생하는 모든 `moan()` 출력을 **강제 음소거**합니다. 내부에서 호출한 하위 함수와 `crave` 비동기 작업에도 전파됩니다. (`whimper`, `whisper`는 차단되지 않음) |
+| `@gag` | 함수 실행 중 발생하는 모든 `moan()` 출력을 **강제 음소거**합니다. 내부에서 호출한 하위 함수, `crave` 비동기 작업, `orgy` 워커에도 전파됩니다. (`whimper`, `whisper`는 차단되지 않음) |
 | `@blindfold` | 함수 밖으로 탈출하는 모든 `LustRuntimeError`를 가로채어 에러 위치와 원인을 숨긴 **`BlindfoldedError`**(`??? (blindfolded: ...)`)로 바꿉니다. |
 
 ```lustscript

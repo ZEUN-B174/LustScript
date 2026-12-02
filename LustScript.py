@@ -28,7 +28,7 @@ LustScript (.ah) Interpreter v2.1 (Full-Immersion Edition)
   (해제된 메모리 접근 시 BarebackSegfault, 미해제 종료 시 StickyLeakWarning)
 - 동시성/동기화: cuffs (tie_up / untie, 데드락 시 TangledBondageError), orgy (스레드 풀)
 - 객체지향/상속: dom role / role / sub, contract / submits_to, obey, master, self,
-  접근 제어자 exposed / intimate / locked (상속 간 locked 필드 완전 격리 지원,
+  접근 제어자 exposed / intimate / locked (상속 간 locked 필드·메서드 완전 격리 지원,
   위반 시 BoundaryViolationError, ContractBreachError, DisobedienceError)
 - 비동기/프라미스: crave position (공용 스레드 풀 기반), kneel expr (단일/리스트 병렬 대기),
   Promise 상태(aching / satisfied / ruined), .then() / .on_ruin() 체이닝
@@ -265,6 +265,21 @@ SINGLE_CHAR_TOKENS = {
 }
 
 
+VALID_DECORATORS = frozenset({"gag", "blindfold"})
+
+
+def _is_ascii_digit(ch: str) -> bool:
+    return "0" <= ch <= "9"
+
+
+def _is_number(val: Any) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool)
+
+
+def _is_int(val: Any) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
 @dataclass(frozen=True)
 class Token:
     kind: str
@@ -277,6 +292,8 @@ class Lexer:
     """LustScript 소스 코드를 토큰 스트림으로 분해합니다."""
 
     def __init__(self, source: str, start_line: int = 1) -> None:
+        if source.startswith("\ufeff"):
+            source = source[1:]
         self.source = source
         self.pos = 0
         self.line = start_line
@@ -492,9 +509,9 @@ class Lexer:
     def _read_number(self, start_line: int, start_col: int) -> Token:
         chars: List[str] = []
         is_float = False
-        while self.pos < self.length and (self._peek().isdigit() or self._peek() == "."):
+        while self.pos < self.length and (_is_ascii_digit(self._peek()) or self._peek() == "."):
             if self._peek() == ".":
-                if is_float or not self._peek(1).isdigit():
+                if is_float or not _is_ascii_digit(self._peek(1)):
                     break
                 is_float = True
             chars.append(self._advance())
@@ -524,7 +541,7 @@ class Lexer:
                 tokens.append(self._read_moan_string(start_line, start_col))
             elif ch in ('"', "'"):
                 tokens.append(self._read_string(ch, start_line, start_col))
-            elif ch.isdigit():
+            elif _is_ascii_digit(ch):
                 tokens.append(self._read_number(start_line, start_col))
             elif ch.isalpha() or ch == "_":
                 tokens.append(self._read_identifier(start_line, start_col))
@@ -936,6 +953,8 @@ class Parser:
     def __init__(self, tokens: List[Token]) -> None:
         self.tokens = tokens
         self.pos = 0
+        self._loop_depth = 0
+        self._func_depth = 0
 
     def _current(self) -> Token:
         return self.tokens[self.pos]
@@ -1021,6 +1040,11 @@ class Parser:
         while True:
             if self._match("AT"):
                 dec_tok = self._expect("IDENT", "데코레이터 이름이 필요합니다.")
+                if dec_tok.value not in VALID_DECORATORS:
+                    raise LustSyntaxError(
+                        f"알 수 없는 데코레이터입니다: '@{dec_tok.value}' (@gag, @blindfold만 지원).",
+                        dec_tok.line,
+                    )
                 decorators.append(dec_tok.value)
             elif self._match("CRAVE"):
                 is_async = True
@@ -1057,9 +1081,19 @@ class Parser:
         if tok.kind == "CARESS":
             return self._parse_caress()
         if tok.kind == "DEEPER":
+            if self._loop_depth <= 0:
+                raise LustSyntaxError(
+                    "'deeper'는 반복문(thrust/caress) 내부에서만 사용할 수 있습니다.",
+                    tok.line,
+                )
             self.pos += 1
             return DeeperStmt(tok.line)
         if tok.kind == "SAFEWORD":
+            if self._loop_depth <= 0:
+                raise LustSyntaxError(
+                    "'safeword'는 반복문(thrust/caress) 내부에서만 사용할 수 있습니다.",
+                    tok.line,
+                )
             self.pos += 1
             return SafewordStmt(tok.line)
         if tok.kind == "POSITION":
@@ -1150,7 +1184,11 @@ class Parser:
     def _parse_thrust(self) -> ThrustStmt:
         tok = self._expect("THRUST", "'thrust'가 필요합니다.")
         cond = self._parse_expression()
-        body = self._parse_block()
+        self._loop_depth += 1
+        try:
+            body = self._parse_block()
+        finally:
+            self._loop_depth -= 1
         return ThrustStmt(cond, body, tok.line)
 
     def _parse_caress(self) -> CaressStmt:
@@ -1161,7 +1199,11 @@ class Parser:
             second_var = self._expect("IDENT", "두 번째 반복 변수 이름이 필요합니다.").value
         self._expect("IN", "'caress' 반복 변수 뒤에 'in'이 필요합니다.")
         iterable = self._parse_expression()
-        body = self._parse_block()
+        self._loop_depth += 1
+        try:
+            body = self._parse_block()
+        finally:
+            self._loop_depth -= 1
         return CaressStmt(first_var, second_var, iterable, body, tok.line)
 
     def _parse_position(self, decorators: List[str]) -> PositionDecl:
@@ -1174,11 +1216,23 @@ class Parser:
             while self._match("COMMA"):
                 params.append(self._expect("IDENT", "매개변수 이름이 필요합니다.").value)
         self._expect("RPAREN", "')'가 필요합니다.")
-        body = self._parse_block()
+        saved_loop_depth = self._loop_depth
+        self._loop_depth = 0
+        self._func_depth += 1
+        try:
+            body = self._parse_block()
+        finally:
+            self._func_depth -= 1
+            self._loop_depth = saved_loop_depth
         return PositionDecl(name_tok.value, params, body, decorators, tok.line)
 
     def _parse_climax(self) -> ClimaxStmt:
         tok = self._expect("CLIMAX", "'climax'가 필요합니다.")
+        if self._func_depth <= 0:
+            raise LustSyntaxError(
+                "'climax'는 함수(position/one_night) 내부에서만 사용할 수 있습니다.",
+                tok.line,
+            )
         if (
             self._check("RBRACE")
             or self._check("EOF")
@@ -1316,7 +1370,13 @@ class Parser:
 
             while True:
                 if self._match("AT"):
-                    decorators.append(self._expect("IDENT", "데코레이터 이름이 필요합니다.").value)
+                    dec_tok = self._expect("IDENT", "데코레이터 이름이 필요합니다.")
+                    if dec_tok.value not in VALID_DECORATORS:
+                        raise LustSyntaxError(
+                            f"알 수 없는 데코레이터입니다: '@{dec_tok.value}' (@gag, @blindfold만 지원).",
+                            dec_tok.line,
+                        )
+                    decorators.append(dec_tok.value)
                 elif self._match("EXPOSED", "INTIMATE", "LOCKED"):
                     if vis_specified:
                         raise LustSyntaxError(
@@ -1564,7 +1624,15 @@ class Parser:
             if self._check("LBRACE"):
                 if self._looks_like_dict_literal():
                     return OneNightExpr(params, self._parse_dict(), False, tok.line)
-                return OneNightExpr(params, self._parse_block(), True, tok.line)
+                saved_loop_depth = self._loop_depth
+                self._loop_depth = 0
+                self._func_depth += 1
+                try:
+                    body = self._parse_block()
+                finally:
+                    self._func_depth -= 1
+                    self._loop_depth = saved_loop_depth
+                return OneNightExpr(params, body, True, tok.line)
             return OneNightExpr(params, self._parse_expression(), False, tok.line)
 
         if self._check("LBRACE"):
@@ -1595,6 +1663,68 @@ class Parser:
 # =============================================================================
 # 5. 런타임 객체 (환경, 가상 힙/포인터, 함수, 모듈, 수갑, 스레드풀, OOP)
 # =============================================================================
+
+def _lust_equal(a: Any, b: Any, _seen: Optional[set[Tuple[int, int]]] = None) -> bool:
+    """Bool(hard/soft)과 Number(1/0)를 엄격히 구분하는 재귀 동등 비교."""
+    if isinstance(a, float) and py_math.isnan(a):
+        return False
+    if isinstance(b, float) and py_math.isnan(b):
+        return False
+    if a is b:
+        return True
+    if isinstance(a, bool) or isinstance(b, bool):
+        return isinstance(a, bool) and isinstance(b, bool) and a is b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return a == b
+    if isinstance(a, list) and isinstance(b, list):
+        if len(a) != len(b):
+            return False
+        pair = (id(a), id(b))
+        seen = set() if _seen is None else _seen
+        if pair in seen:
+            return True
+        seen.add(pair)
+        try:
+            return all(_lust_equal(x, y, seen) for x, y in zip(a, b))
+        finally:
+            seen.discard(pair)
+    if isinstance(a, LustDict) and isinstance(b, LustDict):
+        if len(a) != len(b):
+            return False
+        pair = (id(a), id(b))
+        seen = set() if _seen is None else _seen
+        if pair in seen:
+            return True
+        seen.add(pair)
+        try:
+            for k, v in a.items():
+                if k not in b:
+                    return False
+                if not _lust_equal(v, b[k], seen):
+                    return False
+            return True
+        finally:
+            seen.discard(pair)
+    if isinstance(a, (list, LustDict)) or isinstance(b, (list, LustDict)):
+        return False
+    return bool(a == b)
+
+
+class LustBuiltin:
+    """파이썬 함수/메서드 내부 구현 노출을 막는 LustScript 내장 호출 래퍼."""
+
+    __slots__ = ("name", "fn")
+
+    def __init__(self, name: str, fn: Callable[..., Any]) -> None:
+        self.name = name
+        self.fn = fn
+
+    def __call__(self, *args: Any) -> Any:
+        return self.fn(*args)
+
+    def __repr__(self) -> str:
+        return f"<builtin {self.name}>"
+
 
 class _CollarMixin:
     """리스트/딕셔너리 정조대(collar) 잠금 믹스인."""
@@ -1639,9 +1769,7 @@ class _CollarMixin:
             raise ChastityViolationError("열쇠 없는 영구 정조대(collar)는 절대 풀 수 없습니다.", line)
         if len(args) != 1:
             raise ChastityViolationError("정조대(collar)를 풀려면 올바른 열쇠 1개가 필요합니다.", line)
-        provided = args[0]
-        same_bool_kind = isinstance(provided, bool) == isinstance(self._collar_key, bool)
-        if not same_bool_kind or provided != self._collar_key:
+        if not _lust_equal(args[0], self._collar_key):
             raise ChastityViolationError("정조대(collar) 열쇠가 일치하지 않습니다.", line)
         self._collared = False
         self._has_collar_key = False
@@ -1656,13 +1784,96 @@ class LustList(_CollarMixin, list):
         super().__init__(iterable)
         self._init_collar()
 
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, list):
+            return False
+        return _lust_equal(self, other)
 
-class LustDict(_CollarMixin, dict):
-    """정조대(collar) 잠금을 지원하는 LustScript 딕셔너리."""
+
+class _LustKey:
+    """LustDict 내부 키 래퍼: Bool(hard/soft)과 Number(1/0)의 해시·동등 충돌을 방지합니다."""
+
+    __slots__ = ("value", "_tag")
+
+    def __init__(self, value: Any) -> None:
+        self.value = value
+        if value is None:
+            self._tag = 0
+        elif isinstance(value, bool):
+            self._tag = 1
+        elif isinstance(value, (int, float)):
+            self._tag = 2
+        else:
+            self._tag = 3
+
+    def __hash__(self) -> int:
+        return hash((self._tag, self.value))
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, _LustKey):
+            return self._tag == other._tag and self.value == other.value
+        return False
+
+
+class LustDict(_CollarMixin):
+    """정조대(collar) 잠금과 Bool/Number 키 분리를 지원하는 LustScript 딕셔너리."""
 
     def __init__(self, mapping: Any = ()) -> None:
-        super().__init__(mapping)
         self._init_collar()
+        self._data: Dict[_LustKey, Any] = {}
+        if isinstance(mapping, LustDict):
+            self._data = dict(mapping._data)
+        elif isinstance(mapping, dict):
+            for k, v in mapping.items():
+                self._data[_LustKey(k)] = v
+        else:
+            for k, v in mapping:
+                self._data[_LustKey(k)] = v
+
+    def __len__(self) -> int:
+        return len(self._data)
+
+    def __contains__(self, key: Any) -> bool:
+        return _LustKey(key) in self._data
+
+    def __getitem__(self, key: Any) -> Any:
+        return self._data[_LustKey(key)]
+
+    def __setitem__(self, key: Any, value: Any) -> None:
+        self._data[_LustKey(key)] = value
+
+    def get(self, key: Any, default: Any = None) -> Any:
+        return self._data.get(_LustKey(key), default)
+
+    def pop(self, key: Any) -> Any:
+        return self._data.pop(_LustKey(key))
+
+    def keys(self) -> List[Any]:
+        return [k.value for k in self._data.keys()]
+
+    def values(self) -> List[Any]:
+        return list(self._data.values())
+
+    def items(self) -> List[Tuple[Any, Any]]:
+        return [(k.value, v) for k, v in self._data.items()]
+
+    def update(self, other: Any) -> None:
+        if isinstance(other, LustDict):
+            self._data.update(other._data)
+        elif isinstance(other, dict):
+            for k, v in other.items():
+                self._data[_LustKey(k)] = v
+        else:
+            for k, v in other:
+                self._data[_LustKey(k)] = v
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, LustDict):
+            return False
+        return _lust_equal(self, other)
+
+    def __repr__(self) -> str:
+        return format_lust_value(self)
 
 
 @dataclass
@@ -1679,15 +1890,35 @@ class Environment:
         parent: Optional[Environment] = None,
         bound_instance: Optional[LustInstance] = None,
         bound_class: Optional[LustRole] = None,
+        protected_parent: Optional[Environment] = None,
     ) -> None:
         self.parent = parent
         self.cells: Dict[str, VariableCell] = {}
         self.bound_instance = bound_instance
         self.bound_class = bound_class
+        self.protected_parent = protected_parent
         self._lock = threading.RLock()
 
-    def define(self, name: str, value: Any, is_const: bool = False) -> None:
+    def define(
+        self,
+        name: str,
+        value: Any,
+        is_const: bool = False,
+        line: Optional[int] = None,
+    ) -> None:
+        if self.protected_parent is not None:
+            with self.protected_parent._lock:
+                parent_cell = self.protected_parent.cells.get(name)
+                if parent_cell is not None and parent_cell.is_const:
+                    raise ChastityViolationError(
+                        f"잠겨 있는 상수 '{name}'을(를) 다시 선언하여 덮어쓸 수 없습니다.", line
+                    )
         with self._lock:
+            existing = self.cells.get(name)
+            if existing is not None and existing.is_const:
+                raise ChastityViolationError(
+                    f"잠겨 있는 상수 '{name}'을(를) 다시 선언하여 덮어쓸 수 없습니다.", line
+                )
             self.cells[name] = VariableCell(value=value, is_const=is_const)
 
     def enclosing_class(self) -> Optional[LustRole]:
@@ -1700,37 +1931,64 @@ class Environment:
 
     def resolve_cell(self, name: str, line: Optional[int] = None) -> VariableCell:
         env: Optional[Environment] = self
+        deferred_boundary_err: Optional[BoundaryViolationError] = None
         while env is not None:
             with env._lock:
                 if name in env.cells:
                     return env.cells[name]
             if env.bound_instance is not None:
                 cell = env.bound_instance.resolve_field_cell(
-                    name, env.bound_class, line, optional=True
+                    name, env.bound_class, line, optional=True, ignore_foreign_locked=True
                 )
                 if cell is not None:
                     return cell
+                if deferred_boundary_err is None:
+                    foreign = env.bound_instance._find_any_locked_slot(name)
+                    if foreign is not None:
+                        deferred_boundary_err = BoundaryViolationError(
+                            f"잠겨 있는(locked) 멤버 '{foreign.owner.name}.{name}'에 외부에서 무단 접근했습니다.",
+                            line,
+                        )
             env = env.parent
+        if deferred_boundary_err is not None:
+            raise deferred_boundary_err
         raise LustNameError(f"정의되지 않은 이름입니다: '{name}'", line)
 
     def get(self, name: str, line: Optional[int] = None) -> Any:
         env: Optional[Environment] = self
+        deferred_boundary_err: Optional[BoundaryViolationError] = None
         while env is not None:
             with env._lock:
                 if name in env.cells:
                     return env.cells[name].value
             if env.bound_instance is not None:
                 cell = env.bound_instance.resolve_field_cell(
-                    name, env.bound_class, line, optional=True
+                    name, env.bound_class, line, optional=True, ignore_foreign_locked=True
                 )
                 if cell is not None:
                     return cell.value
                 method = env.bound_instance.lookup_method(
-                    name, env.bound_class, line, optional=True
+                    name, env.bound_class, line, optional=True, ignore_foreign_locked=True
                 )
                 if method is not None:
                     return BoundMethod(env.bound_instance, method)
+                if deferred_boundary_err is None:
+                    foreign_slot = env.bound_instance._find_any_locked_slot(name)
+                    if foreign_slot is not None:
+                        deferred_boundary_err = BoundaryViolationError(
+                            f"잠겨 있는(locked) 멤버 '{foreign_slot.owner.name}.{name}'에 외부에서 무단 접근했습니다.",
+                            line,
+                        )
+                    else:
+                        foreign_method = env.bound_instance._find_any_locked_method(name)
+                        if foreign_method is not None:
+                            deferred_boundary_err = BoundaryViolationError(
+                                f"잠겨 있는(locked) 멤버 '{foreign_method.owner_class.name}.{name}'에 외부에서 무단 접근했습니다.",
+                                line,
+                            )
             env = env.parent
+        if deferred_boundary_err is not None:
+            raise deferred_boundary_err
         raise LustNameError(f"정의되지 않은 이름입니다: '{name}'", line)
 
     def assign(self, name: str, value: Any, line: Optional[int] = None) -> None:
@@ -1869,7 +2127,9 @@ class LustCuffs:
         self._lock = threading.Lock()
         self._owner: Optional[int] = None
 
-    def tie_up(self, timeout: float = 2.0) -> None:
+    def tie_up(self, timeout: Any = 2.0) -> None:
+        if not _is_number(timeout) or timeout < 0 or not py_math.isfinite(timeout):
+            raise LustTypeError("tie_up(timeout)에는 0 이상의 유한한 숫자가 필요합니다.")
         tid = threading.get_ident()
         if self._owner == tid:
             raise TangledBondageError(
@@ -1894,22 +2154,38 @@ class LustCuffs:
 class LustOrgy:
     """스레드 풀(orgy) 래퍼."""
 
-    def __init__(self, workers: int, interpreter: Interpreter) -> None:
-        if not isinstance(workers, int) or workers < 1:
-            raise LustRuntimeError("orgy(n)의 파트너 수는 1 이상의 정수여야 합니다.")
+    def __init__(self, workers: Any, interpreter: Interpreter) -> None:
+        if not _is_int(workers) or workers < 1:
+            raise LustTypeError("orgy(n)의 파트너 수는 1 이상의 정수여야 합니다.")
         self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=workers)
         self._futures: List[concurrent.futures.Future[Any]] = []
         self._interpreter = interpreter
+        self._finished = False
 
     def dispatch(self, fn: Any, *args: Any) -> None:
+        if self._finished:
+            raise LustRuntimeError("이미 finish()로 종료된 orgy 풀에는 작업을 추가할 수 없습니다.")
         if not isinstance(fn, (LustFunction, BoundMethod)):
             raise LustTypeError(
                 "orgy.dispatch()에는 position, one_night 또는 role 메서드를 넘겨야 합니다."
             )
-        future = self._executor.submit(self._interpreter.call_function, fn, list(args), None)
+        parent_gag = self._interpreter._get_gag_depth()
+        arg_list = list(args)
+
+        def runner() -> Any:
+            self._interpreter._reset_tls(gag_depth=parent_gag)
+            try:
+                return self._interpreter.call_function(fn, arg_list, None)
+            finally:
+                self._interpreter._reset_tls()
+
+        future = self._executor.submit(runner)
         self._futures.append(future)
 
     def finish(self) -> LustList:
+        if self._finished:
+            raise LustRuntimeError("이미 finish()로 종료된 orgy 풀입니다.")
+        self._finished = True
         results = LustList()
         try:
             for fut in self._futures:
@@ -1946,6 +2222,41 @@ class LustPromise:
         self._status: str = "aching"
         self._value: Any = None
         self._error: Optional[BaseException] = None
+        self._started: bool = False
+        self._task: Optional[Callable[[int], None]] = None
+        self._future: Optional[concurrent.futures.Future[Any]] = None
+
+    def _schedule(self, runner: Callable[[int], None]) -> None:
+        self._task = runner
+        self._future = self._interpreter._submit_async(self._run_from_pool)
+
+    def _run_from_pool(self) -> None:
+        with self._lock:
+            if self._started:
+                return
+            self._started = True
+            task = self._task
+            self._task = None
+        if task is not None:
+            task(0)
+
+    def _try_run_inline(self) -> bool:
+        with self._lock:
+            if self._started or self._task is None:
+                return False
+            self._started = True
+            task = self._task
+            self._task = None
+            fut = self._future
+        if fut is not None:
+            fut.cancel()
+        snap = self._interpreter._snapshot_tls()
+        base_call_depth = snap[3]
+        try:
+            task(base_call_depth)
+        finally:
+            self._interpreter._restore_tls(snap)
+        return True
 
     @property
     def status(self) -> str:
@@ -1978,6 +2289,8 @@ class LustPromise:
             self._event.set()
 
     def await_result(self, line: Optional[int] = None) -> Any:
+        if not self._event.is_set() and self._interpreter._in_async_pool_thread():
+            self._try_run_inline()
         self._event.wait()
         with self._lock:
             if self._status == "satisfied":
@@ -1991,8 +2304,16 @@ class LustPromise:
         chained = LustPromise(name=f"{self.name}.then", interpreter=self._interpreter)
         parent_gag = self._interpreter._get_gag_depth()
 
-        def runner() -> None:
-            self._interpreter._reset_tls(gag_depth=parent_gag)
+        def runner(base_call_depth: int = 0) -> None:
+            next_depth = base_call_depth + 1
+            if next_depth > self._interpreter.MAX_CALL_DEPTH:
+                chained._ruin(
+                    TooDeepError(
+                        f"비동기 체이닝 깊이가 한도({self._interpreter.MAX_CALL_DEPTH}회)를 초과했습니다."
+                    )
+                )
+                return
+            self._interpreter._reset_tls(gag_depth=parent_gag, call_depth=next_depth)
             try:
                 val = self.await_result()
                 res = self._interpreter.call_function(callback, [val], None)
@@ -2006,15 +2327,23 @@ class LustPromise:
             finally:
                 self._interpreter._reset_tls()
 
-        self._interpreter._submit_async(runner)
+        chained._schedule(runner)
         return chained
 
     def on_ruin(self, callback: Any) -> LustPromise:
         chained = LustPromise(name=f"{self.name}.on_ruin", interpreter=self._interpreter)
         parent_gag = self._interpreter._get_gag_depth()
 
-        def runner() -> None:
-            self._interpreter._reset_tls(gag_depth=parent_gag)
+        def runner(base_call_depth: int = 0) -> None:
+            next_depth = base_call_depth + 1
+            if next_depth > self._interpreter.MAX_CALL_DEPTH:
+                chained._ruin(
+                    TooDeepError(
+                        f"비동기 체이닝 깊이가 한도({self._interpreter.MAX_CALL_DEPTH}회)를 초과했습니다."
+                    )
+                )
+                return
+            self._interpreter._reset_tls(gag_depth=parent_gag, call_depth=next_depth)
             try:
                 val = self.await_result()
                 chained._satisfy(val)
@@ -2033,7 +2362,7 @@ class LustPromise:
             finally:
                 self._interpreter._reset_tls()
 
-        self._interpreter._submit_async(runner)
+        chained._schedule(runner)
         return chained
 
     def __repr__(self) -> str:
@@ -2196,15 +2525,23 @@ class LustInstance:
                 return slot
         return None
 
+    def _find_any_locked_method(self, name: str) -> Optional[RoleMethod]:
+        for owner in reversed(self.role.lineage()):
+            method = owner.methods.get(name)
+            if method is not None and method.visibility == "locked":
+                return method
+        return None
+
     def resolve_field_cell(
         self,
         name: str,
         caller_class: Optional[LustRole],
         line: Optional[int] = None,
         optional: bool = False,
+        ignore_foreign_locked: bool = False,
     ) -> Optional[VariableCell]:
         # 1) 호출자 클래스 자신의 locked 필드가 최우선 (이름 충돌 완전 격리)
-        if caller_class is not None:
+        if caller_class is not None and self.role.is_sub_of(caller_class):
             own_locked = self.locked_fields.get((caller_class, name))
             if own_locked is not None:
                 return own_locked.cell
@@ -2216,9 +2553,10 @@ class LustInstance:
             return slot.cell
 
         # 3) 다른 클래스(상위 dom 등) 소유의 locked 필드 접근 시도 -> 경계 위반 에러
-        foreign_locked = self._find_any_locked_slot(name)
-        if foreign_locked is not None:
-            self._check_access(name, "locked", foreign_locked.owner, caller_class, line)
+        if not ignore_foreign_locked:
+            foreign_locked = self._find_any_locked_slot(name)
+            if foreign_locked is not None:
+                self._check_access(name, "locked", foreign_locked.owner, caller_class, line)
 
         if optional:
             return None
@@ -2232,16 +2570,37 @@ class LustInstance:
         caller_class: Optional[LustRole],
         line: Optional[int] = None,
         optional: bool = False,
+        ignore_foreign_locked: bool = False,
     ) -> Optional[RoleMethod]:
-        method = self.role.find_method(name)
-        if method is None:
-            if optional:
-                return None
-            raise LustRuntimeError(
-                f"'{self.role.name}' 인스턴스에 메서드 '{name}'가 없습니다.", line
-            )
-        self._check_access(name, method.visibility, method.owner_class, caller_class, line)
-        return method
+        # 1) 호출자 클래스 자신의 locked 메서드가 최우선 (비가상 완전 격리)
+        if caller_class is not None and self.role.is_sub_of(caller_class):
+            own_method = caller_class.methods.get(name)
+            if own_method is not None and own_method.visibility == "locked":
+                return own_method
+
+        # 2) 상속 계층의 exposed / intimate 메서드 가상 탐색 (타 클래스 locked 건너뜀)
+        cur: Optional[LustRole] = self.role
+        foreign_locked: Optional[RoleMethod] = None
+        while cur is not None:
+            m = cur.methods.get(name)
+            if m is not None:
+                if m.visibility == "locked":
+                    if foreign_locked is None:
+                        foreign_locked = m
+                else:
+                    self._check_access(name, m.visibility, m.owner_class, caller_class, line)
+                    return m
+            cur = cur.parent
+
+        # 3) 다른 클래스 소유의 locked 메서드 접근 시도 -> 경계 위반 에러
+        if not ignore_foreign_locked and foreign_locked is not None:
+            self._check_access(name, "locked", foreign_locked.owner_class, caller_class, line)
+
+        if optional:
+            return None
+        raise LustRuntimeError(
+            f"'{self.role.name}' 인스턴스에 메서드 '{name}'가 없습니다.", line
+        )
 
     def get_attr(
         self, name: str, caller_class: Optional[LustRole], line: Optional[int] = None
@@ -2293,7 +2652,7 @@ class LustInstance:
 # 6. 인터프리터 실행 엔진 (Evaluator)
 # =============================================================================
 
-def format_lust_value(value: Any) -> str:
+def format_lust_value(value: Any, _seen: Optional[set[int]] = None) -> str:
     if value is True:
         return "hard"
     if value is False:
@@ -2301,13 +2660,29 @@ def format_lust_value(value: Any) -> str:
     if value is None:
         return "dry"
     if isinstance(value, list):
-        return "[" + ", ".join(format_lust_value(v) for v in value) + "]"
-    if isinstance(value, dict):
-        items = [
-            f"{repr(k) if isinstance(k, str) else format_lust_value(k)}: {format_lust_value(v)}"
-            for k, v in value.items()
-        ]
-        return "{" + ", ".join(items) + "}"
+        seen = set() if _seen is None else _seen
+        obj_id = id(value)
+        if obj_id in seen:
+            return "[...]"
+        seen.add(obj_id)
+        try:
+            return "[" + ", ".join(format_lust_value(v, seen) for v in value) + "]"
+        finally:
+            seen.discard(obj_id)
+    if isinstance(value, (LustDict, dict)):
+        seen = set() if _seen is None else _seen
+        obj_id = id(value)
+        if obj_id in seen:
+            return "{...}"
+        seen.add(obj_id)
+        try:
+            items = [
+                f"{repr(k) if isinstance(k, str) else format_lust_value(k, seen)}: {format_lust_value(v, seen)}"
+                for k, v in value.items()
+            ]
+            return "{" + ", ".join(items) + "}"
+        finally:
+            seen.discard(obj_id)
     return str(value)
 
 
@@ -2316,7 +2691,7 @@ def is_truthy(value: Any) -> bool:
         return False
     if isinstance(value, (int, float)) and value == 0:
         return False
-    if isinstance(value, (str, list, dict)) and len(value) == 0:
+    if isinstance(value, (str, list, LustDict, dict)) and len(value) == 0:
         return False
     return True
 
@@ -2334,11 +2709,15 @@ class Interpreter:
 
     MAX_THRUST_ITERATIONS = 10_000
     MAX_RANGE_SIZE = 100_000
+    MAX_CALL_DEPTH = 150
 
     def __init__(self, debug: bool = True, async_workers: int = 64) -> None:
         self.debug = debug
         self.heap = VirtualHeap()
-        self.global_env = Environment()
+        self.builtins_env = Environment()
+        self.global_env = Environment(
+            parent=self.builtins_env, protected_parent=self.builtins_env
+        )
         self._io_lock = threading.Lock()
         self._module_lock = threading.RLock()
         self._tls = threading.local()
@@ -2351,19 +2730,43 @@ class Interpreter:
         self._register_builtins()
         self._register_std_modules()
 
-    def _reset_tls(self, gag_depth: int = 0) -> None:
+    def _reset_tls(self, gag_depth: int = 0, call_depth: int = 0) -> None:
         self._tls.gag_depth = gag_depth
         self._tls.raw_depth = 0
         self._tls.class_stack = []
+        self._tls.call_depth = call_depth
 
-    def _submit_async(self, fn: Callable[[], None]) -> None:
-        self._async_pool.submit(fn)
+    def _snapshot_tls(self) -> Tuple[int, int, List[Optional[LustRole]], int]:
+        return (
+            self._get_gag_depth(),
+            self._get_raw_depth(),
+            list(self._get_class_stack()),
+            self._get_call_depth(),
+        )
+
+    def _restore_tls(
+        self, snapshot: Tuple[int, int, List[Optional[LustRole]], int]
+    ) -> None:
+        gag, raw, cls_stack, call_depth = snapshot
+        self._tls.gag_depth = gag
+        self._tls.raw_depth = raw
+        self._tls.class_stack = cls_stack
+        self._tls.call_depth = call_depth
+
+    def _in_async_pool_thread(self) -> bool:
+        return threading.current_thread().name.startswith("lust-async")
+
+    def _submit_async(self, fn: Callable[[], None]) -> concurrent.futures.Future[Any]:
+        return self._async_pool.submit(fn)
 
     def _get_gag_depth(self) -> int:
         return getattr(self._tls, "gag_depth", 0)
 
     def _get_raw_depth(self) -> int:
         return getattr(self._tls, "raw_depth", 0)
+
+    def _get_call_depth(self) -> int:
+        return getattr(self._tls, "call_depth", 0)
 
     def _get_class_stack(self) -> List[Optional[LustRole]]:
         stack = getattr(self._tls, "class_stack", None)
@@ -2414,8 +2817,8 @@ class Interpreter:
                 return input(format_lust_value(prompt) if prompt else "")
 
         def builtin_refractory(ms: Any) -> None:
-            if not isinstance(ms, (int, float)) or ms < 0:
-                raise LustTypeError("refractory(ms)에는 0 이상의 밀리초 숫자가 필요합니다.")
+            if not _is_number(ms) or ms < 0 or not py_math.isfinite(ms):
+                raise LustTypeError("refractory(ms)에는 0 이상의 유한한 밀리초 숫자가 필요합니다.")
             time.sleep(ms / 1000.0)
 
         def builtin_stretch(initial_val: Any = None) -> HeapPointer:
@@ -2434,11 +2837,11 @@ class Interpreter:
         def builtin_cuffs() -> LustCuffs:
             return LustCuffs()
 
-        def builtin_orgy(workers: int = 2) -> LustOrgy:
+        def builtin_orgy(workers: Any = 2) -> LustOrgy:
             return LustOrgy(workers, self)
 
         def builtin_depth(target: Any) -> int:
-            if isinstance(target, (str, list, dict)):
+            if isinstance(target, (str, list, LustDict, dict)):
                 return len(target)
             raise LustTypeError("depth()는 문자열, 리스트, 딕셔너리에만 사용할 수 있습니다.")
 
@@ -2456,9 +2859,109 @@ class Interpreter:
             "depth": builtin_depth,
         }
         for name, fn in builtins.items():
-            self.global_env.define(name, fn, is_const=True)
+            self.builtins_env.define(name, LustBuiltin(name, fn), is_const=True)
 
     def _register_std_modules(self) -> None:
+        def _require_num(val: Any, fn_name: str) -> Any:
+            if not _is_number(val):
+                raise LustTypeError(f"{fn_name}에는 숫자만 전달할 수 있습니다.")
+            return val
+
+        def pleasure_bare(x: Any) -> Any:
+            return abs(_require_num(x, "bare()"))
+
+        def pleasure_root(x: Any) -> float:
+            val = _require_num(x, "root()")
+            if val < 0:
+                raise LustRuntimeError("root()에 음수를 전달할 수 없습니다.")
+            return py_math.sqrt(val)
+
+        def pleasure_pow(x: Any, y: Any) -> float:
+            bx = _require_num(x, "climax_pow()")
+            by = _require_num(y, "climax_pow()")
+            try:
+                return py_math.pow(bx, by)
+            except (ValueError, OverflowError) as err:
+                raise LustRuntimeError(f"climax_pow() 계산 오류: {err}")
+
+        def pleasure_floor(x: Any) -> int:
+            val = _require_num(x, "floor_me()")
+            try:
+                return py_math.floor(val)
+            except (ValueError, OverflowError) as err:
+                raise LustRuntimeError(f"floor_me() 계산 오류: {err}")
+
+        def pleasure_ceil(x: Any) -> int:
+            val = _require_num(x, "ceiling()")
+            try:
+                return py_math.ceil(val)
+            except (ValueError, OverflowError) as err:
+                raise LustRuntimeError(f"ceiling() 계산 오류: {err}")
+
+        def pleasure_smooth(x: Any, *rest: Any) -> Any:
+            val = _require_num(x, "smooth()")
+            if not rest:
+                try:
+                    return round(val)
+                except (ValueError, OverflowError) as err:
+                    raise LustRuntimeError(f"smooth() 계산 오류: {err}")
+            if len(rest) == 1:
+                nd = rest[0]
+                if not _is_int(nd):
+                    raise LustTypeError("smooth()의 자릿수 인자는 정수여야 합니다.")
+                return round(val, nd)
+            raise LustTypeError("smooth()는 최대 2개의 인자만 받을 수 있습니다.")
+
+        def pleasure_bottom(*args: Any) -> Any:
+            if not args:
+                raise LustTypeError("bottom()에는 최소 1개의 숫자가 필요합니다.")
+            if len(args) == 1 and isinstance(args[0], list):
+                seq = args[0]
+                if not seq:
+                    raise DryPullOutError("비어 있는 리스트에서는 bottom()을 구할 수 없습니다.")
+                for item in seq:
+                    _require_num(item, "bottom()")
+                return min(seq)
+            for item in args:
+                _require_num(item, "bottom()")
+            return min(args)
+
+        def pleasure_peak(*args: Any) -> Any:
+            if not args:
+                raise LustTypeError("peak()에는 최소 1개의 숫자가 필요합니다.")
+            if len(args) == 1 and isinstance(args[0], list):
+                seq = args[0]
+                if not seq:
+                    raise DryPullOutError("비어 있는 리스트에서는 peak()을 구할 수 없습니다.")
+                for item in seq:
+                    _require_num(item, "peak()")
+                return max(seq)
+            for item in args:
+                _require_num(item, "peak()")
+            return max(args)
+
+        def pleasure_edge(v: Any, lo: Any, hi: Any) -> Any:
+            _require_num(v, "edge()")
+            _require_num(lo, "edge()")
+            _require_num(hi, "edge()")
+            return max(lo, min(hi, v))
+
+        def pleasure_wave(x: Any) -> float:
+            return py_math.sin(_require_num(x, "wave()"))
+
+        def pleasure_rhythm(x: Any) -> float:
+            return py_math.cos(_require_num(x, "rhythm()"))
+
+        def pleasure_whim() -> float:
+            return py_random.random()
+
+        def pleasure_roulette(a: Any, b: Any) -> int:
+            if not _is_int(a) or not _is_int(b):
+                raise LustTypeError("roulette(a, b)에는 정수 2개가 필요합니다.")
+            if a > b:
+                raise LustRuntimeError("roulette(a, b)의 시작값은 끝값보다 클 수 없습니다.")
+            return py_random.randint(a, b)
+
         def pleasure_pick(seq: Any) -> Any:
             if not isinstance(seq, list):
                 raise LustTypeError("pick()에는 리스트를 넘겨야 합니다.")
@@ -2467,9 +2970,14 @@ class Interpreter:
             return py_random.choice(seq)
 
         def afterglow_linger(ms: Any) -> None:
-            if isinstance(ms, bool) or not isinstance(ms, (int, float)) or ms < 0:
-                raise LustTypeError("linger(ms)에는 0 이상의 밀리초 숫자가 필요합니다.")
+            if not _is_number(ms) or ms < 0 or not py_math.isfinite(ms):
+                raise LustTypeError("linger(ms)에는 0 이상의 유한한 밀리초 숫자가 필요합니다.")
             time.sleep(ms / 1000.0)
+
+        def afterglow_elapsed_ms(start_ms: Any) -> Any:
+            if not _is_number(start_ms):
+                raise LustTypeError("elapsed_ms(start_ms)에는 숫자가 필요합니다.")
+            return int(time.time() * 1000) - start_ms
 
         self._module_cache["std/pleasure"] = LustModule(
             name="pleasure",
@@ -2478,34 +2986,38 @@ class Interpreter:
                 "PI": py_math.pi,
                 "E": py_math.e,
                 "GOLDEN_RATIO": (1.0 + py_math.sqrt(5.0)) / 2.0,
-                "bare": abs,
-                "root": py_math.sqrt,
-                "climax_pow": py_math.pow,
-                "floor_me": py_math.floor,
-                "ceiling": py_math.ceil,
-                "smooth": round,
-                "bottom": min,
-                "peak": max,
-                "edge": lambda v, lo, hi: max(lo, min(hi, v)),
-                "wave": py_math.sin,
-                "rhythm": py_math.cos,
-                "whim": py_random.random,
-                "roulette": py_random.randint,
-                "pick": pleasure_pick,
+                "bare": LustBuiltin("pleasure.bare", pleasure_bare),
+                "root": LustBuiltin("pleasure.root", pleasure_root),
+                "climax_pow": LustBuiltin("pleasure.climax_pow", pleasure_pow),
+                "floor_me": LustBuiltin("pleasure.floor_me", pleasure_floor),
+                "ceiling": LustBuiltin("pleasure.ceiling", pleasure_ceil),
+                "smooth": LustBuiltin("pleasure.smooth", pleasure_smooth),
+                "bottom": LustBuiltin("pleasure.bottom", pleasure_bottom),
+                "peak": LustBuiltin("pleasure.peak", pleasure_peak),
+                "edge": LustBuiltin("pleasure.edge", pleasure_edge),
+                "wave": LustBuiltin("pleasure.wave", pleasure_wave),
+                "rhythm": LustBuiltin("pleasure.rhythm", pleasure_rhythm),
+                "whim": LustBuiltin("pleasure.whim", pleasure_whim),
+                "roulette": LustBuiltin("pleasure.roulette", pleasure_roulette),
+                "pick": LustBuiltin("pleasure.pick", pleasure_pick),
             },
         )
         self._module_cache["std/afterglow"] = LustModule(
             name="afterglow",
             source="<std/afterglow>",
             exports={
-                "pulse": time.time,
-                "pulse_ms": lambda: int(time.time() * 1000),
-                "timestamp": lambda: datetime.datetime.now().isoformat(timespec="seconds"),
-                "is_midnight": lambda: (
-                    datetime.datetime.now().hour >= 22 or datetime.datetime.now().hour < 5
+                "pulse": LustBuiltin("afterglow.pulse", time.time),
+                "pulse_ms": LustBuiltin("afterglow.pulse_ms", lambda: int(time.time() * 1000)),
+                "timestamp": LustBuiltin(
+                    "afterglow.timestamp",
+                    lambda: datetime.datetime.now().isoformat(timespec="seconds"),
                 ),
-                "linger": afterglow_linger,
-                "elapsed_ms": lambda start_ms: int(time.time() * 1000) - start_ms,
+                "is_midnight": LustBuiltin(
+                    "afterglow.is_midnight",
+                    lambda: datetime.datetime.now().hour >= 22 or datetime.datetime.now().hour < 5,
+                ),
+                "linger": LustBuiltin("afterglow.linger", afterglow_linger),
+                "elapsed_ms": LustBuiltin("afterglow.elapsed_ms", afterglow_elapsed_ms),
             },
         )
 
@@ -2516,13 +3028,14 @@ class Interpreter:
                 if isinstance(obj, LustList):
                     obj.ensure_uncollared(line)
 
+            fn: Optional[Callable[..., Any]] = None
             if attr == "slide_in":
                 def _slide_in(*items: Any) -> int:
                     _check_list_collar()
                     obj.extend(items)
                     return len(obj)
-                return _slide_in
-            if attr == "pull_out":
+                fn = _slide_in
+            elif attr == "pull_out":
                 def _pull_out(*args: Any) -> Any:
                     _check_list_collar()
                     if not obj:
@@ -2531,7 +3044,7 @@ class Interpreter:
                         )
                     if not args:
                         return obj.pop()
-                    if len(args) == 1 and isinstance(args[0], int) and not isinstance(args[0], bool):
+                    if len(args) == 1 and _is_int(args[0]):
                         idx = args[0]
                         try:
                             return obj.pop(idx)
@@ -2541,53 +3054,53 @@ class Interpreter:
                                 line,
                             )
                     raise LustTypeError("pull_out()의 인자는 생략하거나 정수 인덱스 1개여야 합니다.", line)
-                return _pull_out
-            if attr == "dress_up":
-                return lambda fn: LustList(self.call_function(fn, [x], line) for x in obj)
-            if attr == "seduce":
-                return lambda fn: LustList(
-                    x for x in obj if is_truthy(self.call_function(fn, [x], line))
+                fn = _pull_out
+            elif attr == "dress_up":
+                fn = lambda f: LustList(self.call_function(f, [x], line) for x in obj)
+            elif attr == "seduce":
+                fn = lambda f: LustList(
+                    x for x in obj if is_truthy(self.call_function(f, [x], line))
                 )
-            if attr == "climax_into":
-                def _climax_into(fn: Any, initial: Any) -> Any:
+            elif attr == "climax_into":
+                def _climax_into(f: Any, initial: Any) -> Any:
                     acc = initial
                     for x in obj:
-                        acc = self.call_function(fn, [acc, x], line)
+                        acc = self.call_function(f, [acc, x], line)
                     return acc
-                return _climax_into
-            if attr == "stroke":
-                def _stroke(fn: Any) -> None:
+                fn = _climax_into
+            elif attr == "stroke":
+                def _stroke(f: Any) -> None:
                     for x in obj:
-                        self.call_function(fn, [x], line)
-                return _stroke
-            if attr == "holds":
-                return lambda item: item in obj
-            if attr == "spot":
+                        self.call_function(f, [x], line)
+                fn = _stroke
+            elif attr == "holds":
+                fn = lambda item: any(_lust_equal(x, item) for x in obj)
+            elif attr == "spot":
                 def _spot(item: Any) -> int:
-                    try:
-                        return obj.index(item)
-                    except ValueError:
-                        return -1
-                return _spot
-            if attr == "tie_together":
-                return lambda sep=", ": str(sep).join(format_lust_value(x) for x in obj)
-            if attr == "peel":
+                    for i, x in enumerate(obj):
+                        if _lust_equal(x, item):
+                            return i
+                    return -1
+                fn = _spot
+            elif attr == "tie_together":
+                fn = lambda sep=", ": format_lust_value(sep).join(format_lust_value(x) for x in obj)
+            elif attr == "peel":
                 def _peel(start: Any = 0, end: Any = None) -> LustList:
-                    if isinstance(start, bool) or not isinstance(start, int):
+                    if not _is_int(start):
                         raise LustTypeError("peel()의 시작 인덱스는 정수여야 합니다.", line)
-                    if end is not None and (isinstance(end, bool) or not isinstance(end, int)):
+                    if end is not None and not _is_int(end):
                         raise LustTypeError("peel()의 끝 인덱스는 정수이거나 dry여야 합니다.", line)
                     return LustList(obj[start:end])
-                return _peel
-            if attr == "flip":
+                fn = _peel
+            elif attr == "flip":
                 def _flip() -> Any:
                     _check_list_collar()
                     obj.reverse()
                     return obj
-                return _flip
-            if attr == "edge":
+                fn = _flip
+            elif attr == "edge":
                 def _edge(count: Any = 1) -> LustList:
-                    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+                    if not _is_int(count) or count < 0:
                         raise LustTypeError("edge()에는 0 이상의 정수가 필요합니다.", line)
                     if not obj:
                         raise DryPullOutError("비어 있는 리스트는 에징(edge)할 수 없습니다.", line)
@@ -2596,134 +3109,161 @@ class Interpreter:
                     if count >= len(obj):
                         return LustList()
                     return LustList(obj[:-count])
-                return _edge
-            if attr == "collar":
+                fn = _edge
+            elif attr == "collar":
                 def _collar(*args: Any) -> Any:
                     if not isinstance(obj, LustList):
                         raise LustRuntimeError("정조대(collar)를 채울 수 없는 리스트입니다.", line)
                     return obj.apply_collar(args, line)
-                return _collar
-            if attr == "uncollar":
+                fn = _collar
+            elif attr == "uncollar":
                 def _uncollar(*args: Any) -> Any:
                     if not isinstance(obj, LustList):
                         raise LustRuntimeError("정조대(collar)를 풀 수 없는 리스트입니다.", line)
                     return obj.release_collar(args, line)
-                return _uncollar
-            if attr == "is_collared":
-                return lambda: bool(isinstance(obj, LustList) and obj._collared)
-            if attr == "spoil":
-                return lambda: LustList(obj)
-            if attr == "depth":
-                return lambda: len(obj)
+                fn = _uncollar
+            elif attr == "is_collared":
+                fn = lambda: bool(isinstance(obj, LustList) and obj._collared)
+            elif attr == "spoil":
+                fn = lambda: LustList(obj)
+            elif attr == "depth":
+                fn = lambda: len(obj)
 
-        if isinstance(obj, dict):
+            if fn is not None:
+                return LustBuiltin(f"List.{attr}", fn)
+
+        if isinstance(obj, (LustDict, dict)):
             def _check_dict_collar() -> None:
                 if isinstance(obj, LustDict):
                     obj.ensure_uncollared(line)
 
+            fn = None
             if attr == "kinks":
-                return lambda: LustList(obj.keys())
-            if attr == "desires":
-                return lambda: LustList(obj.values())
-            if attr == "pairs":
-                return lambda: LustList(LustList([k, v]) for k, v in obj.items())
-            if attr == "into":
-                return lambda k: ensure_dict_key(k, line) in obj
-            if attr == "peek":
-                return lambda k, default=None: obj.get(ensure_dict_key(k, line), default)
-            if attr == "unfasten":
+                fn = lambda: LustList(obj.keys())
+            elif attr == "desires":
+                fn = lambda: LustList(obj.values())
+            elif attr == "pairs":
+                fn = lambda: LustList(LustList([k, v]) for k, v in obj.items())
+            elif attr == "into":
+                fn = lambda k: ensure_dict_key(k, line) in obj
+            elif attr == "peek":
+                fn = lambda k, default=None: obj.get(ensure_dict_key(k, line), default)
+            elif attr == "unfasten":
                 def _unfasten(k: Any) -> Any:
                     _check_dict_collar()
                     key = ensure_dict_key(k, line)
                     if key not in obj:
                         raise HardLimitError(
-                            f"존재하지 않는 키 '{key}' — 하드 리밋에 손을 댔습니다.", line
+                            f"존재하지 않는 키 '{format_lust_value(key)}' — 하드 리밋에 손을 댔습니다.",
+                            line,
                         )
                     return obj.pop(key)
-                return _unfasten
-            if attr == "entangle":
+                fn = _unfasten
+            elif attr == "entangle":
                 def _entangle(other: Any) -> LustDict:
-                    if not isinstance(other, dict):
+                    if not isinstance(other, (LustDict, dict)):
                         raise LustTypeError("entangle()에는 딕셔너리를 넘겨야 합니다.", line)
-                    return LustDict({**obj, **other})
-                return _entangle
-            if attr == "dominate":
+                    merged = LustDict(obj)
+                    merged.update(other)
+                    return merged
+                fn = _entangle
+            elif attr == "dominate":
                 def _dominate(other: Any) -> Any:
                     _check_dict_collar()
-                    if not isinstance(other, dict):
+                    if not isinstance(other, (LustDict, dict)):
                         raise LustTypeError("dominate()에는 딕셔너리를 넘겨야 합니다.", line)
                     obj.update(other)
                     return obj
-                return _dominate
-            if attr == "confess":
-                def _confess(fn: Any) -> LustDict:
-                    return LustDict(
-                        {
-                            k: v
-                            for k, v in obj.items()
-                            if is_truthy(self.call_function(fn, [k, v], line))
-                        }
-                    )
-                return _confess
-            if attr == "collar":
+                fn = _dominate
+            elif attr == "confess":
+                def _confess(f: Any) -> LustDict:
+                    filtered = LustDict()
+                    for k, v in obj.items():
+                        if is_truthy(self.call_function(f, [k, v], line)):
+                            filtered[k] = v
+                    return filtered
+                fn = _confess
+            elif attr == "collar":
                 def _collar(*args: Any) -> Any:
                     if not isinstance(obj, LustDict):
                         raise LustRuntimeError("정조대(collar)를 채울 수 없는 딕셔너리입니다.", line)
                     return obj.apply_collar(args, line)
-                return _collar
-            if attr == "uncollar":
+                fn = _collar
+            elif attr == "uncollar":
                 def _uncollar(*args: Any) -> Any:
                     if not isinstance(obj, LustDict):
                         raise LustRuntimeError("정조대(collar)를 풀 수 없는 딕셔너리입니다.", line)
                     return obj.release_collar(args, line)
-                return _uncollar
-            if attr == "is_collared":
-                return lambda: bool(isinstance(obj, LustDict) and obj._collared)
-            if attr == "spoil":
-                return lambda: LustDict(obj)
-            if attr == "depth":
-                return lambda: len(obj)
+                fn = _uncollar
+            elif attr == "is_collared":
+                fn = lambda: bool(isinstance(obj, LustDict) and obj._collared)
+            elif attr == "spoil":
+                fn = lambda: LustDict(obj)
+            elif attr == "depth":
+                fn = lambda: len(obj)
+
+            if fn is not None:
+                return LustBuiltin(f"Dict.{attr}", fn)
 
         if isinstance(obj, str):
+            fn = None
             if attr == "scream":
-                return obj.upper
-            if attr == "purr":
-                return obj.lower
-            if attr == "undress":
-                return lambda chars=None: obj.strip(None if chars is None else str(chars))
-            if attr == "tear":
-                return lambda sep=None: LustList(obj.split(None if sep is None else str(sep)))
-            if attr == "roleplay":
-                return lambda old, new: obj.replace(str(old), str(new))
-            if attr == "hides":
-                return lambda sub: str(sub) in obj
-            if attr == "foreplays_with":
-                return lambda prefix: obj.startswith(str(prefix))
-            if attr == "finishes_with":
-                return lambda suffix: obj.endswith(str(suffix))
-            if attr == "peel":
+                fn = obj.upper
+            elif attr == "purr":
+                fn = obj.lower
+            elif attr == "undress":
+                fn = lambda chars=None: obj.strip(
+                    None if chars is None else format_lust_value(chars)
+                )
+            elif attr == "tear":
+                def _tear(sep: Any = None) -> LustList:
+                    if sep is None:
+                        return LustList(obj.split())
+                    sep_str = format_lust_value(sep)
+                    if sep_str == "":
+                        raise LustRuntimeError("tear()의 구분자는 빈 문자열일 수 없습니다.", line)
+                    return LustList(obj.split(sep_str))
+                fn = _tear
+            elif attr == "roleplay":
+                fn = lambda old, new: obj.replace(
+                    format_lust_value(old), format_lust_value(new)
+                )
+            elif attr == "hides":
+                fn = lambda sub: format_lust_value(sub) in obj
+            elif attr == "foreplays_with":
+                fn = lambda prefix: obj.startswith(format_lust_value(prefix))
+            elif attr == "finishes_with":
+                fn = lambda suffix: obj.endswith(format_lust_value(suffix))
+            elif attr == "peel":
                 def _str_peel(start: Any = 0, end: Any = None) -> str:
-                    if isinstance(start, bool) or not isinstance(start, int):
+                    if not _is_int(start):
                         raise LustTypeError("peel()의 시작 인덱스는 정수여야 합니다.", line)
-                    if end is not None and (isinstance(end, bool) or not isinstance(end, int)):
+                    if end is not None and not _is_int(end):
                         raise LustTypeError("peel()의 끝 인덱스는 정수이거나 dry여야 합니다.", line)
                     return obj[start:end]
-                return _str_peel
-            if attr == "gag_text":
-                return lambda mask="*": "".join(ch if ch.isspace() else str(mask) for ch in obj)
-            if attr == "tease_repeat":
+                fn = _str_peel
+            elif attr == "gag_text":
+                fn = lambda mask="*": "".join(
+                    ch if ch.isspace() else format_lust_value(mask) for ch in obj
+                )
+            elif attr == "tease_repeat":
                 def _tease_repeat(n: Any) -> str:
-                    if isinstance(n, bool) or not isinstance(n, int) or n < 0:
+                    if not _is_int(n) or n < 0:
                         raise LustTypeError("tease_repeat()에는 0 이상의 정수가 필요합니다.", line)
                     return obj * n
-                return _tease_repeat
-            if attr == "depth":
-                return lambda: len(obj)
+                fn = _tease_repeat
+            elif attr == "depth":
+                fn = lambda: len(obj)
+
+            if fn is not None:
+                return LustBuiltin(f"String.{attr}", fn)
 
         return None
 
     def _load_module(self, raw_path: str, line: int) -> LustModule:
         with self._module_lock:
+            if not raw_path or not raw_path.strip():
+                raise ModuleInviteError("모듈 경로가 비어 있습니다.", line)
             if raw_path in self._module_cache:
                 return self._module_cache[raw_path]
 
@@ -2731,9 +3271,9 @@ class Interpreter:
             candidate = Path(raw_path)
             if not candidate.is_absolute():
                 candidate = base_dir / candidate
-            if not candidate.exists() and candidate.suffix != ".ah":
-                with_ext = candidate.with_suffix(".ah")
-                if with_ext.exists():
+            if not candidate.is_file() and candidate.suffix != ".ah" and candidate.name:
+                with_ext = candidate.parent / (candidate.name + ".ah")
+                if with_ext.is_file():
                     candidate = with_ext
 
             if not candidate.exists() or not candidate.is_file():
@@ -2752,10 +3292,12 @@ class Interpreter:
             self._loading_modules.add(resolved)
             self._file_stack.append(candidate.resolve())
             try:
-                source = candidate.read_text(encoding="utf-8")
+                source = candidate.read_text(encoding="utf-8-sig")
                 tokens = Lexer(source).tokenize()
                 program = Parser(tokens).parse()
-                mod_env = Environment(parent=self.global_env)
+                mod_env = Environment(
+                    parent=self.builtins_env, protected_parent=self.builtins_env
+                )
                 for stmt in program.statements:
                     self.exec_stmt(stmt, mod_env)
                 exports = {k: cell.value for k, cell in mod_env.cells.items()}
@@ -2764,7 +3306,7 @@ class Interpreter:
                 )
                 self._module_cache[resolved] = module_obj
                 return module_obj
-            except OSError as err:
+            except (OSError, UnicodeDecodeError) as err:
                 raise ModuleInviteError(f"모듈 읽기 실패 ('{raw_path}'): {err}", line)
             finally:
                 self._loading_modules.discard(resolved)
@@ -2785,6 +3327,12 @@ class Interpreter:
             program = Parser(tokens).parse()
             for stmt in program.statements:
                 self.exec_stmt(stmt, self.global_env)
+        except _ClimaxSignal:
+            raise LustRuntimeError("'climax'는 함수(position/one_night) 내부에서만 사용할 수 있습니다.") from None
+        except (_SafewordSignal, _DeeperSignal):
+            raise LustRuntimeError("'safeword'/'deeper'는 반복문(thrust/caress) 내부에서만 사용할 수 있습니다.") from None
+        except RecursionError:
+            raise TooDeepError("호출 또는 표현식 중첩 깊이가 한도를 초과했습니다.") from None
         finally:
             if file_path is not None:
                 self._file_stack.pop()
@@ -2832,12 +3380,12 @@ class Interpreter:
                     f"모듈 이름 '{bind_name}'을(를) 식별자로 바인딩할 수 없습니다. 'as 별칭'을 지정하세요.",
                     stmt.line,
                 )
-            env.define(bind_name, mod, is_const=True)
+            env.define(bind_name, mod, is_const=True, line=stmt.line)
             return
 
         if isinstance(stmt, VarDecl):
             val = self.eval_expr(stmt.init, env)
-            env.define(stmt.name, val, is_const=stmt.is_const)
+            env.define(stmt.name, val, is_const=stmt.is_const, line=stmt.line)
             return
 
         if isinstance(stmt, AssignStmt):
@@ -2856,7 +3404,7 @@ class Interpreter:
                 if isinstance(container, list):
                     if isinstance(container, LustList):
                         container.ensure_uncollared(stmt.line)
-                    if not isinstance(idx, int) or isinstance(idx, bool):
+                    if not _is_int(idx):
                         raise LustTypeError("리스트의 정수 인덱스에만 대입할 수 있습니다.", stmt.line)
                     try:
                         container[idx] = val
@@ -2865,7 +3413,7 @@ class Interpreter:
                             f"너무 깊게 찔러서 인덱스를 벗어났습니다: {idx} (현재 깊이: {len(container)})",
                             stmt.line,
                         )
-                elif isinstance(container, dict):
+                elif isinstance(container, (LustDict, dict)):
                     if isinstance(container, LustDict):
                         container.ensure_uncollared(stmt.line)
                     container[ensure_dict_key(idx, stmt.line)] = val
@@ -2882,7 +3430,7 @@ class Interpreter:
             delta = 1 if stmt.op == "harder" else -1
             if isinstance(stmt.target, VarExpr):
                 cur = env.get(stmt.target.name, stmt.line)
-                if not isinstance(cur, (int, float)) or isinstance(cur, bool):
+                if not _is_number(cur):
                     raise LustTypeError(f"'{stmt.op}'는 숫자 변수에만 사용할 수 있습니다.", stmt.line)
                 env.assign(stmt.target.name, cur + delta, stmt.line)
             elif isinstance(stmt.target, YankExpr):
@@ -2891,7 +3439,7 @@ class Interpreter:
                 if not isinstance(ptr, (VarPointer, HeapPointer)):
                     raise BarebackSegfault("포인터가 아닌 값에 yank 증감을 시도했습니다.", stmt.line)
                 cur = ptr.read(stmt.line)
-                if not isinstance(cur, (int, float)) or isinstance(cur, bool):
+                if not _is_number(cur):
                     raise LustTypeError(f"'{stmt.op}'는 숫자 값에만 사용할 수 있습니다.", stmt.line)
                 ptr.write(cur + delta, stmt.line)
             elif isinstance(stmt.target, MemberExpr):
@@ -2899,13 +3447,13 @@ class Interpreter:
                 if not isinstance(obj, LustInstance):
                     raise LustTypeError("role 인스턴스의 필드에만 증감 연산을 적용할 수 있습니다.", stmt.line)
                 cur = obj.get_attr(stmt.target.attr, self._current_class(), stmt.line)
-                if not isinstance(cur, (int, float)) or isinstance(cur, bool):
+                if not _is_number(cur):
                     raise LustTypeError(f"'{stmt.op}'는 숫자 필드에만 사용할 수 있습니다.", stmt.line)
                 obj.set_field(stmt.target.attr, cur + delta, self._current_class(), stmt.line)
             elif isinstance(stmt.target, IndexExpr):
                 container = self.eval_expr(stmt.target.obj, env)
                 idx = self.eval_expr(stmt.target.index, env)
-                if isinstance(container, list) and isinstance(idx, int) and not isinstance(idx, bool):
+                if isinstance(container, list) and _is_int(idx):
                     if isinstance(container, LustList):
                         container.ensure_uncollared(stmt.line)
                     try:
@@ -2915,19 +3463,20 @@ class Interpreter:
                             f"너무 깊게 찔러서 인덱스를 벗어났습니다: {idx} (현재 깊이: {len(container)})",
                             stmt.line,
                         )
-                    if not isinstance(cur, (int, float)) or isinstance(cur, bool):
+                    if not _is_number(cur):
                         raise LustTypeError(f"'{stmt.op}'는 숫자 요소에만 사용할 수 있습니다.", stmt.line)
                     container[idx] = cur + delta
-                elif isinstance(container, dict):
+                elif isinstance(container, (LustDict, dict)):
                     if isinstance(container, LustDict):
                         container.ensure_uncollared(stmt.line)
                     key = ensure_dict_key(idx, stmt.line)
                     if key not in container:
                         raise HardLimitError(
-                            f"존재하지 않는 키 '{key}' — 하드 리밋에 손을 댔습니다.", stmt.line
+                            f"존재하지 않는 키 '{format_lust_value(key)}' — 하드 리밋에 손을 댔습니다.",
+                            stmt.line,
                         )
                     cur = container[key]
-                    if not isinstance(cur, (int, float)) or isinstance(cur, bool):
+                    if not _is_number(cur):
                         raise LustTypeError(f"'{stmt.op}'는 숫자 값에만 사용할 수 있습니다.", stmt.line)
                     container[key] = cur + delta
                 else:
@@ -2960,7 +3509,7 @@ class Interpreter:
 
         if isinstance(stmt, CaressStmt):
             target = self.eval_expr(stmt.iterable, env)
-            if isinstance(target, dict):
+            if isinstance(target, (LustDict, dict)):
                 entries: List[Tuple[Any, ...]] = (
                     [(k,) for k in list(target.keys())]
                     if stmt.second_var is None
@@ -2981,9 +3530,9 @@ class Interpreter:
 
             for entry in entries:
                 iter_env = Environment(parent=env)
-                iter_env.define(stmt.first_var, entry[0], is_const=False)
+                iter_env.define(stmt.first_var, entry[0], is_const=False, line=stmt.line)
                 if stmt.second_var is not None:
-                    iter_env.define(stmt.second_var, entry[1], is_const=False)
+                    iter_env.define(stmt.second_var, entry[1], is_const=False, line=stmt.line)
                 try:
                     self.exec_block(stmt.body, iter_env, reuse_env=True)
                 except _DeeperSignal:
@@ -3007,7 +3556,7 @@ class Interpreter:
                 closure=env,
                 decorators=stmt.decorators,
             )
-            env.define(stmt.name, fn, is_const=False)
+            env.define(stmt.name, fn, is_const=False, line=stmt.line)
             return
 
         if isinstance(stmt, ClimaxStmt):
@@ -3016,13 +3565,18 @@ class Interpreter:
 
         if isinstance(stmt, BegPunishStmt):
             try:
-                self.exec_block(stmt.try_body, env)
+                try:
+                    self.exec_block(stmt.try_body, env)
+                except RecursionError:
+                    raise TooDeepError(
+                        "호출 또는 표현식 중첩 깊이가 한도를 초과했습니다.", stmt.line
+                    ) from None
             except LustRuntimeError as err:
                 if stmt.catch_body is None:
                     raise
                 catch_env = Environment(parent=env)
                 assert stmt.err_name is not None
-                catch_env.define(stmt.err_name, str(err), is_const=False)
+                catch_env.define(stmt.err_name, str(err), is_const=False, line=stmt.line)
                 self.exec_block(stmt.catch_body, catch_env, reuse_env=True)
             finally:
                 if stmt.aftercare_body is not None:
@@ -3042,7 +3596,12 @@ class Interpreter:
             return
 
         if isinstance(stmt, ContractDecl):
-            env.define(stmt.name, LustContract(name=stmt.name, methods=stmt.methods), is_const=False)
+            env.define(
+                stmt.name,
+                LustContract(name=stmt.name, methods=stmt.methods),
+                is_const=False,
+                line=stmt.line,
+            )
             return
 
         if isinstance(stmt, CravePositionDecl):
@@ -3055,7 +3614,7 @@ class Interpreter:
                 decorators=stmt.decorators,
                 is_async=True,
             )
-            env.define(stmt.name, fn, is_const=False)
+            env.define(stmt.name, fn, is_const=False, line=stmt.line)
             return
 
         if isinstance(stmt, RoleDecl):
@@ -3140,7 +3699,7 @@ class Interpreter:
                             stmt.line,
                         )
 
-            env.define(stmt.name, role_obj, is_const=False)
+            env.define(stmt.name, role_obj, is_const=False, line=stmt.line)
             return
 
         if isinstance(stmt, ExprStmt):
@@ -3227,28 +3786,30 @@ class Interpreter:
                 return obj.get_attr(expr.attr, expr.line)
             if isinstance(obj, LustModule):
                 return obj.get_attr(expr.attr, expr.line)
-            if isinstance(obj, (list, dict, str)):
+            if isinstance(obj, (list, LustDict, dict, str)):
                 builtin_member = self._resolve_builtin_member(obj, expr.attr, expr.line)
                 if builtin_member is not None:
                     return builtin_member
-                label = "리스트" if isinstance(obj, list) else "딕셔너리" if isinstance(obj, dict) else "문자열"
+                label = (
+                    "리스트"
+                    if isinstance(obj, list)
+                    else "딕셔너리"
+                    if isinstance(obj, (LustDict, dict))
+                    else "문자열"
+                )
                 raise LustRuntimeError(
                     f"{label}에 '{expr.attr}' 메서드가 없습니다. LustScript 전용 메서드를 사용하세요.",
                     expr.line,
                 )
             if isinstance(obj, LustCuffs) and expr.attr in ("tie_up", "untie"):
-                return getattr(obj, expr.attr)
+                return LustBuiltin(f"cuffs.{expr.attr}", getattr(obj, expr.attr))
             if isinstance(obj, LustOrgy) and expr.attr in ("dispatch", "finish"):
-                return getattr(obj, expr.attr)
-            if isinstance(obj, LustPromise) and expr.attr in (
-                "status",
-                "is_aching",
-                "is_satisfied",
-                "is_ruined",
-                "then",
-                "on_ruin",
-            ):
-                return getattr(obj, expr.attr)
+                return LustBuiltin(f"orgy.{expr.attr}", getattr(obj, expr.attr))
+            if isinstance(obj, LustPromise):
+                if expr.attr == "status":
+                    return obj.status
+                if expr.attr in ("is_aching", "is_satisfied", "is_ruined", "then", "on_ruin"):
+                    return LustBuiltin(f"promise.{expr.attr}", getattr(obj, expr.attr))
             raise LustRuntimeError(
                 f"객체 '{type(obj).__name__}'에 속성 '{expr.attr}'가 없습니다.", expr.line
             )
@@ -3257,21 +3818,25 @@ class Interpreter:
             val = self.eval_expr(expr.expr, env)
             if isinstance(val, LustPromise):
                 return val.await_result(expr.line)
-            if isinstance(val, list) and val and all(isinstance(item, LustPromise) for item in val):
-                return LustList(item.await_result(expr.line) for item in val)
+            if isinstance(val, list) and any(isinstance(item, LustPromise) for item in val):
+                return LustList(
+                    item.await_result(expr.line) if isinstance(item, LustPromise) else item
+                    for item in val
+                )
             return val
 
         if isinstance(expr, IndexExpr):
             obj = self.eval_expr(expr.obj, env)
             idx = self.eval_expr(expr.index, env)
-            if isinstance(obj, dict):
+            if isinstance(obj, (LustDict, dict)):
                 key = ensure_dict_key(idx, expr.line)
                 if key not in obj:
                     raise HardLimitError(
-                        f"존재하지 않는 키 '{key}' — 하드 리밋에 손을 댔습니다.", expr.line
+                        f"존재하지 않는 키 '{format_lust_value(key)}' — 하드 리밋에 손을 댔습니다.",
+                        expr.line,
                     )
                 return obj[key]
-            if isinstance(obj, (list, str)) and isinstance(idx, int) and not isinstance(idx, bool):
+            if isinstance(obj, (list, str)) and _is_int(idx):
                 try:
                     return obj[idx]
                 except IndexError:
@@ -3323,41 +3888,51 @@ class Interpreter:
 
     def call_function(self, callee: Any, args: List[Any], line: Optional[int]) -> Any:
         if isinstance(callee, LustRole):
-            inst = LustInstance(callee)
-            stack = self._get_class_stack()
-            for role_cls in callee.lineage():
-                stack.append(role_cls)
-                try:
-                    init_env = Environment(
-                        parent=role_cls.closure,
-                        bound_instance=inst,
-                        bound_class=role_cls,
-                    )
-                    init_env.define("self", inst, is_const=True)
-                    init_env.define("master", MasterProxy(inst, role_cls), is_const=True)
-                    for fdecl in role_cls.field_decls:
-                        val = self.eval_expr(fdecl.init, init_env)
-                        slot = FieldSlot(
-                            cell=VariableCell(value=val, is_const=fdecl.is_const),
-                            visibility=fdecl.visibility,
-                            owner=role_cls,
-                        )
-                        if fdecl.visibility == "locked":
-                            inst.locked_fields[(role_cls, fdecl.name)] = slot
-                        else:
-                            inst.fields[fdecl.name] = slot
-                finally:
-                    stack.pop()
-
-            init_method = callee.find_method("init")
-            if init_method is not None:
-                self.call_function(BoundMethod(inst, init_method), args, line)
-            elif args:
-                raise LustTypeError(
-                    f"role '{callee.name}'에 init 생성자가 없지만 {len(args)}개의 인자가 전달되었습니다.",
+            next_depth = self._get_call_depth() + 1
+            if next_depth > self.MAX_CALL_DEPTH:
+                raise TooDeepError(
+                    f"호출 깊이가 너무 깊어 한도({self.MAX_CALL_DEPTH}회)를 초과했습니다.",
                     line,
                 )
-            return inst
+            self._tls.call_depth = next_depth
+            try:
+                inst = LustInstance(callee)
+                stack = self._get_class_stack()
+                for role_cls in callee.lineage():
+                    stack.append(role_cls)
+                    try:
+                        init_env = Environment(
+                            parent=role_cls.closure,
+                            bound_instance=inst,
+                            bound_class=role_cls,
+                        )
+                        init_env.define("self", inst, is_const=True)
+                        init_env.define("master", MasterProxy(inst, role_cls), is_const=True)
+                        for fdecl in role_cls.field_decls:
+                            val = self.eval_expr(fdecl.init, init_env)
+                            slot = FieldSlot(
+                                cell=VariableCell(value=val, is_const=fdecl.is_const),
+                                visibility=fdecl.visibility,
+                                owner=role_cls,
+                            )
+                            if fdecl.visibility == "locked":
+                                inst.locked_fields[(role_cls, fdecl.name)] = slot
+                            else:
+                                inst.fields[fdecl.name] = slot
+                    finally:
+                        stack.pop()
+
+                init_method = callee.find_method("init")
+                if init_method is not None:
+                    self.call_function(BoundMethod(inst, init_method), args, line)
+                elif args:
+                    raise LustTypeError(
+                        f"role '{callee.name}'에 init 생성자가 없지만 {len(args)}개의 인자가 전달되었습니다.",
+                        line,
+                    )
+                return inst
+            finally:
+                self._tls.call_depth = self._get_call_depth() - 1
 
         if isinstance(callee, BoundMethod):
             method = callee.method
@@ -3376,7 +3951,7 @@ class Interpreter:
             call_env.define("self", callee.instance, is_const=True)
             call_env.define("master", MasterProxy(callee.instance, method.owner_class), is_const=True)
             for pname, aval in zip(fn.params, args):
-                call_env.define(pname, aval, is_const=False)
+                call_env.define(pname, aval, is_const=False, line=line)
 
             is_gagged = "gag" in fn.decorators
             is_blindfolded = "blindfold" in fn.decorators
@@ -3387,8 +3962,19 @@ class Interpreter:
                 )
                 parent_gag = self._get_gag_depth()
 
-                def async_method_runner() -> None:
-                    self._reset_tls(gag_depth=parent_gag + (1 if is_gagged else 0))
+                def async_method_runner(base_call_depth: int = 0) -> None:
+                    next_depth = base_call_depth + 1
+                    if next_depth > self.MAX_CALL_DEPTH:
+                        err = TooDeepError(
+                            f"비동기 호출 깊이가 한도({self.MAX_CALL_DEPTH}회)를 초과했습니다.",
+                            line,
+                        )
+                        promise._ruin(BlindfoldedError() if is_blindfolded else err)
+                        return
+                    self._reset_tls(
+                        gag_depth=parent_gag + (1 if is_gagged else 0),
+                        call_depth=next_depth,
+                    )
                     stack = self._get_class_stack()
                     stack.append(method.owner_class)
                     try:
@@ -3396,6 +3982,15 @@ class Interpreter:
                         promise._satisfy(None)
                     except _ClimaxSignal as sig:
                         promise._satisfy(sig.value)
+                    except (_SafewordSignal, _DeeperSignal):
+                        err = LustRuntimeError(
+                            "'safeword'/'deeper'는 반복문(thrust/caress) 내부에서만 사용할 수 있습니다.",
+                            line,
+                        )
+                        promise._ruin(BlindfoldedError() if is_blindfolded else err)
+                    except RecursionError:
+                        err = TooDeepError("호출 깊이가 한도를 초과했습니다.", line)
+                        promise._ruin(BlindfoldedError() if is_blindfolded else err)
                     except LustRuntimeError as exc:
                         promise._ruin(BlindfoldedError() if is_blindfolded else exc)
                     except Exception as exc:
@@ -3403,9 +3998,16 @@ class Interpreter:
                     finally:
                         self._reset_tls()
 
-                self._submit_async(async_method_runner)
+                promise._schedule(async_method_runner)
                 return promise
 
+            next_depth = self._get_call_depth() + 1
+            if next_depth > self.MAX_CALL_DEPTH:
+                raise TooDeepError(
+                    f"호출 깊이가 너무 깊어 한도({self.MAX_CALL_DEPTH}회)를 초과했습니다.",
+                    line,
+                )
+            self._tls.call_depth = next_depth
             stack = self._get_class_stack()
             stack.append(method.owner_class)
             if is_gagged:
@@ -3416,6 +4018,18 @@ class Interpreter:
                 return None
             except _ClimaxSignal as sig:
                 return sig.value
+            except (_SafewordSignal, _DeeperSignal):
+                err = LustRuntimeError(
+                    "'safeword'/'deeper'는 반복문(thrust/caress) 내부에서만 사용할 수 있습니다.",
+                    line,
+                )
+                if is_blindfolded:
+                    raise BlindfoldedError() from None
+                raise err from None
+            except RecursionError:
+                if is_blindfolded:
+                    raise BlindfoldedError() from None
+                raise TooDeepError("호출 깊이가 한도를 초과했습니다.", line) from None
             except LustRuntimeError:
                 if is_blindfolded:
                     raise BlindfoldedError() from None
@@ -3424,6 +4038,7 @@ class Interpreter:
                 if is_gagged:
                     self._tls.gag_depth = self._get_gag_depth() - 1
                 stack.pop()
+                self._tls.call_depth = self._get_call_depth() - 1
 
         if isinstance(callee, LustFunction):
             if len(args) != len(callee.params):
@@ -3433,7 +4048,7 @@ class Interpreter:
                 )
             call_env = Environment(parent=callee.closure)
             for pname, aval in zip(callee.params, args):
-                call_env.define(pname, aval, is_const=False)
+                call_env.define(pname, aval, is_const=False, line=line)
 
             is_gagged = "gag" in callee.decorators
             is_blindfolded = "blindfold" in callee.decorators
@@ -3443,8 +4058,19 @@ class Interpreter:
                 promise = LustPromise(name=callee.name, interpreter=self)
                 parent_gag = self._get_gag_depth()
 
-                def async_fn_runner() -> None:
-                    self._reset_tls(gag_depth=parent_gag + (1 if is_gagged else 0))
+                def async_fn_runner(base_call_depth: int = 0) -> None:
+                    next_depth = base_call_depth + 1
+                    if next_depth > self.MAX_CALL_DEPTH:
+                        err = TooDeepError(
+                            f"비동기 호출 깊이가 한도({self.MAX_CALL_DEPTH}회)를 초과했습니다.",
+                            line,
+                        )
+                        promise._ruin(BlindfoldedError() if is_blindfolded else err)
+                        return
+                    self._reset_tls(
+                        gag_depth=parent_gag + (1 if is_gagged else 0),
+                        call_depth=next_depth,
+                    )
                     stack = self._get_class_stack()
                     stack.append(lexical_cls)
                     try:
@@ -3455,6 +4081,15 @@ class Interpreter:
                             promise._satisfy(self.eval_expr(callee.body, call_env))
                     except _ClimaxSignal as sig:
                         promise._satisfy(sig.value)
+                    except (_SafewordSignal, _DeeperSignal):
+                        err = LustRuntimeError(
+                            "'safeword'/'deeper'는 반복문(thrust/caress) 내부에서만 사용할 수 있습니다.",
+                            line,
+                        )
+                        promise._ruin(BlindfoldedError() if is_blindfolded else err)
+                    except RecursionError:
+                        err = TooDeepError("호출 깊이가 한도를 초과했습니다.", line)
+                        promise._ruin(BlindfoldedError() if is_blindfolded else err)
                     except LustRuntimeError as exc:
                         promise._ruin(BlindfoldedError() if is_blindfolded else exc)
                     except Exception as exc:
@@ -3462,9 +4097,16 @@ class Interpreter:
                     finally:
                         self._reset_tls()
 
-                self._submit_async(async_fn_runner)
+                promise._schedule(async_fn_runner)
                 return promise
 
+            next_depth = self._get_call_depth() + 1
+            if next_depth > self.MAX_CALL_DEPTH:
+                raise TooDeepError(
+                    f"호출 깊이가 너무 깊어 한도({self.MAX_CALL_DEPTH}회)를 초과했습니다.",
+                    line,
+                )
+            self._tls.call_depth = next_depth
             stack = self._get_class_stack()
             stack.append(lexical_cls)
             if is_gagged:
@@ -3477,6 +4119,18 @@ class Interpreter:
                 return self.eval_expr(callee.body, call_env)
             except _ClimaxSignal as sig:
                 return sig.value
+            except (_SafewordSignal, _DeeperSignal):
+                err = LustRuntimeError(
+                    "'safeword'/'deeper'는 반복문(thrust/caress) 내부에서만 사용할 수 있습니다.",
+                    line,
+                )
+                if is_blindfolded:
+                    raise BlindfoldedError() from None
+                raise err from None
+            except RecursionError:
+                if is_blindfolded:
+                    raise BlindfoldedError() from None
+                raise TooDeepError("호출 깊이가 한도를 초과했습니다.", line) from None
             except LustRuntimeError:
                 if is_blindfolded:
                     raise BlindfoldedError() from None
@@ -3485,12 +4139,19 @@ class Interpreter:
                 if is_gagged:
                     self._tls.gag_depth = self._get_gag_depth() - 1
                 stack.pop()
+                self._tls.call_depth = self._get_call_depth() - 1
 
         if callable(callee):
             try:
                 return callee(*args)
             except LustError:
                 raise
+            except (_ClimaxSignal, _SafewordSignal, _DeeperSignal):
+                raise LustRuntimeError(
+                    "내장 콜백 내부에서 허용되지 않은 제어 흐름 탈출이 발생했습니다.", line
+                ) from None
+            except RecursionError:
+                raise TooDeepError("호출 깊이가 한도를 초과했습니다.", line) from None
             except TypeError as err:
                 raise LustTypeError(f"내장 함수 호출 오류: {err}", line)
             except Exception as err:
@@ -3500,33 +4161,25 @@ class Interpreter:
 
     def _eval_binary(self, op: str, left: Any, right: Any, line: int) -> Any:
         if op == "==":
-            return left == right
+            return _lust_equal(left, right)
         if op == "!=":
-            return left != right
+            return not _lust_equal(left, right)
         if op == "+":
             if isinstance(left, str) and isinstance(right, str):
                 return left + right
             if isinstance(left, list) and isinstance(right, list):
                 return LustList(left + right)
-            if isinstance(left, dict) and isinstance(right, dict):
-                return LustDict({**left, **right})
-            if (
-                isinstance(left, (int, float))
-                and isinstance(right, (int, float))
-                and not isinstance(left, bool)
-                and not isinstance(right, bool)
-            ):
+            if isinstance(left, (LustDict, dict)) and isinstance(right, (LustDict, dict)):
+                merged = LustDict(left)
+                merged.update(right)
+                return merged
+            if _is_number(left) and _is_number(right):
                 return left + right
             raise LustTypeError(
                 "더하기(+)는 같은 타입(숫자/문자열/리스트/딕셔너리)끼리만 가능합니다.", line
             )
         if op in ("-", "*", "/", "%", "<", "<=", ">", ">="):
-            if (
-                isinstance(left, (int, float))
-                and isinstance(right, (int, float))
-                and not isinstance(left, bool)
-                and not isinstance(right, bool)
-            ):
+            if _is_number(left) and _is_number(right):
                 if op == "-":
                     return left - right
                 if op == "*":
@@ -3556,20 +4209,35 @@ class Interpreter:
         if target == "Number":
             if isinstance(val, bool):
                 return 1 if val else 0
-            try:
-                return float(val) if "." in str(val) else int(val)
-            except (ValueError, TypeError):
-                raise LustTypeError(f"'{val}'을(를) Number로 roleplay할 수 없습니다.", line)
+            if isinstance(val, (int, float)):
+                return val
+            if isinstance(val, str):
+                text = val.strip()
+                if not text:
+                    raise LustTypeError(f"'{val}'을(를) Number로 roleplay할 수 없습니다.", line)
+                try:
+                    return int(text)
+                except ValueError:
+                    pass
+                try:
+                    return float(text)
+                except (ValueError, OverflowError):
+                    raise LustTypeError(f"'{val}'을(를) Number로 roleplay할 수 없습니다.", line)
+            raise LustTypeError(
+                f"'{format_lust_value(val)}'을(를) Number로 roleplay할 수 없습니다.", line
+            )
         if target == "Bool":
             return is_truthy(val)
         if target == "List":
             if isinstance(val, list):
                 return LustList(val)
-            if isinstance(val, dict):
+            if isinstance(val, (LustDict, dict)):
                 return LustList(val.keys())
             if isinstance(val, str):
                 return LustList(list(val))
-            raise LustTypeError(f"'{val}'을(를) List로 roleplay할 수 없습니다.", line)
+            raise LustTypeError(
+                f"'{format_lust_value(val)}'을(를) List로 roleplay할 수 없습니다.", line
+            )
         raise LustTypeError(
             f"알 수 없는 roleplay_as 대상 타입입니다: '{target}' (String, Number, Bool, List 지원)", line
         )
@@ -3776,8 +4444,8 @@ def main() -> None:
     if args.file:
         path = Path(args.file)
         try:
-            source = path.read_text(encoding="utf-8")
-        except OSError as err:
+            source = path.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeDecodeError) as err:
             print(f"파일을 읽을 수 없습니다: {err}", file=sys.stderr)
             sys.exit(1)
 

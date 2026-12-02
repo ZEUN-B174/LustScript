@@ -9,7 +9,7 @@
 LustScript는 C/Rust의 `unsafe` 블록과 유사한 **`raw { ... }`** 영역과 가상 힙(Virtual Heap)을 제공합니다.
 
 ### `raw` 전용 연산
-`leash()`, `yank()`, `stretch()`, `drain()`은 반드시 **`raw { ... }` 블록 내부**에서만 사용할 수 있습니다. 바깥에서 호출하면 **`RawRequiredError`**가 발생합니다.
+`leash()`, `yank()`, `stretch()`, `drain()`은 반드시 **`raw { ... }` 블록 내부**에서만 사용할 수 있습니다(`raw` 여부는 동적 스코프로 판정되므로, `raw { helper() }`처럼 `raw` 블록 안에서 호출한 헬퍼 함수 내부에서도 사용 가능). 바깥에서 호출하면 **`RawRequiredError`**가 발생합니다.
 
 | 구문 / 함수 | 역할 | 비고 |
 | --- | --- | --- |
@@ -74,10 +74,11 @@ Promise는 세 가지 상태 중 하나를 가집니다: `"aching"`(대기 중) 
 
 ### `kneel` 대기 규칙
 - **단일 Promise**: `kneel p` → 완료될 때까지 대기 후 결과 반환 (실패 시 원본 `LustRuntimeError` 또는 `RuinedPromiseError` 재발생)
-- **리스트 병렬 대기**: `kneel [p1, p2, p3]` → 리스트가 비어 있지 않고 **모든 요소가 Promise**일 때 전부 대기한 뒤 결과 리스트를 순서대로 반환
-- **일반 값**: Promise가 아닌 값에 `kneel`을 쓰면 그대로 반환
+- **리스트 병렬 대기**: `kneel [p1, p2, ...]` → 리스트에 `LustPromise`가 하나 이상 포함되어 있으면 각 Promise 요소는 대기해 결과값으로 치환하고, 일반 값 요소는 그대로 유지한 결과 리스트를 반환합니다(JS `Promise.all`과 동일).
+- **일반 값**: Promise가 아닌 값이나 Promise가 없는 리스트에 `kneel`을 쓰면 그대로 반환
+- **중첩 `kneel` 데드락 방지**: 비동기 스레드 풀 워커 내부에서 아직 시작되지 않은 Promise를 `kneel`할 때는 호출자 TLS를 보존한 채 인라인 실행하여 스레드 기아 데드락을 방지합니다.
 
-> `@gag` 음소거 상태는 호출 스레드에서 비동기 작업 및 `.then()`/`.on_ruin()` 콜백으로 자동 전파됩니다. `@blindfold` 역시 `crave` 함수에서 발생한 예외를 `BlindfoldedError`로 은폐합니다.
+> `@gag` 음소거 상태는 호출 스레드에서 비동기 작업(`crave`), `.then()`/`.on_ruin()` 콜백, 그리고 `orgy.dispatch()` 워커로 자동 전파됩니다. `@blindfold` 역시 `crave` 함수에서 발생한 예외를 `BlindfoldedError`로 은폐합니다.
 
 ```lustscript
 crave position fetch_word(word, delay_ms) {
@@ -111,7 +112,7 @@ foreplay {
 ### `cuffs()` — 데드락 감지 뮤텍스
 | 메서드 | 설명 |
 | --- | --- |
-| `lock.tie_up(timeout=2.0)` | 락 획득. 기본 타임아웃은 2.0초. 이미 본인이 잡은 락을 또 잡으려 하면 **Self-Deadlock**, 타임아웃 초과 시 **데드락 타임아웃**으로 `TangledBondageError` 발생 |
+| `lock.tie_up(timeout=2.0)` | 락 획득. `timeout`은 0 이상의 유한한 숫자(불리언 불가, 기본 2.0초). 이미 본인이 잡은 락을 또 잡으려 하면 **Self-Deadlock**, 타임아웃 초과 시 **데드락 타임아웃**으로 `TangledBondageError` 발생 |
 | `lock.untie()` | 락 해제. 잠겨 있지 않거나 다른 스레드가 소유한 락을 풀려 하면 `TangledBondageError` 발생 |
 
 > `lock.tie_up()` 직후 `beg { ... } aftercare { lock.untie() }`로 감싸면 예외나 조기 `climax` 시에도 데드락 없이 안전하게 락이 해제됩니다.

@@ -15,7 +15,7 @@ LustError
     ├── LustNameError            # 미정의 변수·함수·모듈 멤버
     ├── LustTypeError            # 타입·인자 개수 불일치
     │   └── TabooKeyError        # 딕셔너리 금기 키 타입 (리스트/딕셔너리 등)
-    ├── TooDeepError             # 리스트/문자열 인덱스 범위 초과 또는 범위 표현식 100,000개 초과
+    ├── TooDeepError             # 인덱스 범위 초과, 범위 표현식 100,000개 초과, 또는 재귀 호출 깊이 150회 초과
     ├── DryPullOutError          # 빈 리스트에서 pull_out() / edge() / pick() 호출
     ├── HardLimitError           # 딕셔너리에 존재하지 않는 키 접근/해제/증감
     ├── ChastityViolationError   # chastity 상수 또는 collar 잠금 컬렉션 변경 시도

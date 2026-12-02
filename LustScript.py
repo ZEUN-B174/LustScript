@@ -2714,7 +2714,7 @@ def ensure_dict_key(key: Any, line: Optional[int] = None) -> Any:
 class Interpreter:
     """AST를 순회하며 LustScript 코드를 실행합니다."""
 
-    MAX_THRUST_ITERATIONS = 10_000
+    MAX_THRUST_ITERATIONS = 100_000
     MAX_RANGE_SIZE = 100_000
     MAX_CALL_DEPTH = 150
 

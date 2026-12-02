@@ -24,7 +24,7 @@ LustError
     ├── ChastityViolationError   # chastity 상수 변경·재선언 시도
     │   └── CollarViolationError # collar 잠금 컬렉션 변경 또는 해제 실패
     ├── PrematureClimaxError     # 같은 블록 내 도달 불가 코드를 남기고 climax 실행
-    ├── IgnoredSafewordException # thrust 루프 10,000회 초과
+    ├── IgnoredSafewordException # thrust 루프 100,000회 초과
     ├── BarebackSegfault         # 잘못된 포인터, Use-After-Free, Double Free
     ├── RawRequiredError         # raw { ... } 바깥에서 leash/yank/stretch/drain 호출
     ├── TangledBondageError      # cuffs 셀프 데드락, 타임아웃, 비정상 untie
@@ -102,7 +102,7 @@ ah> exit
 7. **`raw { ... }` 밖에서 `leash`/`yank`/`stretch`/`drain` 호출**
    - 네 기능은 `raw { ... }` 내부에서만 동작합니다(`maid()`는 예외적으로 외부 호출 가능).
 8. **`thrust` 루프에서 카운터 증가를 빼먹음**
-   - 10,000회 도달 시 `IgnoredSafewordException`으로 자동 강제 종료됩니다. 종료 조건이나 `i harder` / `safeword`를 확인하세요.
+   - 100,000회 도달 시 `IgnoredSafewordException`으로 자동 강제 종료됩니다. 종료 조건이나 `i harder` / `safeword`를 확인하세요.
 9. **예약어를 변수 이름으로 사용함**
    - `raw`, `role`, `sub`, `dom`, `hard`, `soft`, `dry`, `in`, `as`, `position`, `soothe` 등은 예약 키워드이므로 변수명으로 쓸 수 없습니다(`LustSyntaxError`). `raw_text`, `user_role`처럼 구분된 이름을 사용하세요.
 

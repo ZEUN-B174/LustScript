@@ -72,8 +72,8 @@ const KEYWORDS = {
   thrust: {
     label: 'thrust',
     category: '제어문',
-    detail: '조건 반복문 (while, 최대 10,000회)',
-    doc: '조건이 참인 동안 블록을 반복 실행합니다. 무한 루프 방지를 위해 10,000회를 초과하면 `IgnoredSafewordException`이 발생합니다.',
+    detail: '조건 반복문 (while, 최대 100,000회)',
+    doc: '조건이 참인 동안 블록을 반복 실행합니다. 무한 루프 방지를 위해 100,000회를 초과하면 `IgnoredSafewordException`이 발생합니다.',
     example: 'touch i = 0\nthrust (i < 5) {\n    i harder\n}',
   },
   caress: {

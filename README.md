@@ -55,7 +55,7 @@ foreplay {
 | 불리언 / Null | `true` / `false` / `null` | `hard` / `soft` / `dry` | |
 | 문자열 보간 (f-string) | `f"안녕 {x}"` / `` `안녕 ${x}` `` | `m"안녕 {x}"` / `m'안녕 {x}'` | Moan-string (`{{`/`}}` 이스케이프) |
 | 조건문 | `if` / `else if` / `else` | `tease` / `rough tease` / `rough` | |
-| 반복문 | `while` / `for ... in` | `thrust` / `caress ... in` | `thrust` 최대 10,000회 |
+| 반복문 | `while` / `for ... in` | `thrust` / `caress ... in` | `thrust` 최대 100,000회 |
 | 숫자 범위 | `0..5` / `0..=5` / `step` | `0 edging 5` / `0 all_the_way 5` / `pace` | 정수 `List` 생성 (최대 100,000개) |
 | 흐름 제어 | `continue` / `break` | `deeper` / `safeword` | |
 | 증감 연산 | `x++` / `x--` | `x harder` / `x gentler` | 같은 줄에 작성 |

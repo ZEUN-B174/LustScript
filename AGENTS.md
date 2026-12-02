@@ -62,7 +62,7 @@ python -m unittest discover -s tests -v    # 전체 회귀 테스트 스위트 �
 - **연산자**: 논리 `and`, `or`(단락 평가, 피연산자 값 반환), `not` (`&&`/`||`/`!` 미지원); 비교 `==`, `!=` (`hard != 1`, 리스트·딕셔너리 재귀 비교), `<`, `<=`, `>`, `>=`; 산술 `+`, `-`, `*`, `/`(실수), `%`; 형변환 `expr roleplay_as String|Number|Bool|List`; 증감 문장 `target harder`(+1) / `target gentler`(-1)
 - **제어문**:
   - `tease cond { ... } rough tease cond2 { ... } rough { ... }`
-  - `thrust cond { ... }` (최대 10,000회 초과 시 `IgnoredSafewordException`)
+  - `thrust cond { ... }` (최대 100,000회 초과 시 `IgnoredSafewordException`)
   - `caress x in iter { ... }` / `caress a, b in iter { ... }` (List·String: `(idx, val)`, Dict: `(key, val)`)
   - 정수 범위 표현식(`LustList` 생성, 최대 100,000개 초과 시 `RangeLimitError`): `start edging end` (`[start, end)`), `start all_the_way end` (`[start, end]`), 선택 보폭 `... pace step` (정수 전용, `step == 0` 불가)
   - `deeper` (`continue`), `safeword` (`break`) — 반복문 외부 및 내부 함수 경계 너머 사용 시 `LustSyntaxError`

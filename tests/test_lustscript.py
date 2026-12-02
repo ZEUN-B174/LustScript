@@ -239,6 +239,19 @@ class TestControlFlowAndFunctions(LustScriptTestCase):
             ["[0, 2, 3]", "[5, 3, 1]", "[0:a, 1:b, x=1, y=2]"],
         )
 
+        out_long, _, _ = self.run_lust(
+            """
+            foreplay {
+                touch i = 0
+                thrust (i < 10001) {
+                    i harder
+                }
+                moan(i)
+            } aftercare
+            """
+        )
+        self.assertEqual(out_long.strip(), "10001")
+
         self.assertLustRaises(
             ls.IgnoredSafewordException,
             "foreplay { thrust (hard) { touch x = 1 } } aftercare",

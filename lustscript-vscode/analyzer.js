@@ -103,6 +103,24 @@ function maskCode(text) {
       const c = text[idx];
       const nxt = text[idx + 1];
       if (c === '\\' && idx + 1 < text.length) {
+        if (nxt === 'u' && text[idx + 2] === '{') {
+          segContent += '\\u{';
+          chars[idx] = ' ';
+          chars[idx + 1] = ' ';
+          chars[idx + 2] = ' ';
+          idx += 3;
+          while (idx < text.length && text[idx] !== '}' && text[idx] !== quote) {
+            segContent += text[idx];
+            chars[idx] = text[idx] === '\n' || text[idx] === '\r' ? text[idx] : ' ';
+            idx++;
+          }
+          if (idx < text.length && text[idx] === '}') {
+            segContent += '}';
+            chars[idx] = ' ';
+            idx++;
+          }
+          continue;
+        }
         segContent += c + nxt;
         chars[idx] = ' ';
         chars[idx + 1] = nxt === '\n' || nxt === '\r' ? nxt : ' ';
@@ -294,12 +312,41 @@ function defaultModuleAlias(modulePath) {
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(stem) ? stem : null;
 }
 
+function splitTopLevelCommas(raw) {
+  const parts = [];
+  let cur = '';
+  let paren = 0;
+  let bracket = 0;
+  let brace = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '(') paren++;
+    else if (ch === ')') paren = Math.max(0, paren - 1);
+    else if (ch === '[') bracket++;
+    else if (ch === ']') bracket = Math.max(0, bracket - 1);
+    else if (ch === '{') brace++;
+    else if (ch === '}') brace = Math.max(0, brace - 1);
+    else if (ch === ',' && paren === 0 && bracket === 0 && brace === 0) {
+      parts.push(cur);
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur.trim()) parts.push(cur);
+  return parts;
+}
+
 function parseParams(rawParams) {
   if (!rawParams || !rawParams.trim()) return [];
-  return rawParams
-    .split(',')
-    .map((p) => p.trim())
-    .filter((p) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(p));
+  const names = [];
+  for (const seg of splitTopLevelCommas(rawParams)) {
+    const trimmed = seg.trim();
+    if (!trimmed) continue;
+    const m = trimmed.match(/^\*?\s*([A-Za-z_][A-Za-z0-9_]*)/);
+    if (m) names.push(m[1]);
+  }
+  return names;
 }
 
 function isValidIdent(s) {
@@ -435,8 +482,8 @@ function inferMethodReturnType(baseType, methodName, docInfo) {
     }
     return null;
   }
-  if (baseType && baseType.startsWith('role:')) {
-    const roleName = baseType.slice('role:'.length);
+  if (baseType && (baseType.startsWith('role:') || baseType.startsWith('role-static:'))) {
+    const roleName = baseType.slice(baseType.indexOf(':') + 1);
     const role = docInfo && docInfo.rolesByName.get(roleName);
     if (role) {
       const m = role.methods.find((x) => x.name === methodName);
@@ -451,7 +498,7 @@ function inferMethodReturnType(baseType, methodName, docInfo) {
     if (m && m.returnType) return m.returnType;
   }
   // Methods with unique well-known return types even when base is unknown
-  const selfPreserving = new Set(['collar', 'uncollar', 'spoil', 'peel']);
+  const selfPreserving = new Set(['collar', 'uncollar', 'spoil', 'peel', 'cleanse', 'tame', 'flip']);
   if (selfPreserving.has(methodName) && baseType) return baseType;
 
   for (const typeName of Object.keys(METHODS_BY_TYPE)) {
@@ -527,6 +574,9 @@ function inferExpressionType(rawExpr, docInfo, offset, depth = 0) {
   const castMatch = expr.match(/\broleplay_as\s+(String|Number|Bool|List)\s*$/);
   if (castMatch) return castMatch[1];
 
+  // Runtime type/role/contract check: ... fits Target -> Bool
+  if (/\bfits\s+[A-Za-z_][A-Za-z0-9_.]*\s*$/.test(expr)) return 'Bool';
+
   // Range expression: start edging end [pace step] | start all_the_way end [pace step] -> List
   if (isTopLevelRangeExpr(expr)) return 'List';
 
@@ -539,7 +589,13 @@ function inferExpressionType(rawExpr, docInfo, offset, depth = 0) {
   }
   if (expr.startsWith('[') && expr.endsWith(']')) return 'List';
   if (expr.startsWith('{') && expr.endsWith('}')) return 'Dict';
-  if (/^-?\d+(?:\.\d+)?$/.test(expr)) return 'Number';
+  if (
+    /^[+-]?(?:0[xX][0-9A-Fa-f_]+|0[bB][01_]+|0[oO][0-7_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d[\d_]*)?)$/.test(
+      expr
+    )
+  ) {
+    return 'Number';
+  }
   if (expr === 'hard' || expr === 'soft') return 'Bool';
   if (expr === 'dry') return 'dry';
 
@@ -586,10 +642,14 @@ function inferExpressionType(rawExpr, docInfo, offset, depth = 0) {
     return role && role.parentName ? `master:${role.parentName}` : null;
   }
 
-  // Identifier lookup (imports, visible variables)
+  // Identifier lookup (imports, roles for static access, visible variables)
   if (isValidIdent(expr) && docInfo) {
-    const imp = docInfo.imports.find((im) => im.alias === expr);
+    const imp = docInfo.imports.find((im) => im.alias === expr && !im.isFromImport);
     if (imp) return `module:${imp.modulePath}`;
+
+    if (docInfo.rolesByName.has(expr)) {
+      return `role-static:${expr}`;
+    }
 
     const visibleVar = resolveVariableAt(docInfo, expr, offset);
     if (visibleVar && visibleVar.inferredType) {
@@ -627,7 +687,8 @@ function resolveVariableAt(docInfo, name, offset) {
  * respecting `locked` isolation.
  */
 function getRoleMembers(docInfo, roleName, accessMode) {
-  // accessMode: 'self' (all own + non-locked ancestors), 'master' (non-locked from roleName & ancestors), 'external' (exposed only)
+  // accessMode: 'self' (all own + non-locked ancestors), 'master' (non-locked instance from roleName & ancestors),
+  // 'external' (exposed instance + freeuse static), 'static' (freeuse static only)
   const fields = [];
   const methods = [];
   const seenFields = new Set();
@@ -643,8 +704,10 @@ function getRoleMembers(docInfo, roleName, accessMode) {
     if (!role) break;
 
     for (const f of role.fields) {
+      if (accessMode === 'static' && !f.isStatic) continue;
+      if (accessMode === 'master' && f.isStatic) continue;
       if (seenFields.has(f.name)) continue;
-      if (accessMode === 'external' && f.visibility !== 'exposed') continue;
+      if ((accessMode === 'external' || accessMode === 'static') && f.visibility !== 'exposed') continue;
       if (!isOwner && f.visibility === 'locked') continue;
       seenFields.add(f.name);
       fields.push({ ...f, declaredIn: role.name });
@@ -652,8 +715,10 @@ function getRoleMembers(docInfo, roleName, accessMode) {
 
     for (const m of role.methods) {
       if (m.name === 'init') continue;
+      if (accessMode === 'static' && !m.isStatic) continue;
+      if (accessMode === 'master' && m.isStatic) continue;
       if (seenMethods.has(m.name)) continue;
-      if (accessMode === 'external' && m.visibility !== 'exposed') continue;
+      if ((accessMode === 'external' || accessMode === 'static') && m.visibility !== 'exposed') continue;
       if (!isOwner && m.visibility === 'locked') continue;
       seenMethods.add(m.name);
       methods.push({ ...m, declaredIn: role.name });
@@ -674,8 +739,9 @@ function looksLikeDictLiteral(masked, openPos, closePos) {
     const after = masked.slice(closePos + 1).trimStart();
     return after.startsWith('{') || after.startsWith('.');
   }
+  if (trimmed.startsWith('**')) return true;
   if (
-    /^(?:@|(?:foreplay|touch|chastity|tease|thrust|caress|deeper|safeword|position|climax|beg|spank|raw|contract|dom|role|crave|invite)\b)/.test(
+    /^(?:@|(?:foreplay|touch|chastity|tease|fantasy|thrust|caress|deeper|safeword|position|climax|beg|spank|raw|contract|dom|role|crave|from|invite)\b)/.test(
       trimmed
     )
   ) {
@@ -684,6 +750,7 @@ function looksLikeDictLiteral(masked, openPos, closePos) {
   let paren = 0;
   let bracket = 0;
   let brace = 0;
+  let ternaryDepth = 0;
   for (let i = openPos + 1; i < closePos; i++) {
     const ch = masked[i];
     if (ch === '(') paren++;
@@ -693,8 +760,11 @@ function looksLikeDictLiteral(masked, openPos, closePos) {
     else if (ch === '{') brace++;
     else if (ch === '}') brace = Math.max(0, brace - 1);
     else if (paren === 0 && bracket === 0 && brace === 0) {
-      if (ch === ':') return true;
-      if (ch === ';') return false;
+      if (ch === '?') ternaryDepth++;
+      else if (ch === ':') {
+        if (ternaryDepth > 0) ternaryDepth--;
+        else return true;
+      } else if (ch === ';') return false;
     }
   }
   return false;
@@ -785,16 +855,18 @@ function analyzeDocument(text) {
     let hasPunish = false;
     let hasSoothe = false;
 
-    const afterBeg = masked.slice(cursor);
-    if (/^\s*punish\b/.test(afterBeg)) {
+    while (true) {
+      const afterBeg = masked.slice(cursor);
+      if (!/^\s*punish\b/.test(afterBeg)) break;
       hasPunish = true;
-      const punishMatch = afterBeg.match(/^\s*punish\s*\(\s*[A-Za-z_][A-Za-z0-9_]*\s*\)\s*\{/);
+      const punishMatch = afterBeg.match(/^\s*punish\s*\([^)]*\)\s*\{/);
       if (punishMatch) {
         const pOpen = cursor + punishMatch[0].length - 1;
         const pClose = openToClose.get(pOpen);
         cursor = pClose !== undefined ? pClose + 1 : masked.length;
       } else {
         cursor = masked.length;
+        break;
       }
     }
 
@@ -840,9 +912,73 @@ function analyzeDocument(text) {
     }
   }
 
-  // 3. Collect invite statements
+  // 3. Collect invite & from ... invite statements
+  const fromInviteRe =
+    /\bfrom\s+(?:"[^"]*"|'[^']*')\s+invite\s+(?:\(([^)]*)\)|([^\r\n;]+))/g;
+  const fromImportSpans = [];
+  while ((m = fromInviteRe.exec(masked)) !== null) {
+    const rawStmt = text.slice(m.index, m.index + m[0].length);
+    const quoteMatch = rawStmt.match(/("([^"]*)"|'([^']*)')/);
+    if (!quoteMatch) continue;
+    const modulePath = quoteMatch[2] !== undefined ? quoteMatch[2] : quoteMatch[3];
+    const pathStart = m.index + quoteMatch.index + 1;
+    const pathEnd = pathStart + modulePath.length;
+    fromImportSpans.push({ start: m.index, end: m.index + m[0].length });
+
+    imports.push({
+      modulePath,
+      alias: null,
+      isFromImport: true,
+      start: m.index,
+      end: m.index + m[0].length,
+      pathStart,
+      pathEnd,
+      aliasStart: m.index,
+      aliasEnd: m.index + m[0].length,
+      isStdlib: Boolean(STDLIB[modulePath]),
+    });
+
+    const listText = m[1] !== undefined ? m[1] : m[2];
+    const listOffset = m.index + m[0].indexOf(listText);
+    const enclosing = findEnclosingBlock(blocks, m.index);
+    const scopeStart = enclosing ? enclosing.start : 0;
+    const scopeEnd = enclosing ? enclosing.end : text.length;
+    const stdMod = STDLIB[modulePath];
+
+    let searchFrom = 0;
+    for (const seg of listText.split(',')) {
+      const trimmed = seg.trim();
+      if (!trimmed) continue;
+      const itemMatch = trimmed.match(
+        /^([A-Za-z_][A-Za-z0-9_]*)(?:\s+as\s+([A-Za-z_][A-Za-z0-9_]*))?$/
+      );
+      if (!itemMatch) continue;
+      const origName = itemMatch[1];
+      const bindName = itemMatch[2] || origName;
+      const segIdx = listText.indexOf(seg, searchFrom);
+      searchFrom = segIdx >= 0 ? segIdx + seg.length : searchFrom;
+      const bindOffset = listOffset + (segIdx >= 0 ? segIdx : 0) + seg.lastIndexOf(bindName);
+      const stdMember = stdMod ? stdMod.members.find((x) => x.label === origName) : null;
+
+      variables.push({
+        name: bindName,
+        isConst: true,
+        hasInit: true,
+        inferredType: stdMember && stdMember.returnType ? stdMember.returnType : null,
+        initExpr: `from "${modulePath}" invite ${origName}`,
+        start: bindOffset,
+        end: bindOffset + bindName.length,
+        declStart: m.index,
+        declEnd: m.index + m[0].length,
+        scopeStart,
+        scopeEnd,
+      });
+    }
+  }
+
   const inviteRe = /\binvite\s+(?:"[^"]*"|'[^']*')(?:\s+as\s+([A-Za-z_][A-Za-z0-9_]*))?/g;
   while ((m = inviteRe.exec(masked)) !== null) {
+    if (fromImportSpans.some((sp) => m.index >= sp.start && m.index < sp.end)) continue;
     const rawStmt = text.slice(m.index, m.index + m[0].length);
     const quoteMatch = rawStmt.match(/("([^"]*)"|'([^']*)')/);
     if (!quoteMatch) continue;
@@ -856,6 +992,7 @@ function analyzeDocument(text) {
     imports.push({
       modulePath,
       alias,
+      isFromImport: false,
       start: m.index,
       end: m.index + m[0].length,
       pathStart,
@@ -950,13 +1087,14 @@ function analyzeDocument(text) {
 
   // 6. Collect functions & methods (position)
   const posRe =
-    /((?:(?:\b(?:exposed|intimate|locked|obey|crave)\b|@[A-Za-z_][A-Za-z0-9_]*)\s+)*)\bposition\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/g;
+    /((?:(?:\b(?:exposed|intimate|locked|obey|freeuse|crave)\b|@[A-Za-z_][A-Za-z0-9_]*)\s+)*)\bposition\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/g;
   while ((m = posRe.exec(masked)) !== null) {
     const modifiersStr = (m[1] || '').trim();
     const mods = modifiersStr ? modifiersStr.split(/\s+/) : [];
     const visibility = mods.find((x) => x === 'exposed' || x === 'intimate' || x === 'locked') || 'exposed';
     const isAsync = mods.includes('crave');
     const isOverride = mods.includes('obey');
+    const isStatic = mods.includes('freeuse');
     const name = m[2];
     const params = parseParams(m[3]);
     const posKwIdx = masked.indexOf('position', m.index + (m[1] ? m[1].length : 0));
@@ -977,6 +1115,7 @@ function analyzeDocument(text) {
       visibility,
       isAsync,
       isOverride,
+      isStatic,
       start: m.index,
       end: bodyStart !== null ? bodyEnd + 1 : m.index + m[0].length,
       nameStart: nameIdx,
@@ -1017,15 +1156,20 @@ function analyzeDocument(text) {
     }
   }
 
-  // 7. Collect variable & field declarations (touch / chastity)
+  // 7. Collect variable & field declarations (touch / chastity, including freeuse & destructuring)
   const varRe =
-    /(?:\b(exposed|intimate|locked)\s+)?\b(touch|chastity)\s+([A-Za-z_][A-Za-z0-9_]*)(?:[ \t]*=(?!=)[ \t]*([^\r\n;]*))?/g;
+    /((?:\b(?:exposed|intimate|locked|freeuse)\b\s+)*)\b(touch|chastity)\s+([A-Za-z_][A-Za-z0-9_]*)(?:[ \t]*=(?!=)[ \t]*([^\r\n;]*))?/g;
   const rawVarDecls = [];
   while ((m = varRe.exec(masked)) !== null) {
-    const visibility = m[1] || 'exposed';
+    const mods = (m[1] || '').trim() ? m[1].trim().split(/\s+/) : [];
+    const visibility = mods.find((x) => x === 'exposed' || x === 'intimate' || x === 'locked') || 'exposed';
+    const isStatic = mods.includes('freeuse');
     const keyword = m[2];
     const isConst = keyword === 'chastity';
     const name = m[3];
+    // Skip multi-var declarations like `touch a, b = 1, 2` (handled by destructuring scan below)
+    const afterName = masked.slice(m.index + m[0].length);
+    if (m[4] === undefined && /^[ \t]*,/.test(afterName)) continue;
     const hasInit = m[4] !== undefined;
     const eqOffset = hasInit ? masked.indexOf('=', m.index + m[0].indexOf(name) + name.length) : -1;
     const initExpr = hasInit ? text.slice(eqOffset + 1, m.index + m[0].length).trim() : null;
@@ -1038,6 +1182,7 @@ function analyzeDocument(text) {
       isConst,
       hasInit,
       visibility,
+      isStatic,
       initExpr,
       start: nameStart,
       end: nameStart + name.length,
@@ -1047,6 +1192,69 @@ function analyzeDocument(text) {
       scopeEnd: enclosing ? enclosing.end : text.length,
       ownerRole,
     });
+  }
+
+  // 7b. Collect destructuring & multi-var declarations (`touch [a, *b] = ...`, `touch {k, k2: v = 0} = ...`, `touch a, b = ...`)
+  const destructDeclRe =
+    /\b(touch|chastity)[ \t]+(\[[^\r\n=]+\]|\{[^\r\n=]+\}|(?:\*?[A-Za-z_][A-Za-z0-9_]*[ \t]*,[ \t]*)+(?:\*?[A-Za-z_][A-Za-z0-9_]*))[ \t]*=(?!=)[ \t]*([^\r\n;]*)/g;
+  while ((m = destructDeclRe.exec(masked)) !== null) {
+    const isConst = m[1] === 'chastity';
+    const lhs = m[2];
+    const lhsOffset = m.index + m[0].indexOf(lhs);
+    const enclosing = findEnclosingBlock(blocks, m.index);
+    const scopeStart = enclosing ? enclosing.start : 0;
+    const scopeEnd = enclosing ? enclosing.end : text.length;
+
+    if (lhs.startsWith('{') && lhs.endsWith('}')) {
+      const inner = lhs.slice(1, -1);
+      let cursor = 0;
+      for (const seg of splitTopLevelCommas(inner)) {
+        const trimmed = seg.trim();
+        if (!trimmed) continue;
+        const segPos = inner.indexOf(seg, cursor);
+        cursor = segPos >= 0 ? segPos + seg.length : cursor;
+        const noDef = trimmed.split('=')[0].trim();
+        const colonIdx = noDef.indexOf(':');
+        const targetText = colonIdx >= 0 ? noDef.slice(colonIdx + 1).trim() : noDef;
+        if (isValidIdent(targetText)) {
+          const tStart = lhsOffset + 1 + (segPos >= 0 ? segPos : 0) + seg.lastIndexOf(targetText);
+          variables.push({
+            name: targetText,
+            isConst,
+            hasInit: true,
+            inferredType: null,
+            initExpr: null,
+            start: tStart,
+            end: tStart + targetText.length,
+            declStart: m.index,
+            declEnd: m.index + m[0].length,
+            scopeStart,
+            scopeEnd,
+          });
+        }
+      }
+    } else {
+      const idRe = /(\*?)([A-Za-z_][A-Za-z0-9_]*)/g;
+      let im;
+      while ((im = idRe.exec(lhs)) !== null) {
+        const isStar = Boolean(im[1]);
+        const vname = im[2];
+        const vStart = lhsOffset + im.index + im[1].length;
+        variables.push({
+          name: vname,
+          isConst,
+          hasInit: true,
+          inferredType: isStar ? 'List' : null,
+          initExpr: null,
+          start: vStart,
+          end: vStart + vname.length,
+          declStart: m.index,
+          declEnd: m.index + m[0].length,
+          scopeStart,
+          scopeEnd,
+        });
+      }
+    }
   }
 
   // Also collect caress loop variables & punish(err) variables
@@ -1085,12 +1293,13 @@ function analyzeDocument(text) {
     }
   }
 
-  const punishRe = /\bpunish\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)\s*\{/g;
+  const punishRe =
+    /\bpunish\s*\(\s*(?:(?:[A-Za-z_][A-Za-z0-9_]*\s*(?:,\s*[A-Za-z_][A-Za-z0-9_]*\s*)*)as\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\)\s*\{/g;
   while ((m = punishRe.exec(masked)) !== null) {
     const openPos = m.index + m[0].length - 1;
     const closePos = openToClose.get(openPos) ?? masked.length;
     const errVar = m[1];
-    const errStart = masked.indexOf(errVar, m.index + 'punish'.length);
+    const errStart = m.index + m[0].lastIndexOf(errVar);
     variables.push({
       name: errVar,
       isConst: false,
@@ -1141,6 +1350,7 @@ function analyzeDocument(text) {
         isConst: decl.isConst,
         hasInit: decl.hasInit,
         visibility: decl.visibility,
+        isStatic: decl.isStatic,
         inferredType,
         initExpr: decl.initExpr,
         start: decl.start,
@@ -1264,8 +1474,13 @@ function collectDiagnostics(docInfo) {
 
     const receiverExpr = extractReceiverExpression(text, masked, m.index);
     const receiverType = inferExpressionType(receiverExpr, docInfo, m.index);
-    // Skip if receiver is a user-defined role instance or external .ah module
-    if (receiverType && (receiverType.startsWith('role:') || receiverType.startsWith('module:'))) {
+    // Skip if receiver is a user-defined role instance, static role, or external .ah module
+    if (
+      receiverType &&
+      (receiverType.startsWith('role:') ||
+        receiverType.startsWith('role-static:') ||
+        receiverType.startsWith('module:'))
+    ) {
       continue;
     }
 
@@ -1289,9 +1504,9 @@ function collectDiagnostics(docInfo) {
     });
   }
 
-  // C. Python forbidden / removed global builtins (len, depth, print, input)
+  // C. Python / JS forbidden or removed global builtins (len, depth, print, input, type, typeof)
   const userFuncNames = new Set(functions.map((f) => f.name));
-  const forbiddenBuiltinRe = /(?<![.\w])(len|depth|print|input)[ \t]*\(/g;
+  const forbiddenBuiltinRe = /(?<![.\w])(len|depth|print|input|type|typeof)[ \t]*\(/g;
   while ((m = forbiddenBuiltinRe.exec(masked)) !== null) {
     const name = m[1];
     if (userFuncNames.has(name)) continue;
@@ -1415,7 +1630,10 @@ function collectDiagnostics(docInfo) {
   for (const v of variables) {
     if (!v.isConst || !v.hasInit || v.declStart === undefined) continue;
     const scopeSlice = masked.slice(v.declEnd, v.scopeEnd);
-    const assignRe = new RegExp(`(?<![.\\w])${v.name}(?:[ \\t]*=(?!=)|[ \\t]+(?:harder|gentler)\\b)`, 'g');
+    const assignRe = new RegExp(
+      `(?<![.\\w])${v.name}(?:[ \\t]*(?:\\*\\*=|\\+=|-=|\\*=|/=|%=|=(?!=))|[ \\t]+(?:harder|gentler)\\b)`,
+      'g'
+    );
     let am;
     while ((am = assignRe.exec(scopeSlice)) !== null) {
       const absPos = v.declEnd + am.index;

@@ -1,4 +1,4 @@
-"""LustScript (.ah) v2.1 표준 라이브러리(unittest) 기반 종합 회귀 테스트 스위트."""
+"""LustScript (.ah) v2.2 표준 라이브러리(unittest) 기반 종합 회귀 테스트 스위트."""
 
 from __future__ import annotations
 
@@ -975,6 +975,652 @@ class TestReplAndExamples(LustScriptTestCase):
         )
         self.assertIn("Hello, World!", out_hw)
         self.assertNotIn("[WARNING]", err_hw)
+
+
+class TestV22Features(LustScriptTestCase):
+    def test_compound_assign_unary_plus_power_string_cmp_and_ternary(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            foreplay {
+                touch x = +10
+                x += 5
+                x -= 3
+                x *= 2
+                x /= 4
+                x %= 4
+                x **= 3
+                moan(x)
+
+                touch s = "vel"
+                s += "vet"
+                touch xs = [1]
+                xs += [2, 3]
+                touch d = {"hp": 10}
+                d["hp"] += 5
+                touch arr = [2, 3]
+                arr[1] **= 2
+                moan(s, xs, d["hp"], arr)
+
+                // 거듭제곱 우선순위: -2**2 == -4, 2**-3 == 0.125, 2**3**2 == 512, (-2)**2 == 4
+                moan(-2 ** 2, 2 ** -3, 2 ** 3 ** 2, (-2) ** 2, +(+7))
+
+                // 문자열 사전순 비교
+                moan("apple" < "banana", "b" > "a", "a" <= "a", "z" >= "m")
+
+                // 삼항 조건 표현식 (단락 평가 + 우결합 + 딕셔너리/람다 블록 공존)
+                touch calls = 0
+                position bump(v) { calls harder; climax v }
+                touch r1 = hard ? bump("yes") : bump("no")
+                touch r2 = soft ? "a" : hard ? "b" : "c"
+                touch fn_block = one_night(v) -> {
+                    climax v > 0 ? "pos" : "nonpos"
+                }
+                touch dyn_d = {hard ? "k1" : "k2": 99}
+                moan(r1, r2, calls, fn_block(3), fn_block(-1), dyn_d["k1"])
+            } aftercare
+            """
+        )
+        self.assertEqual(
+            out.splitlines(),
+            [
+                "8.0",
+                "velvet [1, 2, 3] 15 [2, 9]",
+                "-4 0.125 512 4 7",
+                "hard hard hard hard",
+                "yes b 1 pos nonpos 99",
+            ],
+        )
+        self.assertEqual(err, "")
+
+        # 단항 + 불리언 차단 / 이종 비교 차단 / 0 음수 제곱 / 음수 실수 제곱 차단
+        for bad_expr in ["+hard", "+soft", '"a" < 1', "1 < 'a'", "hard < soft"]:
+            with self.subTest(expr=bad_expr):
+                self.assertLustRaises(
+                    ls.LustTypeError, f"foreplay {{ touch v = {bad_expr} }} aftercare"
+                )
+        self.assertLustRaises(ls.LustRuntimeError, "foreplay { touch v = 0 ** -1 } aftercare")
+        self.assertLustRaises(ls.LustRuntimeError, "foreplay { touch v = (-1) ** 0.5 } aftercare")
+        self.assertLustRaises(
+            ls.ChastityViolationError, "foreplay { chastity C = 1; C += 2 } aftercare"
+        )
+        self.assertLustRaises(
+            ls.CollarViolationError,
+            "foreplay { touch a = [1].collar('k'); a[0] += 1 } aftercare",
+        )
+        self.assertLustRaises(
+            ls.HardLimitError,
+            'foreplay { touch d = {}; d["missing"] += 1 } aftercare',
+        )
+
+    def test_number_literals_string_escapes_and_trailing_commas(self) -> None:
+        out, err, _ = self.run_lust(
+            r"""
+            position add3(a, b, c,) {
+                climax a + b + c
+            }
+            foreplay {
+                touch n1 = 1_000_000
+                touch n2 = 1.5e-2
+                touch n3 = 2E+3
+                touch n4 = 0xFF_00
+                touch n5 = 0b1010_0101
+                touch n6 = 0o755
+                moan(n1, n2, n3, n4, n5, n6,)
+                moan(add3(1, 2, 3,))
+
+                touch esc = "\x41\u0042\u{2665}"
+                touch zero_str = "a\0b"
+                touch m_esc = m"hi:\u2665:\u{1F49C}:{add3(1, 1, 1,)}"
+                moan(esc, zero_str.depth(), m_esc)
+            } aftercare
+            """
+        )
+        self.assertEqual(
+            out.splitlines(),
+            [
+                "1000000 0.015 2000.0 65280 165 493",
+                "6",
+                "AB♥ 3 hi:♥:💜:3",
+            ],
+        )
+        self.assertEqual(err, "")
+
+        # count_brace_balance with \u{...} inside moan-string
+        self.assertEqual(ls.count_brace_balance(r'moan(m"\u{1F49C} {1 + 2}")'), 0)
+
+        for bad_lit in [
+            "1__0",
+            "1_",
+            "0x",
+            "0x1g",
+            "0b102",
+            "0o78",
+            "1e+",
+            r'"\x4"',
+            r'"\u123"',
+            r'"\u{}"',
+            r'"\u{110000}"',
+        ]:
+            with self.subTest(lit=bad_lit):
+                self.assertLustRaises(
+                    ls.LustSyntaxError, f"foreplay {{ touch v = {bad_lit} }} aftercare"
+                )
+
+    def test_defaults_variadic_spread_and_duplicate_param_rejection(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            position greet(name, prefix = "안녕", *tags,) {
+                climax m"{prefix}, {name} ({tags.lace('/')})"
+            }
+            position fresh_box(item, box = []) {
+                box.slide_in(item)
+                climax box
+            }
+            position dep_default(a, b = a * 2) {
+                climax a + b
+            }
+            foreplay {
+                moan(greet("루나"))
+                moan(greet("루나", "환영", "VIP", "S"))
+                touch extras = ["A", "B"]
+                moan(greet("루나", "어둠", *extras, "C"))
+                moan(fresh_box(1), fresh_box(2))
+                moan(dep_default(5), dep_default(5, 1))
+
+                touch lam = one_night(x = 3, *rest,) -> x + rest.depth()
+                moan(lam(), lam(10, 1, 2))
+
+                touch l1 = [1, 2]
+                touch l2 = [0, *l1, 3, *[],]
+                touch d1 = {"a": 1, "b": 2}
+                touch d2 = {**d1, "b": 20, "c": 3}
+                touch lam_d = one_night(d) -> {**d, "ok": hard}
+                moan(l2, d2, lam_d({"k": 1}))
+            } aftercare
+            """
+        )
+        self.assertEqual(
+            out.splitlines(),
+            [
+                "안녕, 루나 ()",
+                "환영, 루나 (VIP/S)",
+                "어둠, 루나 (A/B/C)",
+                "[1] [2]",
+                "15 6",
+                "3 12",
+                "[0, 1, 2, 3] {'a': 1, 'b': 20, 'c': 3} {'k': 1, 'ok': hard}",
+            ],
+        )
+        self.assertEqual(err, "")
+
+        # 정적 문법 오류 검사
+        for bad_def in [
+            "position f(a, a) { climax a }",
+            "position f(a = 1, b) { climax a }",
+            "position f(*a, b) { climax a }",
+            "position f(*a = []) { climax a }",
+            "touch f = one_night(x, x) -> x",
+        ]:
+            with self.subTest(src=bad_def):
+                self.assertLustRaises(ls.LustSyntaxError, bad_def)
+
+        # 스프레드 타입 오류
+        self.assertLustRaises(ls.LustTypeError, "foreplay { touch a = [*123] } aftercare")
+        self.assertLustRaises(ls.LustTypeError, "foreplay { touch d = {**123} } aftercare")
+        self.assertLustRaises(
+            ls.LustTypeError,
+            "position f(a) { climax a }\nforeplay { f(*123) } aftercare",
+        )
+
+    def test_destructuring_and_multi_assign_swap(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            foreplay {
+                touch [a, b] = [10, 20]
+                touch [head, *mid, tail] = [1, 2, 3, 4, 5]
+                touch [x, [y, z]] = [100, [200, 300]]
+                chastity [C1, *CREST] = [7, 8, 9]
+
+                touch p = {"name": "velvet", "lv": 5, "meta": {"tag": "vip"}}
+                touch {name, lv: level, rank = "S", meta: {tag}} = p
+                moan(a, b, head, mid, tail, x, y, z, C1, CREST)
+                moan(name, level, rank, tag)
+
+                // 다중 선언 + 다중 대입 스왑
+                touch m, n = 1, 2
+                m, n = n, m
+                touch arr = [10, 20]
+                arr[0], arr[1] = arr[1], arr[0]
+                touch first, *rest = 1, 2, 3, 4
+                touch *init_vals, last_val = [11, 22, 33]
+                [*init_vals, last_val] = [44, 55, 66]
+                moan(m, n, arr, first, rest, init_vals, last_val)
+            } aftercare
+            """
+        )
+        self.assertEqual(
+            out.splitlines(),
+            [
+                "10 20 1 [2, 3, 4] 5 100 200 300 7 [8, 9]",
+                "velvet 5 S vip",
+                "2 1 [20, 10] 1 [2, 3, 4] [44, 55] 66",
+            ],
+        )
+        self.assertEqual(err, "")
+
+        # 에러 경로
+        self.assertLustRaises(
+            ls.ChastityViolationError,
+            "foreplay { chastity [A, B] = [1, 2]; A = 9 } aftercare",
+        )
+        self.assertLustRaises(
+            ls.HardLimitError,
+            'foreplay { touch {missing} = {"a": 1} } aftercare',
+        )
+        self.assertLustRaises(
+            ls.LustRuntimeError,
+            "foreplay { touch [a, b] = [1, 2, 3] } aftercare",
+        )
+        self.assertLustRaises(
+            ls.LustTypeError,
+            "foreplay { touch [a, b] = 42 } aftercare",
+        )
+        self.assertLustRaises(
+            ls.LustSyntaxError,
+            "foreplay { touch [*a, *b] = [1, 2] } aftercare",
+        )
+
+    def test_typed_punish_clauses(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            position probe(mode) {
+                touch res = ""
+                beg {
+                    tease (mode == 1) {
+                        touch xs = [1]
+                        moan(xs[5])
+                    } rough tease (mode == 2) {
+                        touch d = {}
+                        moan(d["nope"])
+                    } rough tease (mode == 3) {
+                        touch locked_xs = [1].collar()
+                        locked_xs.slide_in(2)
+                    } rough {
+                        spank "custom"
+                    }
+                } punish (TooDeepError as e) {
+                    res = "too_deep"
+                } punish (HardLimitError, TabooKeyError as e) {
+                    res = "dict_err"
+                } punish (ChastityViolationError as e) {
+                    res = "chastity_or_collar"
+                } punish (e) {
+                    res = "fallback"
+                }
+                climax res
+            }
+            foreplay {
+                moan(probe(1), probe(2), probe(3), probe(4))
+            } aftercare
+            """
+        )
+        self.assertEqual(out.strip(), "too_deep dict_err chastity_or_collar fallback")
+        self.assertEqual(err, "")
+
+        # 미일치 타입은 상위로 전파되고 soothe는 실행됨
+        out2, _, _ = self.run_lust(
+            """
+            foreplay {
+                touch log = []
+                beg {
+                    beg {
+                        spank "boom"
+                    } punish (TooDeepError as e) {
+                        log.slide_in("wrong")
+                    } soothe {
+                        log.slide_in("soothe")
+                    }
+                } punish (SpankError as e) {
+                    log.slide_in("outer_spank")
+                }
+                moan(log)
+            } aftercare
+            """
+        )
+        self.assertEqual(out2.strip(), "[soothe, outer_spank]")
+
+        # 알 수 없는 예외명 및 catch-all 뒤 punish 차단
+        self.assertLustRaises(
+            ls.LustSyntaxError,
+            "foreplay { beg { spank 'x' } punish (NoSuchError as e) {} } aftercare",
+        )
+        self.assertLustRaises(
+            ls.LustSyntaxError,
+            "foreplay { beg { spank 'x' } punish (e) {} punish (SpankError as e2) {} } aftercare",
+        )
+
+    def test_taste_and_fits_runtime_type_system(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            invite "std/pleasure" as pleasure
+            contract Performer {
+                exposed position act()
+            }
+            dom role BaseActor submits_to Performer {
+                exposed position act() { climax "base" }
+            }
+            role StarActor sub BaseActor {}
+            crave position async_noop() { climax 1 }
+            position sync_noop() { climax 1 }
+
+            foreplay {
+                touch star = StarActor()
+                touch prom = async_noop()
+                touch lock = cuffs()
+                touch pool = orgy(1)
+                pool.finish()
+
+                moan(
+                    taste(42), taste("hi"), taste(hard), taste(dry),
+                    taste([1]), taste({"a": 1}), taste(star), taste(StarActor),
+                    taste(Performer), taste(sync_noop), taste(prom), taste(pleasure),
+                    taste(lock), taste(pool),
+                )
+                moan(
+                    42 fits Number, hard fits Number, hard fits Bool, dry fits Dry, dry fits dry,
+                    [1] fits List, {"a": 1} fits Dict, sync_noop fits Position,
+                    star fits StarActor, star fits BaseActor, star fits Performer,
+                    "x" fits BaseActor,
+                )
+                kneel prom
+            } aftercare
+            """
+        )
+        self.assertEqual(
+            out.splitlines(),
+            [
+                "Number String Bool Dry List Dict StarActor Role Contract Position Promise Module Cuffs Orgy",
+                "hard soft hard hard hard hard hard hard hard hard hard soft",
+            ],
+        )
+        self.assertEqual(err, "")
+
+        # taste는 chastity 내장 함수
+        self.assertLustRaises(ls.ChastityViolationError, "touch taste = 1")
+        # 예약어 fits 식별자 불가
+        self.assertLustRaises(ls.LustSyntaxError, "foreplay { touch fits = 1 } aftercare")
+        # fits 우변이 타입/role/contract가 아니면 에러
+        self.assertLustRaises(ls.LustTypeError, "foreplay { moan(1 fits 123) } aftercare")
+
+    def test_fantasy_scene_rough_multibranch(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            position classify(v) {
+                touch res = ""
+                fantasy (v) {
+                    scene 1 {
+                        res = "num_one"
+                    }
+                    scene hard {
+                        res = "bool_hard"
+                    }
+                    scene "A", "B" {
+                        res = "grade_ab"
+                    }
+                    rough {
+                        res = "other"
+                    }
+                }
+                climax res
+            }
+            foreplay {
+                moan(classify(1), classify(hard), classify("B"), classify(99))
+                // 반복문 안의 fantasy에서 safeword는 바깥 반복문을 탈출해야 함
+                touch seen = []
+                caress i in 0 all_the_way 4 {
+                    fantasy (i) {
+                        scene 2 { safeword }
+                        rough { seen.slide_in(i) }
+                    }
+                }
+                moan(seen)
+            } aftercare
+            """
+        )
+        self.assertEqual(out.splitlines(), ["num_one bool_hard grade_ab other", "[0, 1]"])
+        self.assertEqual(err, "")
+
+        # rough 뒤 scene 불가 / 중복 rough 불가 / soothe 탈출 차단
+        self.assertLustRaises(
+            ls.LustSyntaxError,
+            "foreplay { fantasy (1) { rough {} scene 1 {} } } aftercare",
+        )
+        self.assertLustRaises(
+            ls.LustSyntaxError,
+            "foreplay { fantasy (1) { rough {} rough {} } } aftercare",
+        )
+        self.assertLustRaises(
+            ls.LustSyntaxError,
+            "position f() { beg { touch x = 1 } soothe { fantasy (1) { scene 1 { climax 1 } } } }",
+        )
+
+    def test_list_tame_slip_in_banish_and_cleanse(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            foreplay {
+                touch nums = [4, 1, 3, 2]
+                nums.tame()
+                moan(nums)
+                nums.tame(dry, hard)
+                moan(nums)
+
+                touch words = ["bb", "a", "ccc", "dd"]
+                words.tame(one_night(s) -> s.depth())
+                moan(words)
+
+                words.slip_in(1, "inserted")
+                touch removed = words.banish("ccc")
+                moan(words, removed)
+
+                words.cleanse()
+                touch d = {"a": 1, "b": 2}
+                d.cleanse()
+                moan(words.depth(), d.depth())
+            } aftercare
+            """
+        )
+        self.assertEqual(
+            out.splitlines(),
+            [
+                "[1, 2, 3, 4]",
+                "[4, 3, 2, 1]",
+                "[a, bb, dd, ccc]",
+                "[a, inserted, bb, dd] ccc",
+                "0 0",
+            ],
+        )
+        self.assertEqual(err, "")
+
+        # collar 잠금 및 타입/미존재 오류 검사
+        self.assertLustRaises(
+            ls.CollarViolationError,
+            "foreplay { touch a = [2, 1].collar('k'); a.tame() } aftercare",
+        )
+        self.assertLustRaises(
+            ls.CollarViolationError,
+            "foreplay { touch a = [1].collar('k'); a.slip_in(0, 2) } aftercare",
+        )
+        self.assertLustRaises(
+            ls.CollarViolationError,
+            "foreplay { touch a = [1].collar('k'); a.banish(1) } aftercare",
+        )
+        self.assertLustRaises(
+            ls.CollarViolationError,
+            "foreplay { touch a = [1].collar('k'); a.cleanse() } aftercare",
+        )
+        self.assertLustRaises(
+            ls.CollarViolationError,
+            'foreplay { touch d = {"a": 1}.collar("k"); d.cleanse() } aftercare',
+        )
+        self.assertLustRaises(
+            ls.LustTypeError,
+            'foreplay { touch a = [1, "a"]; a.tame() } aftercare',
+        )
+        self.assertLustRaises(
+            ls.LustTypeError,
+            "foreplay { touch a = [hard, soft]; a.tame() } aftercare",
+        )
+        self.assertLustRaises(
+            ls.LustRuntimeError,
+            "foreplay { touch a = [1, 2]; a.banish(99) } aftercare",
+        )
+
+    def test_oop_freeuse_static_and_moan_as_hook(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            contract Printable {
+                exposed position tag(prefix)
+            }
+
+            dom role ManorBase submits_to Printable {
+                freeuse chastity HOUSE = "Velvet"
+                freeuse touch count = 0
+                freeuse locked touch secret_seed = "DOM_STATIC"
+
+                freeuse exposed position next_id(step = 1) {
+                    count += step
+                    climax count
+                }
+                freeuse exposed position read_dom_seed() {
+                    climax secret_seed
+                }
+
+                position init(name) {
+                    self.name = name
+                    self.id = ManorBase.next_id()
+                }
+                exposed position tag(prefix = "Guest") {
+                    climax m"{prefix}:{self.name}"
+                }
+                exposed position moan_as() {
+                    climax m"{HOUSE}#{self.id}:{self.name}"
+                }
+            }
+
+            role ManorGuest sub ManorBase {
+                freeuse locked touch secret_seed = "SUB_STATIC"
+                freeuse exposed position read_sub_seed() {
+                    climax secret_seed
+                }
+                obey exposed position moan_as() {
+                    climax m"[{master.moan_as()}]"
+                }
+            }
+
+            role SelfLoop {
+                exposed position moan_as() {
+                    climax m"loop={self}"
+                }
+            }
+
+            foreplay {
+                touch g1 = ManorBase("Aria")
+                touch g2 = ManorGuest("Luna")
+                moan(g1, g2, m"fmt={g2}", g2 roleplay_as String)
+                moan(ManorBase.HOUSE, ManorGuest.HOUSE, ManorBase.count, g2.count)
+                moan(ManorBase.read_dom_seed(), ManorGuest.read_sub_seed())
+                moan(SelfLoop())
+                raw {
+                    touch p = leash(ManorBase.count)
+                    yank(p) += 10
+                }
+                moan(ManorBase.count)
+            } aftercare
+            """
+        )
+        self.assertEqual(
+            out.splitlines(),
+            [
+                "Velvet#1:Aria [Velvet#2:Luna] fmt=[Velvet#2:Luna] [Velvet#2:Luna]",
+                "Velvet Velvet 2 2",
+                "DOM_STATIC SUB_STATIC",
+                "loop=<SelfLoop instance>",
+                "12",
+            ],
+        )
+        self.assertEqual(err, "")
+
+        # freeuse 제약 및 접근 제어 검사
+        self.assertLustRaises(
+            ls.ChastityViolationError,
+            'role R { freeuse chastity X = 1 }\nforeplay { R.X = 2 } aftercare',
+        )
+        self.assertLustRaises(
+            ls.BoundaryViolationError,
+            'role R { freeuse locked touch s = 1 }\nforeplay { moan(R.s) } aftercare',
+        )
+        self.assertLustRaises(
+            ls.LustNameError,
+            'role R { freeuse position bad() { climax self } }\nforeplay { R.bad() } aftercare',
+        )
+        self.assertLustRaises(
+            ls.LustSyntaxError,
+            'dom role A { freeuse position f() {} }\nrole B sub A { freeuse obey position f() {} }',
+        )
+        self.assertLustRaises(
+            ls.LustSyntaxError,
+            'role R { freeuse position moan_as() { climax "x" } }',
+        )
+        self.assertLustRaises(
+            ls.LustTypeError,
+            'role R { exposed position moan_as() { climax 123 } }\nforeplay { moan(R()) } aftercare',
+        )
+        self.assertLustRaises(
+            ls.LustTypeError,
+            'role R { locked position moan_as() { climax "x" } }',
+        )
+
+    def test_from_invite_selective_import(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            from "std/pleasure" invite PI, smooth as round_it
+            from "std/afterglow" invite (
+                elapsed_ms,
+                pulse_ms as now_ms,
+            )
+            foreplay {
+                touch t0 = now_ms()
+                moan(round_it(PI, 3), elapsed_ms(t0) >= 0)
+            } aftercare
+            """
+        )
+        self.assertEqual(out.strip(), "3.142 hard")
+        self.assertEqual(err, "")
+
+        # 외부 .ah 파일 선택 임포트 + chastity 보호 + 미존재 심볼 에러
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            (tmp_path / "mylib.ah").write_text(
+                'chastity RATE = 3\nposition triple(x) { climax x * RATE }\n',
+                encoding="utf-8",
+            )
+            main_file = tmp_path / "main.ah"
+            out2, _, _ = self.run_lust(
+                'from "mylib" invite triple as t3, RATE\nforeplay { moan(t3(4), RATE) } aftercare\n',
+                file_path=main_file,
+            )
+            self.assertEqual(out2.strip(), "12 3")
+
+            self.assertLustRaises(
+                ls.ChastityViolationError,
+                'from "mylib" invite RATE\nforeplay { RATE = 99 } aftercare\n',
+                file_path=main_file,
+            )
+            self.assertLustRaises(
+                ls.ModuleInviteError,
+                'from "mylib" invite nonexistent\n',
+                file_path=main_file,
+            )
 
 
 if __name__ == "__main__":

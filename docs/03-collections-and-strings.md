@@ -1,6 +1,6 @@
 # 03. 컬렉션 · 문자열 메서드 & 정조대(`collar`)
 
-LustScript v2.1은 **파이썬 내장 메서드의 누수를 완전히 차단**합니다. 리스트·딕셔너리·문자열에는 반드시 LustScript 전용 메서드를 사용해야 합니다.
+LustScript v2.2는 **파이썬 내장 메서드의 누수를 완전히 차단**합니다. 리스트·딕셔너리·문자열에는 반드시 LustScript 전용 메서드를 사용해야 합니다.
 
 ---
 
@@ -12,28 +12,34 @@ LustScript v2.1은 **파이썬 내장 메서드의 누수를 완전히 차단**�
 | --- | --- | --- |
 | `len(x)` | `x.depth()` | 공통 (List/Dict/String) |
 | `.append(x)` / `.extend(...)` | `.slide_in(*items)` | List |
-| `.pop([i])` | `.pull_out([i])` | List |
+| `.insert(i, x)` | `.slip_in(i, x)` | List |
+| `.pop([i])` / `.remove(x)` | `.pull_out([i])` / `.banish(x)` | List |
+| `.sort([key, reverse])` / `.clear()` | `.tame([key_fn, reverse])` / `.cleanse()` | List |
 | `map` / `filter` / `reduce` / `forEach` | `.dress_up` / `.seduce` / `.melt_into` / `.stroke` | List |
 | `x in list` / `.index(x)` | `.holds(x)` / `.spot(x)` | List |
 | `sep.join(list)` / `list[a:b]` | `.lace(sep)` / `.peel(a, b)` | List |
 | `.reverse()` / `.copy()` | `.flip()` / `.spoil()` | List |
 | `.keys()` / `.values()` / `.items()` | `.kinks()` / `.desires()` / `.pairs()` | Dict |
-| `k in dict` / `.get(k, d)` / `.pop(k)` | `.into(k)` / `.peek(k, d)` / `.unfasten(k)` | Dict |
-| `{**a, **b}` / `.update(b)` | `.entangle(b)` / `.claim(b)` | Dict |
+| `k in dict` / `.get(k, d)` / `.pop(k)` / `.clear()` | `.into(k)` / `.peek(k, d)` / `.unfasten(k)` / `.cleanse()` | Dict |
+| `{**a, **b}` / `.update(b)` | `.entangle(b)` (또는 `{**a, **b}`) / `.claim(b)` | Dict |
 | `.upper()` / `.lower()` / `.strip()` | `.scream()` / `.purr()` / `.undress()` | String |
 | `.split(sep)` / `.replace(a, b)` | `.tear(sep)` / `.swap(a, b)` | String |
 | `sub in s` / `.startswith` / `.endswith` | `.hides(sub)` / `.leads_with` / `.trails_with` | String |
 
 ---
 
-## 2. 리스트 (`List`) 전용 메서드 (17종)
+## 2. 리스트 (`List`) 전용 메서드 (21종)
 
 인덱스 접근(`lst[i]`)이나 대입(`lst[i] = val`)은 음수 인덱스(`lst[-1]` 등 끝에서 역순 접근)도 지원하며, 범위를 벗어나면 **`TooDeepError`**가 발생합니다.
 
 | 메서드 | 원본 변경 | 반환값 / 설명 |
 | --- | :---: | --- |
 | `slide_in(*items)` | O (잠금 검사) | 1개 이상의 요소를 끝에 추가하고 새 길이를 반환 |
+| `slip_in(idx, item)` | O (잠금 검사) | 지정한 정수 인덱스 `idx` 위치에 요소를 삽입하고 새 길이를 반환 (`insert`) |
 | `pull_out([idx])` | O (잠금 검사) | 마지막 요소(또는 `idx` 위치 요소) 제거 후 반환. 비어 있으면 `DryPullOutError`, 범위 초과 시 `TooDeepError` |
+| `banish(item)` | O (잠금 검사) | 처음 일치하는 요소를 제거해 반환 (`remove`). 없으면 `LustRuntimeError` |
+| `cleanse()` | O (잠금 검사) | 리스트의 모든 요소를 비우고 자기 자신 반환 (`clear`) |
+| `tame(key_fn=dry, reverse=soft)` | O (잠금 검사) | 안정 정렬로 제자리 정렬 후 자기 자신 반환 (`sort`). 정렬 키는 모두 숫자이거나 모두 문자열이어야 함 (`LustTypeError`) |
 | `dress_up(fn)` | X | 각 요소에 `fn(x)`를 적용한 새 리스트 반환 (`map`) |
 | `seduce(fn)` | X | `fn(x)`가 참인 요소만 모은 새 리스트 반환 (`filter`) |
 | `melt_into(fn, initial)` | X | `acc = fn(acc, x)`로 누적 축약한 최종 값 반환 (`reduce`) |
@@ -68,10 +74,10 @@ foreplay {
 
 ---
 
-## 3. 딕셔너리 (`Dict`) 전용 메서드 (14종)
+## 3. 딕셔너리 (`Dict`) 전용 메서드 (15종)
 
 - **허용되는 키 타입**: `String`, `Number`, `Bool`(`hard`/`soft`), `dry`만 키로 쓸 수 있습니다. 리스트·딕셔너리·인스턴스 등을 키로 쓰면 **`TabooKeyError`**가 발생합니다. 불리언 키와 숫자 키는 서로 구분됩니다(`{1: "a", hard: "b"}`는 별개의 2개 키로 저장).
-- **없는 키 직접 접근**: `d["missing"]` 또는 `d["missing"] harder`는 **`HardLimitError`**를 발생시킵니다. 안전하게 읽으려면 `d.peek("missing", 기본값)`을 사용하세요.
+- **없는 키 직접 접근**: `d["missing"]`, `d["missing"] += 1`, `d["missing"] harder`는 **`HardLimitError`**를 발생시킵니다. 안전하게 읽으려면 `d.peek("missing", 기본값)`을 사용하세요.
 
 | 메서드 | 원본 변경 | 반환값 / 설명 |
 | --- | :---: | --- |
@@ -81,6 +87,7 @@ foreplay {
 | `into(k)` | X | 키 존재 여부 (`hard` / `soft`) |
 | `peek(k, default=dry)` | X | 키가 있으면 값, 없으면 `default` 반환 |
 | `unfasten(k)` | O (잠금 검사) | 키를 제거하고 해당 값 반환. 없으면 `HardLimitError` |
+| `cleanse()` | O (잠금 검사) | 모든 항목을 비우고 자기 자신 반환 (`clear`) |
 | `entangle(other)` | X | 두 딕셔너리를 병합한 **새 딕셔너리** 반환 (`other` 우선) |
 | `claim(other)` | O (잠금 검사) | `other`의 항목으로 제자리 갱신 후 자기 자신 반환 |
 | `confess(fn)` | X | `fn(k, v)`가 참인 항목만 모은 새 딕셔너리 반환 |
@@ -150,8 +157,8 @@ foreplay {
 
 ### 잠금 중 차단되는 작업 vs 허용되는 작업
 - **차단 (`CollarViolationError`)**:
-  - 리스트: `slide_in`, `pull_out`, `flip`, `lst[i] = val`, `lst[i] harder/gentler`
-  - 딕셔너리: `unfasten`, `claim`, `d[k] = val`, `d[k] harder/gentler`
+  - 리스트: `slide_in`, `slip_in`, `pull_out`, `banish`, `cleanse`, `tame`, `flip`, `lst[i] = val`, `lst[i] += ...`, `lst[i] harder/gentler`
+  - 딕셔너리: `unfasten`, `cleanse`, `claim`, `d[k] = val`, `d[k] += ...`, `d[k] harder/gentler`
 - **허용**:
   - 읽기·조회 메서드(`holds`, `spot`, `peek`, `into`, `depth`, `is_collared` 등)
   - 새 컬렉션을 만들어 반환하는 메서드(`dress_up`, `seduce`, `peel`, `hold_back`, `entangle`, `confess`)

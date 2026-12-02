@@ -1,6 +1,6 @@
-# LustScript (`.ah`) v2.1 — Full-Immersion Edition
+# LustScript (`.ah`) v2.2 — Full-Immersion Edition
 
-컴퓨터공학의 핵심 개념(렉시컬 스코프, 클로저, 데코레이터, 가상 포인터·힙 메모리, OOP·인터페이스·접근 제어, 비동기 Promise, 뮤텍스·스레드 풀, 모듈 시스템)을 **LustScript** 어휘와 세계관으로 구현한 단일 파일 재귀 하강(Recursive-Descent) 인터프리터입니다. 왜 이딴걸 만들었는지 궁금하시다면 아니 원래는 걍 심심풀이로 만들려던거였는데 llm이랑 신나서 대화하다가 이지경까지 옴;
+컴퓨터공학의 핵심 개념(렉시컬 스코프, 클로저, 데코레이터, 가상 포인터·힙 메모리, OOP·정적 멤버·인터페이스·접근 제어, 비동기 Promise, 뮤텍스·스레드 풀, 모듈 시스템)을 **LustScript** 어휘와 세계관으로 구현한 단일 파일 재귀 하강(Recursive-Descent) 인터프리터입니다. 왜 이딴걸 만들었는지 궁금하시다면 아니 원래는 걍 심심풀이로 만들려던거였는데 llm이랑 신나서 대화하다가 이지경까지 옴;
 
 - **단일 파일 · 무의존성**: Python 표준 라이브러리만 사용하며 별도 패키지 설치가 필요 없습니다.
 - **완전한 몰입(Full-Immersion)**: 파이썬 내장 메서드의 누수를 차단하고 리스트·딕셔너리·문자열 전용 메서드와 25종의 커스텀 예외를 제공합니다.
@@ -16,7 +16,7 @@
 ### 실행 방법
 
 ```bash
-# 1) 내장 v2.1 종합 데모 실행 (모든 핵심 기능 시연)
+# 1) 내장 v2.2 종합 데모 실행 (모든 핵심 기능 시연)
 python LustScript.py
 
 # 2) .ah 스크립트 파일 실행
@@ -51,28 +51,30 @@ foreplay {
 | 개념 | 일반 언어 | LustScript | 비고 |
 | --- | --- | --- | --- |
 | 프로그램 시작/마무리 | `main() { ... }` | `foreplay { ... } aftercare` | `aftercare` 생략 시 경고 |
-| 변수 / 상수 | `let` / `const` | `touch` / `chastity` | `chastity`는 초기화 필수 |
+| 변수 / 상수 / 구조 분해 | `let` / `const` / `[a, *b]` | `touch` / `chastity` / `touch [a, *b] = ...` | `chastity`는 초기화 필수, `{k: v = 0}` 지원 |
 | 불리언 / Null | `true` / `false` / `null` | `hard` / `soft` / `dry` | |
+| 숫자 / 이스케이프 | `1_000`, `1e5`, `0xff`, `\u2665` | 동일 지원 (`\u{...}`, `\xXX`, `\0` 포함) | |
 | 문자열 보간 (f-string) | `f"안녕 {x}"` / `` `안녕 ${x}` `` | `m"안녕 {x}"` / `m'안녕 {x}'` | Moan-string (`{{`/`}}` 이스케이프) |
-| 조건문 | `if` / `else if` / `else` | `tease` / `rough tease` / `rough` | |
+| 조건문 / 삼항 | `if` / `else if` / `else` / `? :` | `tease` / `rough tease` / `rough` / `c ? a : b` | |
+| 다중 분기문 | `switch` / `case` / `default` | `fantasy (x) { scene v1, v2 { ... } rough { ... } }` | 자동 탈출(fall-through 없음) |
 | 반복문 | `while` / `for ... in` | `thrust` / `caress ... in` | `thrust` 최대 100,000회 |
 | 숫자 범위 | `0..5` / `0..=5` / `step` | `0 edging 5` / `0 all_the_way 5` / `pace` | 정수 `List` 생성 (최대 100,000개) |
 | 흐름 제어 | `continue` / `break` | `deeper` / `safeword` | |
-| 증감 연산 | `x++` / `x--` | `x harder` / `x gentler` | 같은 줄에 작성 |
-| 함수 / 반환 | `def` / `return` | `position` / `climax` | 도달 불가 코드 시 에러 |
-| 익명 함수 (람다) | `x => expr` | `one_night(x) -> expr` | `{ ... }` 블록 본문 가능 |
+| 복합 대입 / 증감 / 거듭제곱 | `+=`, `**`, `x++` / `x--` | `+=`, `-=`, `*=`, `/=`, `%=`, `**=`, `**`, `harder`/`gentler` | `harder`/`gentler`는 같은 줄 |
+| 함수 / 반환 | `def f(a=1, *r)` / `return` | `position f(a=1, *r)` / `climax` | 스프레드 `*arr`, 도달 불가 코드 시 에러 |
+| 익명 함수 (람다) | `x => expr` | `one_night(x = 0) -> expr` | `{ ... }` 블록 본문 가능 |
 | 데코레이터 | `@decorator` | `@gag`, `@blindfold` | 음소거 / 에러 은폐 |
-| 예외 처리 / 발생 | `try` / `catch` / `finally` / `throw` | `beg` / `punish (e)` / `soothe { ... }` / `spank` | `punish`·`soothe` 중 하나 이상 필수 |
+| 예외 처리 / 발생 | `try` / `catch (T e)` / `finally` / `throw` | `beg` / `punish (T as e)` / `soothe` / `spank` | 다중 타입별 `punish` 지원 |
 | 출력 / 에러 / 디버그 | `print` / `stderr` / `debug` | `moan` / `whimper` / `whisper` | `--quiet` 시 `whisper` 숨김 |
 | 입력 / 대기 / 길이 | `input` / `sleep` / `len` | `swallow` / `refractory(ms)` / `.depth()` | 길이 조회는 메서드 전용 |
-| 형변환 | `str(x)`, `int(x)` | `x roleplay_as String` | `String`, `Number`, `Bool`, `List` |
-| 클래스 / 상속 | `class` / `extends` | `dom role`, `role` / `sub` | `self`, `master`(super) |
+| 형변환 / 타입 검사 | `str(x)`, `typeof x`, `x is T` | `x roleplay_as String`, `taste(x)`, `x fits T` | 내장 타입·`role`·`contract` 판별 |
+| 클래스 / 상속 / 정적 / `__str__` | `class` / `extends` / `static` / `__str__` | `dom role`, `role` / `sub` / `freeuse` / `position moan_as()` | `self`, `master`(super) |
 | 인터페이스 / 오버라이드 | `interface` / `implements` / `@Override` | `contract` / `submits_to` / `obey` | 계약 위반 시 에러 |
 | 접근 제어자 | `public` / `protected` / `private` | `exposed` / `intimate` / `locked` | `locked`는 상속 간 완전 격리 |
 | 비동기 / 대기 | `async def` / `await` | `crave position` / `kneel` | 리스트 병렬 `kneel [...]` 지원 |
 | 포인터 / 가상 힙 | `unsafe`, `&x`, `*p`, `malloc`/`free` | `raw { ... }`, `leash`, `yank`, `stretch`/`drain` | `maid()`로 미해제 일괄 회수 |
 | 뮤텍스 / 스레드 풀 | `Mutex` / `ThreadPool` | `cuffs()` / `orgy(n)` | `tie_up`/`untie`, `dispatch`/`finish` |
-| 모듈 불러오기 | `import "mod" as m` | `invite "mod" as m` | 내장 `std/pleasure`, `std/afterglow` |
+| 모듈 불러오기 | `import` / `from m import a as b` | `invite "mod" as m` / `from "mod" invite a as b` | 내장 `std/pleasure`, `std/afterglow` |
 
 ---
 
@@ -104,9 +106,9 @@ foreplay {
 
 ## VS Code 확장 (에디터 지원)
 
-저장소의 [`lustscript-vscode/`](lustscript-vscode/) 폴더에 **LustScript (`.ah`) 공식 VS Code 확장(`v1.4.0`)**이 포함되어 있습니다. 외부 패키지(`node_modules`) 없이 폴더 복사만으로 바로 동작합니다.
+저장소의 [`lustscript-vscode/`](lustscript-vscode/) 폴더에 **LustScript (`.ah`) 공식 VS Code 확장(`v1.5.0`)**이 포함되어 있습니다. 외부 패키지(`node_modules`) 없이 폴더 복사만으로 바로 동작합니다.
 
-- **문법 하이라이팅**: LustScript v2.1 예약어(46개), 내장 함수, 전용 메서드, 데코레이터(`@gag`, `@blindfold`), 주석(`//`, `/* */`) 지원
+- **문법 하이라이팅**: LustScript v2.2 예약어(51개), 내장 함수(11개), 전용 메서드, 데코레이터(`@gag`, `@blindfold`), 주석(`//`, `/* */`), 확장 숫자/유니코드 이스케이프 지원
 - **스마트 자동완성 · 호버 설명 · 인자 힌트**: 마우스 호버 시 한글 문서/시그니처 표시, 경량 타입 추론 및 `invite` 모듈 별칭 인식으로 `.` 뒤 정확한 메서드 추천, 괄호 입력 시 매개변수 힌트 팝업
 - **실시간 진단 & Quick Fix**: 파이썬/JS 메서드(`.append()`, `.split()`, `len()` 등) 오용 감지 + 원클릭 자동 치환, `aftercare` 누락·`raw` 외부 호출·`climax` 뒤 도달 불가 코드·`chastity` 위반 사전 경고
 - **정의로 이동 (`F12`) & 아웃라인 (`Ctrl+Shift+O`)**: 파일 내 심볼 및 `invite` 로컬 `.ah` 모듈 탐색 지원

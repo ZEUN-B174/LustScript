@@ -7,6 +7,7 @@ const {
   KEYWORDS,
   SPECIAL_VARS,
   CAST_TYPES,
+  FITS_TYPES,
   DECORATORS,
   BUILTINS,
   METHODS_BY_TYPE,
@@ -140,11 +141,12 @@ function makeMethodCompletion(m, textAfterCursor, sortPrefix = '1') {
 function makeRoleFieldCompletion(f, sortPrefix = '0') {
   const item = new vscode.CompletionItem(f.name, vscode.CompletionItemKind.Field);
   const typeLabel = f.inferredType ? `: ${f.inferredType}` : '';
-  const modLabel = `${f.visibility} ${f.isConst ? 'chastity' : 'touch'}`;
+  const staticPrefix = f.isStatic ? 'freeuse ' : '';
+  const modLabel = `${staticPrefix}${f.visibility} ${f.isConst ? 'chastity' : 'touch'}`;
   item.detail = `(${f.declaredIn}) ${modLabel} ${f.name}${typeLabel}`;
   item.documentation = buildMarkdownDoc(
     `${modLabel} ${f.name}${f.initExpr ? ` = ${f.initExpr}` : ''}`,
-    `${f.declaredIn} 필드`,
+    `${f.declaredIn} ${f.isStatic ? 'freeuse 정적 필드' : '필드'}`,
     f.isDynamic ? '`self`를 통해 동적으로 정의된 `exposed` 필드입니다.' : ''
   );
   item.sortText = `${sortPrefix}_0_${f.name}`;
@@ -153,9 +155,10 @@ function makeRoleFieldCompletion(f, sortPrefix = '0') {
 
 function makeRoleMethodCompletion(m, textAfterCursor, sortPrefix = '0') {
   const item = new vscode.CompletionItem(m.name, vscode.CompletionItemKind.Method);
-  const sig = `${m.isAsync ? 'crave ' : ''}position ${m.name}(${m.params.join(', ')})`;
+  const staticPrefix = m.isStatic ? 'freeuse ' : '';
+  const sig = `${staticPrefix}${m.isAsync ? 'crave ' : ''}position ${m.name}(${m.params.join(', ')})`;
   item.detail = `(${m.declaredIn}) ${m.visibility} ${sig}`;
-  item.documentation = buildMarkdownDoc(sig, `${m.declaredIn} 메서드`, '');
+  item.documentation = buildMarkdownDoc(sig, `${m.declaredIn} ${m.isStatic ? 'freeuse 정적 메서드' : '메서드'}`, '');
   item.sortText = `${sortPrefix}_1_${m.name}`;
   item.insertText = makeCallableSnippet(m.name, m.params, textAfterCursor);
   return item;
@@ -213,10 +216,10 @@ function createCompletionProvider() {
         const beforeCursor = lineText.slice(0, position.character);
         const afterCursor = lineText.slice(position.character);
 
-        // 1. Inside string literal: only offer module paths for `invite "..."`
+        // 1. Inside string literal: offer module paths for `invite "..."` or `from "..."`
         const strRange = isInRanges(docInfo.stringRanges, offset, true);
         if (strRange) {
-          if (/\binvite\s+["'][^"']*$/.test(beforeCursor)) {
+          if (/\b(?:invite|from)\s+["'][^"']*$/.test(beforeCursor)) {
             const items = [];
             for (const modName of Object.keys(STDLIB)) {
               const item = new vscode.CompletionItem(modName, vscode.CompletionItemKind.Module);
@@ -268,6 +271,30 @@ function createCompletionProvider() {
           });
         }
 
+        // 3b. Type / Role / Contract completion after `fits `
+        if (/\bfits\s+[A-Za-z0-9_]*$/.test(beforeCursor)) {
+          const items = Object.values(FITS_TYPES).map((t) => {
+            const item = new vscode.CompletionItem(t.label, vscode.CompletionItemKind.TypeParameter);
+            item.detail = t.detail;
+            item.documentation = buildMarkdownDoc(`expr fits ${t.label}`, t.detail, t.doc);
+            item.sortText = `1_${t.label}`;
+            return item;
+          });
+          for (const r of docInfo.roles) {
+            const item = new vscode.CompletionItem(r.name, vscode.CompletionItemKind.Class);
+            item.detail = `${r.isDom ? 'dom ' : ''}role ${r.name}`;
+            item.sortText = `0_0_${r.name}`;
+            items.push(item);
+          }
+          for (const c of docInfo.contracts) {
+            const item = new vscode.CompletionItem(c.name, vscode.CompletionItemKind.Interface);
+            item.detail = `contract ${c.name}`;
+            item.sortText = `0_1_${c.name}`;
+            items.push(item);
+          }
+          return items;
+        }
+
         // 4. Member completion after '.'
         const memberMatch = beforeCursor.match(/\.([A-Za-z0-9_]*)$/);
         if (memberMatch) {
@@ -287,6 +314,15 @@ function createCompletionProvider() {
                 return makeExternalModuleCompletions(extInfo, modPath, afterCursor);
               }
             }
+          }
+
+          if (receiverType && receiverType.startsWith('role-static:')) {
+            const roleName = receiverType.slice('role-static:'.length);
+            const { fields, methods } = getRoleMembers(docInfo, roleName, 'static');
+            return [
+              ...fields.map((f) => makeRoleFieldCompletion(f, '0')),
+              ...methods.map((m) => makeRoleMethodCompletion(m, afterCursor, '0')),
+            ];
           }
 
           if (receiverType && receiverType.startsWith('role:')) {
@@ -574,26 +610,36 @@ function createHoverProvider() {
           }
         }
 
-        // 2b. Role / master member
-        if (receiverType && (receiverType.startsWith('role:') || receiverType.startsWith('master:'))) {
+        // 2b. Role / static role / master member
+        if (
+          receiverType &&
+          (receiverType.startsWith('role:') ||
+            receiverType.startsWith('role-static:') ||
+            receiverType.startsWith('master:'))
+        ) {
           const isMaster = receiverType.startsWith('master:');
-          const roleName = receiverType.slice(isMaster ? 'master:'.length : 'role:'.length);
-          const accessMode = isMaster ? 'master' : receiverExpr === 'self' ? 'self' : 'external';
+          const isStatic = receiverType.startsWith('role-static:');
+          const roleName = receiverType.slice(receiverType.indexOf(':') + 1);
+          const accessMode = isMaster ? 'master' : isStatic ? 'static' : receiverExpr === 'self' ? 'self' : 'external';
           const { fields, methods } = getRoleMembers(docInfo, roleName, accessMode);
 
           const method = methods.find((m) => m.name === word);
           if (method) {
-            const sig = `${method.visibility} ${method.isAsync ? 'crave ' : ''}position ${method.name}(${method.params.join(', ')})`;
+            const sig = `${method.isStatic ? 'freeuse ' : ''}${method.visibility} ${method.isAsync ? 'crave ' : ''}position ${method.name}(${method.params.join(', ')})`;
             return new vscode.Hover(
-              buildMarkdownDoc(sig, `${method.declaredIn} 메서드`, ''),
+              buildMarkdownDoc(sig, `${method.declaredIn} ${method.isStatic ? 'freeuse 정적 메서드' : '메서드'}`, ''),
               wordRange
             );
           }
           const field = fields.find((f) => f.name === word);
           if (field) {
-            const sig = `${field.visibility} ${field.isConst ? 'chastity' : 'touch'} ${field.name}${field.inferredType ? `: ${field.inferredType}` : ''}`;
+            const sig = `${field.isStatic ? 'freeuse ' : ''}${field.visibility} ${field.isConst ? 'chastity' : 'touch'} ${field.name}${field.inferredType ? `: ${field.inferredType}` : ''}`;
             return new vscode.Hover(
-              buildMarkdownDoc(sig, `${field.declaredIn} 필드`, field.initExpr ? `초기값: \`${field.initExpr}\`` : ''),
+              buildMarkdownDoc(
+                sig,
+                `${field.declaredIn} ${field.isStatic ? 'freeuse 정적 필드' : '필드'}`,
+                field.initExpr ? `초기값: \`${field.initExpr}\`` : ''
+              ),
               wordRange
             );
           }
@@ -661,8 +707,8 @@ function createHoverProvider() {
           wordRange
         );
       }
-      if (CAST_TYPES[word]) {
-        const ct = CAST_TYPES[word];
+      if (FITS_TYPES[word]) {
+        const ct = FITS_TYPES[word];
         return new vscode.Hover(buildMarkdownDoc(ct.label, ct.detail, ct.doc), wordRange);
       }
 
@@ -806,17 +852,23 @@ function createSignatureHelpProvider() {
                 }
               }
             }
-          } else if (receiverType && (receiverType.startsWith('role:') || receiverType.startsWith('master:'))) {
+          } else if (
+            receiverType &&
+            (receiverType.startsWith('role:') ||
+              receiverType.startsWith('role-static:') ||
+              receiverType.startsWith('master:'))
+          ) {
             const isMaster = receiverType.startsWith('master:');
-            const roleName = receiverType.slice(isMaster ? 'master:'.length : 'role:'.length);
-            const accessMode = isMaster ? 'master' : receiverExpr === 'self' ? 'self' : 'external';
+            const isStatic = receiverType.startsWith('role-static:');
+            const roleName = receiverType.slice(receiverType.indexOf(':') + 1);
+            const accessMode = isMaster ? 'master' : isStatic ? 'static' : receiverExpr === 'self' ? 'self' : 'external';
             const { methods } = getRoleMembers(docInfo, roleName, accessMode);
             const m = methods.find((x) => x.name === calleeName);
             if (m) {
               signatures.push(
                 toSignatureInfo(
                   `${m.declaredIn}.${m.name}(${m.params.join(', ')})`,
-                  `${m.visibility} ${m.isAsync ? 'crave ' : ''}메서드`,
+                  `${m.isStatic ? 'freeuse ' : ''}${m.visibility} ${m.isAsync ? 'crave ' : ''}메서드`,
                   m.params
                 )
               );
@@ -908,10 +960,16 @@ function createDefinitionProvider() {
         const receiverExpr = extractReceiverExpression(docInfo.text, docInfo.masked, prevIdx);
         const receiverType = inferExpressionType(receiverExpr, docInfo, prevIdx);
 
-        if (receiverType && (receiverType.startsWith('role:') || receiverType.startsWith('master:'))) {
+        if (
+          receiverType &&
+          (receiverType.startsWith('role:') ||
+            receiverType.startsWith('role-static:') ||
+            receiverType.startsWith('master:'))
+        ) {
           const isMaster = receiverType.startsWith('master:');
-          const roleName = receiverType.slice(isMaster ? 'master:'.length : 'role:'.length);
-          const accessMode = isMaster ? 'master' : receiverExpr === 'self' ? 'self' : 'external';
+          const isStatic = receiverType.startsWith('role-static:');
+          const roleName = receiverType.slice(receiverType.indexOf(':') + 1);
+          const accessMode = isMaster ? 'master' : isStatic ? 'static' : receiverExpr === 'self' ? 'self' : 'external';
           const { fields, methods } = getRoleMembers(docInfo, roleName, accessMode);
 
           const m = methods.find((x) => x.name === word);

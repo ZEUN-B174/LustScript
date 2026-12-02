@@ -6,7 +6,7 @@ LustScript의 25종 커스텀 예외 계층, 2종 런타임 경고, CLI 옵션�
 
 ## 1. 커스텀 예외 계층도
 
-`beg { ... } punish (err) { ... }`는 **`LustRuntimeError`와 그 모든 하위 예외**를 포착합니다. (`LustSyntaxError`는 실행 전 파싱 단계에서 발생합니다.)
+`beg { ... } punish (err) { ... }`는 **`LustRuntimeError`와 그 모든 하위 예외**를 포착하며, `punish (TooDeepError, HardLimitError as err) { ... }`처럼 특정 예외 타입만 골라 다중 분기할 수도 있습니다. (`LustSyntaxError`는 실행 전 파싱 단계에서 발생합니다.)
 
 ```text
 LustError
@@ -56,7 +56,7 @@ LustError
 ### CLI 실행 옵션
 
 ```bash
-python LustScript.py                      # v2.1 내장 종합 데모 + 외부 모듈 데모 실행
+python LustScript.py                      # v2.2 내장 종합 데모 + 외부 모듈 데모 실행
 python LustScript.py script.ah            # .ah 파일 실행
 python LustScript.py --quiet script.ah    # whisper() 디버그 출력 비활성화
 python LustScript.py --repl               # 대화형 REPL 시작
@@ -104,7 +104,7 @@ ah> exit
 8. **`thrust` 루프에서 카운터 증가를 빼먹음**
    - 100,000회 도달 시 `IgnoredSafewordException`으로 자동 강제 종료됩니다. 종료 조건이나 `i harder` / `safeword`를 확인하세요.
 9. **예약어를 변수 이름으로 사용함**
-   - `raw`, `role`, `sub`, `dom`, `hard`, `soft`, `dry`, `in`, `as`, `position`, `soothe` 등은 예약 키워드이므로 변수명으로 쓸 수 없습니다(`LustSyntaxError`). `raw_text`, `user_role`처럼 구분된 이름을 사용하세요.
+   - `raw`, `role`, `sub`, `dom`, `hard`, `soft`, `dry`, `in`, `as`, `from`, `fits`, `fantasy`, `scene`, `freeuse`, `position`, `soothe` 등 51개 예약 키워드는 변수명으로 쓸 수 없습니다(`LustSyntaxError`). `raw_text`, `user_role`처럼 구분된 이름을 사용하세요.
 
 ---
 

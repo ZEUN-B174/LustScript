@@ -1,6 +1,6 @@
-# 04. 객체지향 (Role · 상속 · Contract · 접근 제어)
+# 04. 객체지향 (Role · 상속 · 정적 멤버 · Contract · 접근 제어)
 
-LustScript는 클래스(`dom role` / `role`), 생성자(`init`), 상속(`sub`), 명시적 오버라이드(`obey`), 부모 호출(`master`), 3단계 접근 제어(`exposed` / `intimate` / `locked`), 인터페이스 계약(`contract` / `submits_to`)을 지원합니다.
+LustScript는 클래스(`dom role` / `role`), 생성자(`init`), 문자열화 훅(`moan_as`), 정적 멤버(`freeuse`), 상속(`sub`), 명시적 오버라이드(`obey`), 부모 호출(`master`), 3단계 접근 제어(`exposed` / `intimate` / `locked`), 인터페이스 계약(`contract` / `submits_to`)을 지원합니다.
 
 ---
 
@@ -159,7 +159,50 @@ foreplay {
 ```
 
 ### 메서드 수식어 조합
-`role` 본문의 메서드 앞에는 `@gag`, `@blindfold`, `exposed`/`intimate`/`locked`, `obey`, `crave`를 **자유로운 순서로 조합**해 붙일 수 있습니다. (단, 접근 제어자는 멤버당 1개만 허용되며, 필드에는 `@데코레이터`·`obey`·`crave`를 붙일 수 없습니다.)
+`role` 본문의 메서드 앞에는 `@gag`, `@blindfold`, `exposed`/`intimate`/`locked`, `obey`, `freeuse`, `crave`를 **자유로운 순서로 조합**해 붙일 수 있습니다. (단, 접근 제어자는 멤버당 1개만 허용되며, 필드에는 `@데코레이터`·`obey`·`crave`를 붙일 수 없고, `freeuse` 메서드는 `obey`·`init`·`moan_as`와 함께 쓸 수 없습니다.)
+
+---
+
+## 5. 정적 멤버(`freeuse`)와 문자열화 훅(`position moan_as()`)
+
+### 정적 필드 · 정적 메서드: `freeuse`
+`freeuse` 수식자를 붙이면 인스턴스가 아닌 **클래스(`role`) 자체에 공유되는 정적 필드·메서드**를 선언할 수 있습니다.
+
+- `Role.field` / `Role.method(...)`로 직접 접근하며, 인스턴스(`obj.field`, `obj.method(...)`)에서도 동일 이름의 인스턴스 멤버가 없으면 폴백 조회됩니다.
+- `freeuse` 메서드 내부에는 `self`와 `master`가 바인딩되지 않으며, 같은 클래스의 `freeuse` 필드·메서드는 이름만으로 바로 참조할 수 있습니다.
+- `exposed` / `intimate` / `locked` 접근 제어와 `chastity` 불변 규칙, `crave`(비동기) 및 `@gag`/`@blindfold` 데코레이터가 인스턴스 멤버와 동일하게 적용됩니다(`freeuse locked` 역시 상속 간 완전 격리).
+
+### 인스턴스 문자열화 훅: `exposed position moan_as()`
+`role`에 `exposed position moan_as()`를 정의하면 `moan(obj)`, `m"{obj}"`, `obj roleplay_as String`, `list.lace()` 등 모든 문자열 변환 시 자동으로 호출됩니다.
+
+- 반드시 `exposed`(공개) 및 비-`crave`(동기) 메서드로 선언해야 하며, **`String`을 반환**해야 합니다(위반 시 `LustTypeError`).
+- `obey position moan_as()`로 오버라이드하고 `master.moan_as()`를 호출할 수 있으며, `moan_as()` 내부에서 자기 자신(`self`)을 다시 포맷하는 재진입 시에는 무한 재귀 대신 기본 표기(`<RoleName instance>`)로 안전하게 폴백합니다.
+
+```lustscript
+dom role GuestCard {
+    freeuse chastity MANOR = "Velvet Manor"
+    freeuse touch issued = 0
+
+    freeuse exposed position issue(name) {
+        GuestCard.issued += 1
+        climax GuestCard(name, GuestCard.issued)
+    }
+
+    position init(name, num) {
+        self.name = name
+        self.num = num
+    }
+
+    exposed position moan_as() {
+        climax m"[{MANOR} #{self.num}] {self.name}"
+    }
+}
+
+foreplay {
+    touch card = GuestCard.issue("아르카나")
+    moan(card, "/ 발급 수:", GuestCard.issued)    // [Velvet Manor #1] 아르카나 / 발급 수: 1
+} aftercare
+```
 
 ```lustscript
 @gag

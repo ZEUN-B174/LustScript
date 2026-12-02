@@ -1,8 +1,8 @@
 {
   "name": "lustscript-lang",
   "displayName": "LustScript (.ah) Language Support",
-  "description": "Full language support for LustScript (.ah) v2.1: syntax highlighting, IntelliSense autocomplete, hover docs, signature help, live diagnostics with Quick Fix, Go to Definition, Outline, snippets, icon, and Velvet Manor dark theme.",
-  "version": "1.4.0",
+  "description": "Full language support for LustScript (.ah) v2.2: syntax highlighting, IntelliSense autocomplete, hover docs, signature help, live diagnostics with Quick Fix, Go to Definition, Outline, snippets, icon, and Velvet Manor dark theme.",
+  "version": "1.5.0",
   "publisher": "lustscript",
   "engines": {
     "vscode": "^1.70.0"

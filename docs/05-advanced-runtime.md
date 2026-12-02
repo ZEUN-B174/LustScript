@@ -13,10 +13,10 @@ LustScript는 C/Rust의 `unsafe` 블록과 유사한 **`raw { ... }`** 영역과
 
 | 구문 / 함수 | 역할 | 비고 |
 | --- | --- | --- |
-| `leash(var)` / `leash(obj.field)` | 변수 또는 객체 필드를 가리키는 `VarPointer` 생성 | 접근 제어(`locked`/`intimate`) 검사 적용 |
+| `leash(var)` / `leash(obj.field)` / `leash(Role.field)` | 변수, 인스턴스 필드 또는 `freeuse` 정적 필드를 가리키는 `VarPointer` 생성 | 접근 제어(`locked`/`intimate`) 검사 적용 |
 | `stretch([initial_val])` | 가상 힙(`0x1000`부터 `0x10` 간격)에 값 할당 후 `HeapPointer` 반환 | 기본값 `dry` |
 | `yank(ptr)` | 포인터가 가리키는 값 읽기 | Use-After-Free 시 `BarebackSegfault` |
-| `yank(ptr) = val` | 포인터가 가리키는 대상에 값 쓰기 | `chastity` 대상이면 `ChastityViolationError` |
+| `yank(ptr) = val` / `yank(ptr) += val` | 포인터가 가리키는 대상에 값 대입 / 복합 대입 | `chastity` 대상이면 `ChastityViolationError` |
 | `yank(ptr) harder` / `gentler` | 포인터가 가리키는 숫자 값을 1 증가 / 감소 | 같은 줄에 작성 |
 | `drain(heap_ptr)` | `stretch()`로 할당한 힙 메모리 해제 | 이중 해제(Double Free) 또는 `VarPointer` 전달 시 `BarebackSegfault` |
 | `maid()` | 미해제 힙 메모리를 전부 회수하고 회수 개수를 반환 | **`raw` 블록 바깥에서도 호출 가능** |

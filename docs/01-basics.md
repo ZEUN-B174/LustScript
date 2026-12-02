@@ -52,7 +52,7 @@ touch text = "  hello world  "
 
 ---
 
-## 3. 변수와 상수: `touch` / `chastity`
+## 3. 변수 · 상수 · 구조 분해: `touch` / `chastity`
 
 | 키워드 | 의미 | 특징 |
 | --- | --- | --- |
@@ -67,7 +67,13 @@ foreplay {
 
     chastity LIMIT = 100
     // LIMIT = 200          // ChastityViolationError!
-    moan(score, empty_slot, LIMIT)
+
+    // 리스트/딕셔너리 구조 분해 & 다중 대입 스왑
+    touch [head, *tail] = [10, 20, 30]
+    touch {name, rank = "S"} = {"name": "Luna"}
+    touch a, b = 1, 2
+    a, b = b, a
+    moan(score, empty_slot, LIMIT, head, tail, name, rank, a, b)
 } aftercare
 ```
 
@@ -81,12 +87,12 @@ LustScript는 6가지 기본 값을 사용합니다.
 
 | 타입 | 리터럴 예시 | 설명 |
 | --- | --- | --- |
-| Number | `42`, `3.14`, `-7` | 정수(`int`)와 실수(`float`) |
-| String | `"hello"`, `'world'`, `m"hi {x}"` | `\n`, `\t`, `\r`, `\\`, `\"`, `\'` 이스케이프 및 Moan-string(`m"..."`) 보간 지원 |
+| Number | `42`, `3.14`, `1_000_000`, `1.5e-3`, `0xff`, `0b1010`, `0o755` | 정수(`int`)와 실수(`float`), 구분자(`_`)·지수·진법 표기 지원 |
+| String | `"hello"`, `'world'`, `"\u2665"`, `m"hi {x}"` | `\n`, `\t`, `\r`, `\\`, `\"`, `\'`, `\0`, `\xXX`, `\uXXXX`, `\u{...}` 이스케이프 및 Moan-string(`m"..."`) 보간 지원 |
 | Bool | `hard`, `soft` | 참(`true`), 거짓(`false`) |
 | Null | `dry` | 값 없음(`None` / `null`) |
-| List | `[1, "a", hard]` | 순서가 있는 가변 컬렉션 (끝 쉼표 허용) |
-| Dict | `{"name": "Luna", "lv": 3}` | 키-값 매핑 (끝 쉼표 허용) |
+| List | `[1, "a", *more,]` | 순서가 있는 가변 컬렉션 (스프레드 `*` 및 끝 쉼표 허용) |
+| Dict | `{"name": "Luna", **extra,}` | 키-값 매핑 (스프레드 `**` 및 끝 쉼표 허용) |
 
 ### Moan-string (문자열 보간: `m"..."` / `m'...'`)
 문자열 앞에 `m` 접두사를 붙이면 `{표현식}` 형태로 변수·연산·메서드 호출·범위 표현식 등을 바로 녹여 넣을 수 있습니다. 보간된 값은 `roleplay_as String`과 동일한 LustScript 표기법(`hard`, `soft`, `dry` 등)으로 자동 포맷되며 결과 타입은 일반 `String`입니다.
@@ -121,22 +127,24 @@ foreplay {
 
 | 순위 | 연산자 | 설명 |
 | --- | --- | --- |
-| 1 | `.attr`, `()`, `[]` | 멤버 접근, 함수 호출, 인덱싱 |
+| 1 | `.attr`, `()`, `[]` | 멤버 접근, 함수 호출(후행 쉼표·`*arr` 스프레드 지원), 인덱싱 |
 | 2 | `roleplay_as Type` | 명시적 형변환 |
-| 3 | `not`, `-` | 논리 부정(Bool 반환), 단항 음수(숫자 전용) |
-| 4 | `*`, `/`, `%` | 곱셈, 나눗셈(실수 반환), 나머지 (숫자 전용) |
-| 5 | `+`, `-` | `+`는 같은 타입끼리(숫자/문자열/리스트), `-`는 숫자 전용 |
-| 6 | `edging`, `all_the_way`, `pace` | 정수 범위 `List` 생성 (`[start, end)`, `[start, end]`, 선택 보폭 `pace`) |
-| 7 | `<`, `<=`, `>`, `>=` | 크기 비교 (숫자 전용) |
-| 8 | `==`, `!=` | 동등 비교 |
-| 9 | `and` | 단락(short-circuit) 논리곱 |
-| 10 | `or` | 단락(short-circuit) 논리합 |
+| 3 | `**` | 거듭제곱 (우결합, 숫자 전용; `-2 ** 2 == -4`, `2 ** 3 ** 2 == 512`) |
+| 4 | `not`, `-`, `+` | 논리 부정(Bool 반환), 단항 음수/양수(숫자 전용) |
+| 5 | `*`, `/`, `%` | 곱셈, 나눗셈(실수 반환), 나머지 (숫자 전용) |
+| 6 | `+`, `-` | `+`는 같은 타입끼리(숫자/문자열/리스트), `-`는 숫자 전용 |
+| 7 | `edging`, `all_the_way`, `pace` | 정수 범위 `List` 생성 (`[start, end)`, `[start, end]`, 선택 보폭 `pace`) |
+| 8 | `<`, `<=`, `>`, `>=`, `fits` | 크기 비교 (숫자끼리 또는 문자열끼리), 타입·role·contract 판별 (`x fits Type`) |
+| 9 | `==`, `!=` | 동등 비교 |
+| 10 | `and` | 단락(short-circuit) 논리곱 |
+| 11 | `or` | 단락(short-circuit) 논리합 |
+| 12 | `cond ? a : b` | 삼항 조건 표현식 (우결합, 단락 평가) |
 
 ### 연산자 주의사항
 - **`+`는 암묵적 형변환을 하지 않습니다.** `"점수: " + 10`은 `LustTypeError`가 발생하므로 `m"점수: {10}"` 또는 `10 roleplay_as String`으로 변환해야 합니다.
-- **딕셔너리에는 `+`를 사용할 수 없습니다.** 비파괴 병합은 `d1.entangle(d2)`, 제자리 병합은 `d1.claim(d2)`를 사용하세요.
+- **딕셔너리에는 `+`를 사용할 수 없습니다.** 비파괴 병합은 `d1.entangle(d2)` 또는 `{**d1, **d2}`, 제자리 병합은 `d1.claim(d2)`를 사용하세요.
 - **논리 연산자는 단어 형태(`and`, `or`, `not`)만 지원합니다.** (`&&`, `||`, `!`는 `LustSyntaxError`)
-- **숫자 전용 연산자**(`-`, `*`, `/`, `%`, `<`, `<=`, `>`, `>=`, 단항 `-`)에는 불리언(`hard`, `soft`)을 넣을 수 없습니다.
+- **숫자 전용 연산자**(`-`, `*`, `/`, `%`, `**`, 단항 `+`/`-`)에는 불리언(`hard`, `soft`)을 넣을 수 없으며, `<`, `<=`, `>`, `>=`는 **숫자끼리 또는 문자열끼리**만 비교할 수 있습니다.
 - **동등 비교(`==`, `!=`)** 역시 불리언과 숫자를 엄격히 구분합니다(`hard == 1`, `soft == 0`은 모두 `soft`). 반면 정수와 실수는 같은 `Number`로 취급됩니다(`1 == 1.0`은 `hard`).
 - **`and` / `or`**는 Python·JS와 마찬가지로 단락 평가하며, 불리언으로 강제 변환하지 않고 **결정된 피연산자 값 자체**를 반환합니다.
 
@@ -145,50 +153,57 @@ foreplay {
     touch a = [1, 2] + [3, 4]                        // [1, 2, 3, 4]
     touch d = {"x": 1}.entangle({"x": 9, "y": 2})    // {'x': 9, 'y': 2}
     touch fallback = "" or "기본값"                   // "기본값"
-    moan(a, d, fallback)
+    touch label = (2 ** 3 > 5) ? "크다" : "작다"      // "크다"
+    moan(a, d, fallback, label, "a" < "b")
 } aftercare
 ```
 
 ---
 
-## 6. 형변환: `roleplay_as`
+## 6. 형변환(`roleplay_as`)과 타입 검사(`taste` / `fits`)
 
 `표현식 roleplay_as 타입명` 형식으로 변환합니다. 지원하는 타입명은 대소문자를 정확히 구분합니다.
 
 | 대상 타입 | 동작 |
 | --- | --- |
-| `String` | LustScript 표기법 문자열로 변환 (`hard` → `"hard"`, `dry` → `"dry"`) |
+| `String` | LustScript 표기법 문자열로 변환 (`hard` → `"hard"`, `dry` → `"dry"`, `role`의 `moan_as()` 반영) |
 | `Number` | `hard` → `1`, `soft` → `0`, 숫자 값은 그대로 유지, 문자열은 정수·실수(지수 표기 포함)로 파싱 |
 | `Bool` | Truthiness 규칙에 따라 `hard` 또는 `soft` |
 | `List` | 리스트 → 얕은 복제, 딕셔너리 → 키 리스트, 문자열 → 문자 리스트 |
+
+### 런타임 타입 확인: `taste(x)` / `x fits Target`
+- **`taste(x)`**: 값의 런타임 타입명을 문자열(`"Number"`, `"String"`, `"Bool"`, `"Dry"`, `"List"`, `"Dict"`, `"Position"`, `"Role"`, `"Contract"`, `"Promise"`, `"Module"`, `"Pointer"`, `"Cuffs"`, `"Orgy"`, 또는 `role` 이름)로 반환합니다.
+- **`x fits Target`**: 값이 지정한 내장 타입(`Number`, `String`, `Bool`, `Dry`/`dry`, `List`, `Dict`, `Position`, `Role`, `Contract`, `Promise`, `Module`, `Pointer`, `Cuffs`, `Orgy`), `role`(상속 계층 포함), 또는 `contract`(이행 여부)에 부합하는지 `Bool`로 반환합니다.
 
 ```lustscript
 foreplay {
     touch age = "25" roleplay_as Number
     touch msg = "나이: " + (age roleplay_as String)
     touch chars = "abc" roleplay_as List
-    moan(msg, chars, hard roleplay_as Number)
+    moan(msg, chars, taste(age), age fits Number, dry fits dry)
 } aftercare
 ```
 
 ---
 
-## 7. 증감 문장: `harder` / `gentler`
+## 7. 복합 대입(`+=` 등)과 증감 문장(`harder` / `gentler`)
 
-숫자 값을 1 증가(`harder`, `++`)하거나 1 감소(`gentler`, `--`)시키는 **문장(Statement)**입니다.
-
-- 적용 가능 대상: 변수, 객체 필드(`obj.hp`), 리스트 요소(`arr[0]`), 딕셔너리 값(`dict["score"]`), 포인터 역참조(`yank(ptr)`)
-- 대상과 반드시 **같은 줄**에 써야 하며, 숫자(불리언 제외)가 아니면 `LustTypeError`가 발생합니다.
-- 상수(`chastity`)에 사용하면 `ChastityViolationError`, 정조대(`collar`)가 걸린 컬렉션 요소에 사용하면 `CollarViolationError`가 발생합니다.
+- **복합 대입 연산자**: `+=`, `-=`, `*=`, `/=`, `%=`, `**=`를 변수, 객체/정적 필드, 리스트·딕셔너리 인덱스, 포인터(`yank(ptr)`)에 사용할 수 있습니다.
+- **증감 문장 (`harder` / `gentler`)**: 숫자 값을 1 증가(`++`)하거나 1 감소(`--`)시키는 **문장(Statement)**입니다.
+  - 적용 가능 대상: 변수, 객체·정적 필드(`obj.hp`, `Role.count`), 리스트 요소(`arr[0]`), 딕셔너리 값(`dict["score"]`), 포인터 역참조(`yank(ptr)`)
+  - 대상과 반드시 **같은 줄**에 써야 하며, 숫자(불리언 제외)가 아니면 `LustTypeError`가 발생합니다.
+  - 상수(`chastity`)에 사용하면 `ChastityViolationError`, 정조대(`collar`)가 걸린 컬렉션 요소에 사용하면 `CollarViolationError`가 발생합니다.
 
 ```lustscript
 foreplay {
     touch hp = 10
     hp harder              // 11
     hp gentler             // 10
+    hp += 5                // 15
 
     touch stats = {"lv": 1}
     stats["lv"] harder     // 2
+    stats["lv"] *= 3       // 6
     moan(hp, stats)
 } aftercare
 ```
@@ -197,7 +212,7 @@ foreplay {
 
 ## 8. 입출력 및 기본 내장 함수
 
-모든 내장 함수는 전역 스코프에 `chastity`(상수)로 등록되어 있어 덮어쓸 수 없습니다.
+모든 내장 함수(총 11개)는 전역 스코프에 `chastity`(상수)로 등록되어 있어 덮어쓸 수 없습니다.
 
 | 함수 | 출력 대상 / 반환값 | 설명 |
 | --- | --- | --- |
@@ -206,6 +221,7 @@ foreplay {
 | `whisper(*args)` | `stdout` / `dry` | `[whisper] ...` 디버그 로그 출력 (`--quiet` 실행 시 생략) |
 | `swallow(prompt="")` | `stdin` / `String` | 프롬프트를 보여주고 한 줄 입력받음 |
 | `refractory(ms)` | `dry` | 지정한 밀리초(`ms >= 0`, 유한한 숫자, 불리언 불가)만큼 현재 스레드 대기 |
+| `taste(x)` | `String` | 값 `x`의 런타임 타입명 반환 |
 
 ```lustscript
 foreplay {

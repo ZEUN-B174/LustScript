@@ -4,18 +4,26 @@
 
 ---
 
-## 1. 모듈 불러오기: `invite`
+## 1. 모듈 불러오기: `invite` / `from ... invite`
 
 ```lustscript
-invite "std/pleasure"                 // 기본 이름 pleasure로 바인딩
-invite "std/afterglow" as glow        // 별칭 glow로 바인딩
-invite "utils/helper" as helper       // .ah 확장자 생략 가능
+invite "std/pleasure"                       // 기본 이름 pleasure로 바인딩
+invite "std/afterglow" as glow              // 별칭 glow로 바인딩
+invite "utils/helper" as helper             // .ah 확장자 생략 가능
+
+from "std/pleasure" invite PI, roulette     // 원하는 심볼만 직접 바인딩
+from "std/pleasure" invite (
+    smooth as round_num,
+    escalate as pow_num,
+)
 ```
 
 ### 동작 규칙
-- **바인딩 이름**: `as 별칭`을 생략하면 모듈의 기본 이름(표준 모듈은 `pleasure`/`afterglow`, 파일 모듈은 확장자를 뺀 파일명)으로 바인딩됩니다.
+- **바인딩 이름**:
+  - `invite "path" [as 별칭]`: `as 별칭`을 생략하면 모듈의 기본 이름(표준 모듈은 `pleasure`/`afterglow`, 파일 모듈은 확장자를 뺀 파일명)으로 바인딩됩니다.
+  - `from "path" invite a, b as c`: 지정한 멤버만 현재 스코프에 직접 바인딩합니다(괄호 멀티라인·후행 쉼표 지원). 모듈에 없는 멤버를 요청하면 `ModuleInviteError`가 발생합니다.
   - 파일명에 하이픈(`-`) 등이 포함되어 유효한 식별자가 아니면 반드시 `as 별칭`을 지정해야 하며, 생략 시 `ModuleInviteError`가 발생합니다.
-  - 바인딩된 모듈 변수는 `chastity`(상수)로 등록됩니다.
+  - 바인딩된 모듈 및 선택 임포트 변수는 모두 `chastity`(상수)로 등록됩니다.
 - **경로 탐색**:
   1. 내장 모듈 캐시(`std/pleasure`, `std/afterglow`)를 먼저 확인합니다.
   2. 상대 경로는 **현재 실행 중인 `.ah` 파일이 위치한 디렉터리**(REPL에서는 현재 작업 디렉터리)를 기준으로 찾습니다.

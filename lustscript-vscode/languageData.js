@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * LustScript (.ah) v2.1 Full-Immersion Edition — Language Knowledge Base
+ * LustScript (.ah) v2.2 Full-Immersion Edition — Language Knowledge Base
  * Used by Hover, Completion, SignatureHelp, and Diagnostics (zero external deps).
  */
 
@@ -65,9 +65,23 @@ const KEYWORDS = {
   rough: {
     label: 'rough',
     category: '제어문',
-    detail: '대안 분기 (else / else if)',
-    doc: '`tease` 조건이 거짓일 때 실행되는 분기입니다. `rough tease (cond) { ... }` 또는 `rough { ... }` 형태로 사용합니다.',
+    detail: '대안 분기 (else / else if / fantasy default)',
+    doc: '`tease` 조건이 거짓일 때(`rough tease`, `rough`) 또는 `fantasy` 다중 분기의 기본 케이스로 실행됩니다.',
     example: 'tease (ok) {\n    moan("좋아")\n} rough {\n    moan("다시")\n}',
+  },
+  fantasy: {
+    label: 'fantasy',
+    category: '제어문',
+    detail: '다중 분기문 (switch / match)',
+    doc: '표현식의 값을 여러 `scene` 분기와 비교해 첫 일치 블록을 실행합니다(자동 탈출, fall-through 없음). 기본 분기는 마지막에 `rough { ... }`로 작성합니다.',
+    example: 'fantasy (rank) {\n    scene "S" { moan("VIP") }\n    scene "A", "B" { moan("일반") }\n    rough { moan("대기") }\n}',
+  },
+  scene: {
+    label: 'scene',
+    category: '제어문',
+    detail: 'fantasy 다중 분기의 케이스 절 (case)',
+    doc: '`fantasy (expr) { ... }` 안에서 일치할 하나 이상의 값(쉼표 구분)을 지정합니다.',
+    example: 'scene "A", "B" {\n    moan("통과")\n}',
   },
   thrust: {
     label: 'thrust',
@@ -216,6 +230,13 @@ const KEYWORDS = {
     doc: '값을 `String`, `Number`, `Bool`, `List` 중 하나로 명시 형변환합니다. 문자열과 숫자를 `+`로 연결할 때 필수입니다.',
     example: 'moan("점수: " + (score roleplay_as String))',
   },
+  fits: {
+    label: 'fits',
+    category: '연산자',
+    detail: '런타임 타입 · role · contract 판별 (is / instanceof)',
+    doc: '좌항 값이 우항의 내장 타입명(`Number`, `String`, `Bool`, `Dry`/`dry`, `List`, `Dict`, `Position`, `Role`, `Contract`, `Promise`, `Module`, `Pointer`, `Cuffs`, `Orgy`), `role`(상속 포함), 또는 `contract`(이행 여부)에 부합하면 `hard`를 반환합니다.',
+    example: 'tease (host fits Ceremony and score fits Number) { ... }',
+  },
   role: {
     label: 'role',
     category: '객체지향',
@@ -258,6 +279,13 @@ const KEYWORDS = {
     doc: '상위 `dom role`의 비-`locked` 메서드를 재정의함을 명시합니다. 상위 메서드가 없으면 `DisobedienceError`가 발생합니다.',
     example: 'obey position greet() {\n    master.greet()\n}',
   },
+  freeuse: {
+    label: 'freeuse',
+    category: '객체지향',
+    detail: '클래스 정적(static) 필드·메서드 수식자',
+    doc: '인스턴스 없이 `Role.field` / `Role.method()`로 공유·호출할 수 있는 정적 멤버를 선언합니다. `freeuse` 메서드 내부에는 `self`/`master`가 없으며 `obey`·`init`·`moan_as`와 함께 쓸 수 없습니다.',
+    example: 'freeuse chastity MANOR = "Velvet"\nfreeuse exposed position create() { ... }',
+  },
   exposed: {
     label: 'exposed',
     category: '접근 제어',
@@ -292,6 +320,13 @@ const KEYWORDS = {
     detail: 'Promise 대기 연산자 (await / Promise.all)',
     doc: '단일 `LustPromise` (`kneel p`) 또는 `LustPromise`가 포함된 리스트(`kneel [p1, p2]`)의 완료를 기다려 결과를 반환합니다. 리스트에 일반 값이 섞여 있어도 Promise 요소만 대기해 치환합니다.',
     example: 'touch res = kneel [p1, p2]',
+  },
+  from: {
+    label: 'from',
+    category: '모듈',
+    detail: '모듈 선택적 임포트 시작 (from "mod" invite ...)',
+    doc: '특정 모듈에서 원하는 심볼만 골라 `chastity` 상수로 직접 바인딩합니다. 괄호 멀티라인 및 `as 별칭`을 지원합니다.',
+    example: 'from "std/pleasure" invite PI, smooth as round_num',
   },
   invite: {
     label: 'invite',
@@ -346,24 +381,38 @@ const SPECIAL_VARS = {
 const CAST_TYPES = {
   String: {
     label: 'String',
-    detail: '문자열 타입 (roleplay_as 대상)',
-    doc: '값을 문자열(`String`)로 변환합니다. (`x roleplay_as String`)',
+    detail: '문자열 타입 (roleplay_as / fits 대상)',
+    doc: '값을 문자열(`String`)로 변환하거나(`roleplay_as String`) 문자열 타입인지 판별(`fits String`)합니다.',
   },
   Number: {
     label: 'Number',
-    detail: '숫자 타입 (roleplay_as 대상)',
-    doc: '값을 정수 또는 실수(`Number`)로 변환합니다. (`"42" roleplay_as Number`)',
+    detail: '숫자 타입 (roleplay_as / fits 대상)',
+    doc: '값을 정수 또는 실수(`Number`)로 변환하거나(`roleplay_as Number`) 숫자 타입인지 판별(`fits Number`)합니다.',
   },
   Bool: {
     label: 'Bool',
-    detail: '불리언 타입 (roleplay_as 대상)',
-    doc: '값을 불리언(`hard`/`soft`)으로 변환합니다. Falsy는 `dry`, `soft`, `0`, `0.0`, `""`, `[]`, `{}`뿐입니다.',
+    detail: '불리언 타입 (roleplay_as / fits 대상)',
+    doc: '값을 불리언(`hard`/`soft`)으로 변환하거나(`roleplay_as Bool`) 불리언 타입인지 판별(`fits Bool`)합니다.',
   },
   List: {
     label: 'List',
-    detail: '리스트 타입 (roleplay_as 대상)',
-    doc: '문자열(문자 단위 리스트)이나 딕셔너리(키 리스트) 등을 `List`로 변환합니다.',
+    detail: '리스트 타입 (roleplay_as / fits 대상)',
+    doc: '문자열·딕셔너리 등을 `List`로 변환하거나(`roleplay_as List`) 리스트 타입인지 판별(`fits List`)합니다.',
   },
+};
+
+const FITS_TYPES = {
+  ...CAST_TYPES,
+  Dry: { label: 'Dry', detail: 'Null / dry 타입 (fits 대상)', doc: '값이 `dry`인지 판별합니다 (`x fits Dry` 또는 `x fits dry`).' },
+  Dict: { label: 'Dict', detail: '딕셔너리 타입 (fits 대상)', doc: '값이 딕셔너리(`Dict`)인지 판별합니다.' },
+  Position: { label: 'Position', detail: '함수 / 메서드 타입 (fits 대상)', doc: '값이 호출 가능한 함수·메서드·내장 함수인지 판별합니다.' },
+  Role: { label: 'Role', detail: '클래스(role) 타입 객체 (fits 대상)', doc: '값이 `role` / `dom role` 클래스 자체인지 판별합니다.' },
+  Contract: { label: 'Contract', detail: '계약(contract) 타입 객체 (fits 대상)', doc: '값이 `contract` 정의 객체인지 판별합니다.' },
+  Promise: { label: 'Promise', detail: '비동기 Promise 타입 (fits 대상)', doc: '값이 `crave` 비동기 `LustPromise`인지 판별합니다.' },
+  Module: { label: 'Module', detail: '모듈 타입 (fits 대상)', doc: '값이 `invite`로 불러온 모듈인지 판별합니다.' },
+  Pointer: { label: 'Pointer', detail: '포인터 타입 (fits 대상)', doc: '값이 `leash`/`stretch` 포인터인지 판별합니다.' },
+  Cuffs: { label: 'Cuffs', detail: '뮤텍스(cuffs) 타입 (fits 대상)', doc: '값이 `cuffs()` 뮤텍스인지 판별합니다.' },
+  Orgy: { label: 'Orgy', detail: '스레드 풀(orgy) 타입 (fits 대상)', doc: '값이 `orgy()` 스레드 풀인지 판별합니다.' },
 };
 
 const DECORATORS = {
@@ -431,6 +480,16 @@ const BUILTINS = {
     detail: '지정 밀리초만큼 대기 (sleep)',
     doc: '현재 실행 흐름(또는 비동기 워커)을 지정한 밀리초(`ms`)만큼 일시 정지합니다.',
     example: 'refractory(100)',
+  },
+  taste: {
+    label: 'taste',
+    signature: 'taste(val) -> String',
+    params: [{ label: 'val', doc: '런타임 타입명을 조회할 값' }],
+    returns: 'String',
+    returnType: 'String',
+    detail: '런타임 타입명 문자열 반환 (typeof 대체)',
+    doc: '값의 런타임 타입명(`"Number"`, `"String"`, `"Bool"`, `"Dry"`, `"List"`, `"Dict"`, `role` 이름 등)을 문자열로 반환합니다.',
+    example: 'moan(taste(42), taste(host))',
   },
   stretch: {
     label: 'stretch',
@@ -524,6 +583,21 @@ const METHODS_BY_TYPE = {
       example: 'nums.slide_in(4, 5)',
     },
     {
+      label: 'slip_in',
+      owner: 'List',
+      mutates: true,
+      signature: 'slip_in(idx, item) -> Number',
+      params: [
+        { label: 'idx', doc: '삽입할 정수 인덱스' },
+        { label: 'item', doc: '삽입할 요소' },
+      ],
+      returns: 'Number',
+      returnType: 'Number',
+      detail: '[List] 지정 인덱스에 요소 삽입 후 새 길이 반환 (insert 대체)',
+      doc: '정수 인덱스 `idx` 위치에 `item`을 삽입하고 새 길이를 반환합니다. 정조대(`collar`) 잠금 중에는 `CollarViolationError`가 발생합니다.',
+      example: 'nums.slip_in(0, 99)',
+    },
+    {
       label: 'pull_out',
       owner: 'List',
       mutates: true,
@@ -533,6 +607,44 @@ const METHODS_BY_TYPE = {
       detail: '[List] 요소 제거 후 반환 (pop 대체)',
       doc: '마지막 요소(또는 지정한 `idx` 요소)를 제거하고 반환합니다. 빈 리스트면 `DryPullOutError`, 범위 초과 시 `TooDeepError`가 발생합니다.',
       example: 'touch last = nums.pull_out()',
+    },
+    {
+      label: 'banish',
+      owner: 'List',
+      mutates: true,
+      signature: 'banish(item) -> Any',
+      params: [{ label: 'item', doc: '제거할 값 (첫 일치 요소 제거)' }],
+      returns: 'Any',
+      detail: '[List] 첫 일치 요소 제거 후 반환 (remove 대체)',
+      doc: '리스트에서 `item`과 일치하는 첫 요소를 제거해 반환합니다. 값이 없으면 `LustRuntimeError`, 잠금 중이면 `CollarViolationError`가 발생합니다.',
+      example: 'nums.banish(30)',
+    },
+    {
+      label: 'cleanse',
+      owner: 'List',
+      mutates: true,
+      signature: 'cleanse() -> List',
+      params: [],
+      returns: 'List',
+      returnType: 'List',
+      detail: '[List] 모든 요소 비우기 후 self 반환 (clear 대체)',
+      doc: '리스트의 모든 요소를 비우고 자기 자신을 반환합니다. 잠금 중에는 `CollarViolationError`가 발생합니다.',
+      example: 'nums.cleanse()',
+    },
+    {
+      label: 'tame',
+      owner: 'List',
+      mutates: true,
+      signature: 'tame(key_fn=dry, reverse=soft) -> List',
+      params: [
+        { label: 'key_fn=dry', doc: '정렬 기준 키 함수 (생략/dry 시 요소 직접 비교)' },
+        { label: 'reverse=soft', doc: '내림차순 여부 (hard/soft, 기본값 soft)' },
+      ],
+      returns: 'List',
+      returnType: 'List',
+      detail: '[List] 제자리 안정 정렬 후 self 반환 (sort 대체)',
+      doc: '리스트를 제자리에서 안정 정렬하고 자기 자신을 반환합니다. 정렬 키는 모두 숫자이거나 모두 문자열이어야 합니다(`LustTypeError`).',
+      example: 'nums.tame()\nwords.tame(one_night(s) -> s.depth(), hard)',
     },
     {
       label: 'dress_up',
@@ -777,6 +889,18 @@ const METHODS_BY_TYPE = {
       detail: '[Dict] 키 제거 후 값 반환 (pop 대체)',
       doc: '지정한 키를 제거하고 해당 값을 반환합니다. 키가 없으면 `HardLimitError`, 잠금 중이면 `CollarViolationError`가 발생합니다.',
       example: 'touch removed = profile.unfasten("temp")',
+    },
+    {
+      label: 'cleanse',
+      owner: 'Dict',
+      mutates: true,
+      signature: 'cleanse() -> Dict',
+      params: [],
+      returns: 'Dict',
+      returnType: 'Dict',
+      detail: '[Dict] 모든 항목 비우기 후 self 반환 (clear 대체)',
+      doc: '딕셔너리의 모든 키-값 항목을 비우고 자기 자신을 반환합니다. 잠금 중에는 `CollarViolationError`가 발생합니다.',
+      example: 'profile.cleanse()',
     },
     {
       label: 'entangle',
@@ -1171,13 +1295,17 @@ const STDLIB = {
 };
 
 /**
- * Python / JavaScript methods blocked in LustScript v2.1 Full-Immersion Edition.
+ * Python / JavaScript methods blocked in LustScript v2.2 Full-Immersion Edition.
  * `byType` allows context-aware Quick Fix suggestions when receiver type is inferred.
  */
 const FORBIDDEN_METHODS = {
   append: { replacement: 'slide_in', owner: 'List', reason: 'List 요소 추가에는 .slide_in(*items)를 사용하세요.' },
   push: { replacement: 'slide_in', owner: 'List', reason: 'List 요소 추가에는 .slide_in(*items)를 사용하세요.' },
   extend: { replacement: 'slide_in', owner: 'List', reason: 'List 확장에는 .slide_in(*items) 또는 + 연산자를 사용하세요.' },
+  insert: { replacement: 'slip_in', owner: 'List', reason: 'List 인덱스 삽입에는 .slip_in(idx, item)을 사용하세요.' },
+  remove: { replacement: 'banish', owner: 'List', reason: 'List 요소 삭제에는 .banish(item)을 사용하세요.' },
+  sort: { replacement: 'tame', owner: 'List', reason: 'List 정렬에는 .tame([key_fn, reverse])를 사용하세요.' },
+  clear: { replacement: 'cleanse', owner: 'List / Dict', reason: '컬렉션 전체 비우기에는 .cleanse()를 사용하세요.' },
   pop: {
     replacement: 'pull_out',
     byType: { Dict: 'unfasten', List: 'pull_out' },
@@ -1229,6 +1357,8 @@ const FORBIDDEN_BUILTINS = {
   depth: { replacement: null, reason: '전역 depth(x) 함수는 제거되었습니다. x.depth() 메서드를 사용하세요.' },
   print: { replacement: 'moan', reason: '파이썬 print() 대신 LustScript 내장 moan(*args)를 사용하세요.' },
   input: { replacement: 'swallow', reason: '파이썬 input() 대신 LustScript 내장 swallow(prompt)를 사용하세요.' },
+  type: { replacement: 'taste', reason: '파이썬 type() 대신 LustScript 내장 taste(x)를 사용하세요.' },
+  typeof: { replacement: 'taste', reason: 'typeof 대신 LustScript 내장 taste(x) 또는 x fits Type을 사용하세요.' },
 };
 
 // Build fast lookup maps for member methods across all built-in types & stdlib
@@ -1254,6 +1384,7 @@ module.exports = {
   KEYWORDS,
   SPECIAL_VARS,
   CAST_TYPES,
+  FITS_TYPES,
   DECORATORS,
   BUILTINS,
   METHODS_BY_TYPE,

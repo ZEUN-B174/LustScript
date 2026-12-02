@@ -182,5 +182,44 @@
       "moan(m\"${1:text}: {${2:expr}}\")$0"
     ],
     "description": "Output formatted Moan-string (m\"...{expr}...\")"
+  },
+  "Fantasy / Scene Multi-Branch": {
+    "prefix": "fantasy",
+    "body": [
+      "fantasy (${1:value}) {",
+      "\tscene ${2:\"A\"} {",
+      "\t\t$3",
+      "\t}",
+      "\trough {",
+      "\t\t$0",
+      "\t}",
+      "}"
+    ],
+    "description": "Multi-branch switch/match statement (fantasy/scene/rough)"
+  },
+  "From Module Selective Invite": {
+    "prefix": "frominvite",
+    "body": [
+      "from \"${1:std/pleasure}\" invite ${2:PI, smooth}"
+    ],
+    "description": "Selective module import (from ... invite)"
+  },
+  "Freeuse Static Method": {
+    "prefix": "freeuse",
+    "body": [
+      "freeuse exposed position ${1:create}(${2:arg}) {",
+      "\t$0",
+      "}"
+    ],
+    "description": "Define a static (freeuse) role method"
+  },
+  "Moan-As String Representation Hook": {
+    "prefix": "moanas",
+    "body": [
+      "exposed position moan_as() {",
+      "\tclimax m\"${1:<Role>}\"$0",
+      "}"
+    ],
+    "description": "Define custom string formatting hook (moan_as)"
   }
 }

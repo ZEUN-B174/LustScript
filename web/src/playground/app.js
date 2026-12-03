@@ -1,0 +1,810 @@
+/* LustScript Web Playground — Main Controller */
+(function () {
+  'use strict';
+
+  const SAB_SIZE = 65536;
+  const textEncoder = new TextEncoder();
+
+  // DOM References
+  const exampleSelect = document.getElementById('example-select');
+  const runBtn = document.getElementById('run-btn');
+  const stopBtn = document.getElementById('stop-btn');
+  const quietToggle = document.getElementById('quiet-toggle');
+  const shareBtn = document.getElementById('share-btn');
+  const fileTabsBar = document.getElementById('file-tabs-bar');
+  const editorHost = document.getElementById('editor-host');
+  const runtimeDot = document.getElementById('runtime-dot');
+  const runtimeStatus = document.getElementById('runtime-status');
+  const sabBadge = document.getElementById('sab-badge');
+  const diagSummary = document.getElementById('diag-summary');
+  const cursorPos = document.getElementById('cursor-pos');
+
+  const panelTabs = Array.from(document.querySelectorAll('.panel-tab'));
+  const panelViews = {
+    console: document.getElementById('panel-console'),
+    repl: document.getElementById('panel-repl'),
+    inspector: document.getElementById('panel-inspector'),
+  };
+  const consoleOutput = document.getElementById('console-output');
+  const consoleCount = document.getElementById('console-count');
+  const leakBadge = document.getElementById('leak-badge');
+  const elapsedLabel = document.getElementById('elapsed-label');
+  const clearConsoleBtn = document.getElementById('clear-console-btn');
+  const resetReplBtn = document.getElementById('reset-repl-btn');
+
+  const stdinBar = document.getElementById('stdin-bar');
+  const stdinPromptLabel = document.getElementById('stdin-prompt-label');
+  const stdinForm = document.getElementById('stdin-form');
+  const stdinInput = document.getElementById('stdin-input');
+  const prestdinBox = document.getElementById('prestdin-box');
+  const prestdinTextarea = document.getElementById('prestdin-textarea');
+
+  const replOutput = document.getElementById('repl-output');
+  const replForm = document.getElementById('repl-form');
+  const replPrompt = document.getElementById('repl-prompt');
+  const replInput = document.getElementById('repl-input');
+  const replSubmit = document.getElementById('repl-submit');
+
+  const heapSummary = document.getElementById('heap-summary');
+  const heapBody = document.getElementById('heap-body');
+  const promiseSummary = document.getElementById('promise-summary');
+  const promiseBody = document.getElementById('promise-body');
+  const globalsSummary = document.getElementById('globals-summary');
+  const globalsBody = document.getElementById('globals-body');
+  const toastEl = document.getElementById('toast');
+
+  // Application State
+  const EXAMPLES = window.LUSTSCRIPT_EXAMPLES || {};
+  let files = {};
+  let activeFile = 'main.ah';
+  let editor = null;
+  let suppressEditorChange = false;
+  let currentDiagnostics = [];
+  let activePanel = 'console';
+
+  let worker = null;
+  let sab = null;
+  let ctrl = null;
+  let dataBuf = null;
+  let engineReady = false;
+  let isRunning = false;
+  let activeRunMode = 'console'; // 'console' | 'repl'
+  let logCount = 0;
+  let pendingAutorun = false;
+
+  const replHistory = [];
+  let replHistoryIdx = -1;
+
+  // Helpers
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function base64UrlEncode(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  }
+
+  function base64UrlDecode(str) {
+    const pad = str.length % 4 ? '='.repeat(4 - (str.length % 4)) : '';
+    const b64 = str.replace(/-/g, '+').replace(/_/g, '/') + pad;
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  async function encodePayload(text) {
+    const raw = textEncoder.encode(text);
+    if (typeof CompressionStream === 'function') {
+      try {
+        const cs = new CompressionStream('deflate-raw');
+        const writer = cs.writable.getWriter();
+        writer.write(raw);
+        writer.close();
+        const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+        return 'z:' + base64UrlEncode(compressed);
+      } catch (_err) {}
+    }
+    return 'b:' + base64UrlEncode(raw);
+  }
+
+  async function decodePayload(encoded) {
+    if (!encoded) return null;
+    if (encoded.startsWith('z:') && typeof DecompressionStream === 'function') {
+      const bytes = base64UrlDecode(encoded.slice(2));
+      const ds = new DecompressionStream('deflate-raw');
+      const writer = ds.writable.getWriter();
+      writer.write(bytes);
+      writer.close();
+      const plain = new Uint8Array(await new Response(ds.readable).arrayBuffer());
+      return new TextDecoder().decode(plain);
+    }
+    if (encoded.startsWith('b:')) {
+      return new TextDecoder().decode(base64UrlDecode(encoded.slice(2)));
+    }
+    return decodeURIComponent(encoded);
+  }
+
+  // Panel Switching
+  function setActivePanel(name) {
+    activePanel = name;
+    panelTabs.forEach((btn) => {
+      const active = btn.dataset.panel === name;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    Object.entries(panelViews).forEach(([k, el]) => {
+      el.classList.toggle('active', k === name);
+    });
+    clearConsoleBtn.style.display = name === 'console' ? '' : 'none';
+    resetReplBtn.style.display = name === 'repl' ? '' : 'none';
+    if (name === 'repl') {
+      setTimeout(() => replInput.focus(), 20);
+    }
+  }
+
+  panelTabs.forEach((btn) => {
+    btn.addEventListener('click', () => setActivePanel(btn.dataset.panel));
+  });
+
+  // Multi-file Workspace Management
+  function setWorkspace(newFiles, entryName) {
+    files = { ...newFiles };
+    const names = Object.keys(files);
+    activeFile = entryName && files[entryName] !== undefined ? entryName : names[0] || 'main.ah';
+    renderFileTabs();
+    if (editor) {
+      suppressEditorChange = true;
+      editor.setValue(files[activeFile] || '');
+      suppressEditorChange = false;
+    }
+  }
+
+  function renderFileTabs() {
+    const names = Object.keys(files);
+    fileTabsBar.innerHTML = '';
+    names.forEach((name) => {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'file-tab' + (name === activeFile ? ' active' : '');
+      tab.innerHTML = `<span>${escapeHtml(name)}</span>`;
+      tab.addEventListener('click', () => {
+        if (name === activeFile) return;
+        if (editor) files[activeFile] = editor.getValue();
+        activeFile = name;
+        renderFileTabs();
+        if (editor) {
+          suppressEditorChange = true;
+          editor.setValue(files[activeFile] || '');
+          suppressEditorChange = false;
+          editor.focus();
+        }
+      });
+
+      if (names.length > 1) {
+        const close = document.createElement('span');
+        close.className = 'file-tab-close';
+        close.textContent = '×';
+        close.title = `${name} 삭제`;
+        close.addEventListener('click', (e) => {
+          e.stopPropagation();
+          delete files[name];
+          if (activeFile === name) {
+            activeFile = Object.keys(files)[0];
+            if (editor) {
+              suppressEditorChange = true;
+              editor.setValue(files[activeFile] || '');
+              suppressEditorChange = false;
+            }
+          }
+          renderFileTabs();
+        });
+        tab.appendChild(close);
+      }
+
+      fileTabsBar.appendChild(tab);
+    });
+
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'file-tab-add';
+    addBtn.textContent = '+ 새 파일';
+    addBtn.title = 'invite로 불러올 새 .ah 모듈 파일 추가';
+    addBtn.addEventListener('click', () => {
+      let raw = window.prompt('새 파일 이름을 입력하세요 (예: helper.ah):', 'helper.ah');
+      if (!raw) return;
+      raw = raw.trim().replace(/^\/+/, '');
+      if (!raw || raw.includes('..') || raw.includes('\\')) {
+        showToast('올바른 파일 이름을 입력하세요.');
+        return;
+      }
+      if (!raw.endsWith('.ah')) raw += '.ah';
+      if (files[raw] !== undefined) {
+        showToast(`'${raw}' 파일이 이미 존재합니다.`);
+        return;
+      }
+      if (editor) files[activeFile] = editor.getValue();
+      files[raw] = `// ${raw} — invite "./${raw}" 로 불러올 수 있습니다.\nchastity GREETING = "Velvet"\n\nposition greet(name) {\n    climax m"{GREETING}, {name}!"\n}\n`;
+      activeFile = raw;
+      renderFileTabs();
+      if (editor) {
+        suppressEditorChange = true;
+        editor.setValue(files[activeFile]);
+        suppressEditorChange = false;
+        editor.focus();
+      }
+    });
+    fileTabsBar.appendChild(addBtn);
+  }
+
+  function loadExample(key) {
+    const preset = EXAMPLES[key] || EXAMPLES.hello_world;
+    if (!preset) return;
+    if (exampleSelect.querySelector(`option[value="${key}"]`)) {
+      exampleSelect.value = key;
+    }
+    setWorkspace(preset.files, preset.entry);
+    if (preset.note) showToast(preset.note);
+  }
+
+  exampleSelect.addEventListener('change', () => {
+    loadExample(exampleSelect.value);
+  });
+
+  // Console & REPL Output Rendering
+  function clearConsole() {
+    consoleOutput.innerHTML = '';
+    logCount = 0;
+    consoleCount.textContent = '0';
+    elapsedLabel.textContent = '';
+  }
+
+  function appendLogEvent(targetContainer, evt, countOutput) {
+    if (countOutput && logCount === 0) {
+      consoleOutput.innerHTML = '';
+    }
+    const row = document.createElement('div');
+    const kind = evt.kind || 'moan';
+    row.className = `log-line log-${kind}`;
+
+    const addTag = (label) => {
+      const tag = document.createElement('span');
+      tag.className = 'log-tag';
+      tag.textContent = label;
+      row.appendChild(tag);
+    };
+
+    const body = document.createElement('span');
+    body.style.flex = '1';
+
+    if (kind === 'whisper') {
+      addTag('whisper');
+      body.textContent = evt.text || '';
+    } else if (kind === 'whimper') {
+      addTag('whimper');
+      body.textContent = evt.text || '';
+    } else if (kind === 'maid') {
+      addTag('maid');
+      body.textContent = evt.text || '';
+    } else if (kind === 'warning') {
+      addTag(evt.name || 'WARNING');
+      body.textContent = evt.text || '';
+    } else if (kind === 'error') {
+      addTag(evt.errorType || 'ERROR');
+      body.textContent = evt.text || evt.message || '';
+      row.appendChild(body);
+      if (evt.line && editor) {
+        const jump = document.createElement('button');
+        jump.type = 'button';
+        jump.className = 'jump-line-btn';
+        jump.textContent = `L${evt.line} 이동 →`;
+        jump.addEventListener('click', () => editor.highlightErrorLine(evt.line));
+        row.appendChild(jump);
+      }
+      targetContainer.appendChild(row);
+      targetContainer.scrollTop = targetContainer.scrollHeight;
+      if (countOutput) {
+        logCount++;
+        consoleCount.textContent = String(logCount);
+      }
+      return;
+    } else if (kind === 'stdin_echo') {
+      addTag('swallow');
+      body.textContent = `${evt.prompt || ''}${evt.text || ''}`;
+    } else {
+      body.textContent = evt.text ?? '';
+    }
+
+    row.appendChild(body);
+    targetContainer.appendChild(row);
+    targetContainer.scrollTop = targetContainer.scrollHeight;
+    if (countOutput) {
+      logCount++;
+      consoleCount.textContent = String(logCount);
+    }
+  }
+
+  clearConsoleBtn.addEventListener('click', clearConsole);
+
+  // Runtime Inspector Rendering
+  function renderInspector(inspector) {
+    if (!inspector) return;
+    const heap = inspector.heap || { active: [], freed: [], leakedCount: 0 };
+    const promises = inspector.promises || [];
+    const globals = inspector.globals || [];
+
+    // Heap
+    heapSummary.textContent = `활성 ${heap.active.length} · 해제 ${heap.freed.length}`;
+    if (heap.leakedCount > 0) {
+      leakBadge.style.display = '';
+      leakBadge.className = 'tab-badge danger';
+      leakBadge.textContent = `누수 ${heap.leakedCount}`;
+    } else {
+      leakBadge.style.display = 'none';
+    }
+
+    if (heap.active.length === 0 && heap.freed.length === 0) {
+      heapBody.innerHTML = '<div class="inspector-empty">할당된 raw 가상 힙 슬롯이 없습니다.</div>';
+    } else {
+      let html = '';
+      if (heap.active.length > 0) {
+        html += '<div class="heap-grid">';
+        for (const slot of heap.active) {
+          html += `
+            <div class="heap-slot">
+              <div class="heap-slot-addr">${escapeHtml(slot.addr)} · ${escapeHtml(slot.type)}</div>
+              <div class="heap-slot-val">${escapeHtml(slot.value)}</div>
+            </div>
+          `;
+        }
+        html += '</div>';
+      } else {
+        html += '<div class="inspector-empty" style="color:var(--mint);">모든 가상 힙 블록이 안전하게 해제되었습니다.</div>';
+      }
+      if (heap.freed.length > 0) {
+        html += '<div class="freed-list">';
+        for (const addr of heap.freed) {
+          html += `<span class="freed-chip" title="drain/maid로 해제됨">${escapeHtml(addr)}</span>`;
+        }
+        html += '</div>';
+      }
+      heapBody.innerHTML = html;
+    }
+
+    // Promises
+    promiseSummary.textContent = `${promises.length}개`;
+    if (promises.length === 0) {
+      promiseBody.innerHTML = '<div class="inspector-empty">실행된 crave Promise가 없습니다.</div>';
+    } else {
+      promiseBody.innerHTML =
+        '<div class="promise-list">' +
+        promises
+          .map(
+            (p) => `
+          <div class="promise-row">
+            <span>#${p.id} <strong>${escapeHtml(p.name)}</strong>${
+              p.detail ? ` <span style="color:var(--text-muted)">→ ${escapeHtml(p.detail)}</span>` : ''
+            }</span>
+            <span class="promise-badge ${escapeHtml(p.status)}">${escapeHtml(p.status)}</span>
+          </div>
+        `
+          )
+          .join('') +
+        '</div>';
+    }
+
+    // Globals
+    globalsSummary.textContent = `${globals.length}개`;
+    if (globals.length === 0) {
+      globalsBody.innerHTML = '<div class="inspector-empty">최상위 변수가 없습니다.</div>';
+    } else {
+      globalsBody.innerHTML = `
+        <table class="globals-table">
+          <thead><tr><th>구분</th><th>이름</th><th>타입</th><th>값</th></tr></thead>
+          <tbody>
+            ${globals
+              .map(
+                (g) => `
+              <tr>
+                <td style="color:${g.kind === 'chastity' ? 'var(--purple-num)' : 'var(--accent-rose)'}">${escapeHtml(g.kind)}</td>
+                <td><strong>${escapeHtml(g.name)}</strong></td>
+                <td style="color:var(--mint)">${escapeHtml(g.type)}</td>
+                <td>${escapeHtml(g.value)}</td>
+              </tr>
+            `
+              )
+              .join('')}
+          </tbody>
+        </table>
+      `;
+    }
+  }
+
+  // Pyodide Web Worker Lifecycle
+  function setRuntimeUiState(state, text) {
+    runtimeDot.className = 'status-dot' + (state ? ' ' + state : '');
+    runtimeStatus.textContent = text;
+    runBtn.disabled = !engineReady || isRunning;
+    stopBtn.disabled = !isRunning;
+    replSubmit.disabled = !engineReady || isRunning;
+  }
+
+  function hideStdinBar() {
+    stdinBar.classList.remove('active');
+    stdinInput.value = '';
+  }
+
+  function spawnWorker() {
+    if (worker) {
+      worker.terminate();
+      worker = null;
+    }
+    engineReady = false;
+    isRunning = false;
+    hideStdinBar();
+    setRuntimeUiState('', 'Pyodide 런타임 초기화 중...');
+
+    const hasSab = typeof SharedArrayBuffer !== 'undefined' && window.crossOriginIsolated;
+    if (hasSab) {
+      sab = new SharedArrayBuffer(SAB_SIZE);
+      ctrl = new Int32Array(sab, 0, 4);
+      dataBuf = new Uint8Array(sab, 16);
+      sabBadge.textContent = '⚡ 실시간 swallow() 지원';
+      sabBadge.style.color = '#6ee7b7';
+    } else {
+      sab = null;
+      ctrl = null;
+      dataBuf = null;
+      sabBadge.textContent = '사전 stdin 모드';
+      sabBadge.style.color = '#ffd166';
+      prestdinBox.open = true;
+    }
+
+    worker = new Worker('./worker.js');
+    worker.onmessage = (event) => {
+      const msg = event.data || {};
+      if (msg.type === 'status') {
+        setRuntimeUiState('', msg.message);
+      } else if (msg.type === 'ready') {
+        engineReady = true;
+        setRuntimeUiState('ready', `Python ${msg.pythonVersion} · LustScript v2.2 준비 완료`);
+        if (pendingAutorun) {
+          pendingAutorun = false;
+          runCurrentWorkspace();
+        }
+      } else if (msg.type === 'event') {
+        const target = activeRunMode === 'repl' ? replOutput : consoleOutput;
+        appendLogEvent(target, msg.event, activeRunMode === 'console');
+      } else if (msg.type === 'stdin_request') {
+        setActivePanel('console');
+        stdinPromptLabel.textContent = msg.prompt || 'swallow() 입력 대기 중:';
+        stdinBar.classList.add('active');
+        stdinInput.value = '';
+        setTimeout(() => stdinInput.focus(), 10);
+      } else if (msg.type === 'run_done') {
+        isRunning = false;
+        hideStdinBar();
+        const res = msg.result || {};
+        elapsedLabel.textContent = typeof res.elapsedMs === 'number' ? `${res.elapsedMs} ms` : '';
+        if (res.inspector) renderInspector(res.inspector);
+        if (res.ok) {
+          setRuntimeUiState('ready', `실행 완료 (${res.elapsedMs} ms)`);
+          if (logCount === 0) {
+            appendLogEvent(consoleOutput, { kind: 'system', text: '출력 없이 정상 종료되었습니다.' }, true);
+          }
+        } else {
+          setRuntimeUiState('error', `${res.errorType || 'LustError'} 발생`);
+          if (res.line && editor) {
+            editor.highlightErrorLine(res.line);
+          }
+        }
+      } else if (msg.type === 'repl_done') {
+        isRunning = false;
+        hideStdinBar();
+        const res = msg.result || {};
+        if (res.inspector) renderInspector(res.inspector);
+        if (msg.reset) {
+          replOutput.innerHTML =
+            '<div class="log-line log-system">REPL 세션이 초기화되었습니다.</div>';
+          replPrompt.textContent = 'ah>';
+        } else {
+          replPrompt.textContent = res.needsMore ? '...' : 'ah>';
+          if (res.ok && res.value !== undefined) {
+            const row = document.createElement('div');
+            row.className = 'log-line log-repl-val';
+            row.textContent = `=> ${res.value} (${res.valueType})`;
+            replOutput.appendChild(row);
+            replOutput.scrollTop = replOutput.scrollHeight;
+          }
+        }
+        setRuntimeUiState('ready', 'LustScript v2.2 준비 완료');
+        replInput.focus();
+      } else if (msg.type === 'fatal') {
+        isRunning = false;
+        hideStdinBar();
+        setRuntimeUiState('error', '런타임 오류');
+        appendLogEvent(
+          activeRunMode === 'repl' ? replOutput : consoleOutput,
+          { kind: 'error', errorType: 'RuntimeError', text: msg.message },
+          activeRunMode === 'console'
+        );
+      }
+    };
+
+    worker.onerror = (err) => {
+      isRunning = false;
+      setRuntimeUiState('error', '워커 로드 실패');
+      appendLogEvent(
+        consoleOutput,
+        { kind: 'error', errorType: 'WorkerError', text: err.message || 'Web Worker 오류' },
+        true
+      );
+    };
+
+    worker.postMessage({ type: 'init', sab });
+  }
+
+  // Interactive stdin submission
+  stdinForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!ctrl || !dataBuf) return;
+    const text = stdinInput.value;
+    const promptText = stdinPromptLabel.textContent;
+    hideStdinBar();
+
+    appendLogEvent(
+      consoleOutput,
+      { kind: 'stdin_echo', prompt: promptText + ' ', text },
+      true
+    );
+
+    const bytes = textEncoder.encode(text);
+    const len = Math.min(bytes.length, dataBuf.length);
+    dataBuf.set(bytes.subarray(0, len), 0);
+    Atomics.store(ctrl, 1, len);
+    Atomics.store(ctrl, 0, 1);
+    Atomics.notify(ctrl, 0, 1);
+  });
+
+  // Execute Active Workspace
+  function runCurrentWorkspace() {
+    if (!engineReady || isRunning || !worker) return;
+    if (editor) {
+      files[activeFile] = editor.getValue();
+      editor.clearErrorHighlight();
+    }
+    setActivePanel('console');
+    clearConsole();
+    isRunning = true;
+    activeRunMode = 'console';
+    setRuntimeUiState('running', `${activeFile} 실행 중...`);
+
+    const stdinLines = prestdinTextarea.value
+      ? prestdinTextarea.value.replace(/\r\n/g, '\n').split('\n')
+      : [];
+
+    worker.postMessage({
+      type: 'run',
+      files,
+      entryFile: activeFile,
+      debug: !quietToggle.checked,
+      stdinLines,
+    });
+  }
+
+  runBtn.addEventListener('click', runCurrentWorkspace);
+
+  // Force Stop Execution
+  stopBtn.addEventListener('click', () => {
+    if (!isRunning) return;
+    appendLogEvent(
+      consoleOutput,
+      { kind: 'warning', name: 'SafewordStop', text: '사용자 요청으로 실행을 강제 중단하고 런타임을 재시작합니다.' },
+      true
+    );
+    spawnWorker();
+  });
+
+  // Interactive REPL
+  replForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!engineReady || isRunning || !worker) return;
+    const line = replInput.value;
+    replInput.value = '';
+    if (line.trim()) {
+      replHistory.push(line);
+      replHistoryIdx = replHistory.length;
+    }
+
+    const echo = document.createElement('div');
+    echo.className = 'log-line log-repl-in';
+    echo.textContent = `${replPrompt.textContent} ${line}`;
+    replOutput.appendChild(echo);
+    replOutput.scrollTop = replOutput.scrollHeight;
+
+    if (editor) files[activeFile] = editor.getValue();
+    isRunning = true;
+    activeRunMode = 'repl';
+    setRuntimeUiState('running', 'REPL 평가 중...');
+    worker.postMessage({
+      type: 'repl_eval',
+      line,
+      debug: !quietToggle.checked,
+      files,
+    });
+  });
+
+  replInput.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowUp') {
+      if (replHistoryIdx > 0) {
+        e.preventDefault();
+        replHistoryIdx--;
+        replInput.value = replHistory[replHistoryIdx];
+      }
+    } else if (e.key === 'ArrowDown') {
+      if (replHistoryIdx < replHistory.length - 1) {
+        e.preventDefault();
+        replHistoryIdx++;
+        replInput.value = replHistory[replHistoryIdx];
+      } else {
+        replHistoryIdx = replHistory.length;
+        replInput.value = '';
+      }
+    }
+  });
+
+  resetReplBtn.addEventListener('click', () => {
+    if (!engineReady || isRunning || !worker) return;
+    isRunning = true;
+    activeRunMode = 'repl';
+    worker.postMessage({ type: 'repl_reset', debug: !quietToggle.checked });
+  });
+
+  // Share Code via URL Hash
+  shareBtn.addEventListener('click', async () => {
+    if (editor) files[activeFile] = editor.getValue();
+    const fileKeys = Object.keys(files);
+    let hash;
+    if (fileKeys.length === 1 && fileKeys[0] === 'main.ah') {
+      const enc = await encodePayload(files['main.ah']);
+      hash = `#code=${encodeURIComponent(enc)}`;
+    } else {
+      const enc = await encodePayload(JSON.stringify({ entry: activeFile, files }));
+      hash = `#ws=${encodeURIComponent(enc)}`;
+    }
+    const shareUrl = `${window.location.origin}${window.location.pathname}${hash}`;
+    window.history.replaceState(null, '', hash);
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast('공유 URL이 클립보드에 복사되었습니다!');
+    } catch (_err) {
+      showToast('주소창의 URL을 복사해 공유하세요.');
+    }
+  });
+
+  // Diagnostics Jump Button
+  diagSummary.addEventListener('click', () => {
+    if (!currentDiagnostics.length || !editor) return;
+    editor.highlightErrorLine(currentDiagnostics[0].startLineNumber);
+  });
+
+  // Resizable Split Pane
+  const splitter = document.getElementById('pg-splitter');
+  const workspaceEl = document.getElementById('pg-workspace');
+  const editorPane = document.getElementById('editor-pane');
+  const outputPane = document.getElementById('output-pane');
+
+  let dragging = false;
+  splitter.addEventListener('mousedown', (e) => {
+    dragging = true;
+    splitter.classList.add('dragging');
+    e.preventDefault();
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    const rect = workspaceEl.getBoundingClientRect();
+    const isVertical = window.innerWidth <= 900;
+    if (isVertical) {
+      const pct = Math.min(80, Math.max(20, ((e.clientY - rect.top) / rect.height) * 100));
+      editorPane.style.flex = `0 0 ${pct}%`;
+      outputPane.style.flex = `1 1 ${100 - pct}%`;
+    } else {
+      const pct = Math.min(78, Math.max(24, ((e.clientX - rect.left) / rect.width) * 100));
+      editorPane.style.flex = `0 0 ${pct}%`;
+      outputPane.style.flex = `1 1 ${100 - pct}%`;
+    }
+    if (editor) editor.layout();
+  });
+  window.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    splitter.classList.remove('dragging');
+  });
+
+  // Initialize from URL (?example=... or #code=... or #ws=...)
+  async function resolveInitialWorkspace() {
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const queryParams = new URLSearchParams(window.location.search);
+
+    if (hashParams.get('autorun') === '1') {
+      pendingAutorun = true;
+    }
+
+    const wsParam = hashParams.get('ws');
+    if (wsParam) {
+      try {
+        const decoded = await decodePayload(wsParam);
+        const parsed = JSON.parse(decoded);
+        if (parsed && parsed.files && Object.keys(parsed.files).length > 0) {
+          setWorkspace(parsed.files, parsed.entry);
+          return;
+        }
+      } catch (_err) {}
+    }
+
+    const codeParam = hashParams.get('code');
+    if (codeParam) {
+      try {
+        const decoded = await decodePayload(codeParam);
+        if (decoded !== null) {
+          setWorkspace({ 'main.ah': decoded }, 'main.ah');
+          return;
+        }
+      } catch (_err) {}
+    }
+
+    const exParam = queryParams.get('example') || hashParams.get('example');
+    if (exParam && EXAMPLES[exParam]) {
+      loadExample(exParam);
+      return;
+    }
+
+    loadExample('hello_world');
+  }
+
+  async function bootstrap() {
+    await resolveInitialWorkspace();
+    spawnWorker();
+
+    editor = await window.LustEditorFactory.createLustEditor(editorHost, {
+      value: files[activeFile] || '',
+      onChange: (val) => {
+        if (!suppressEditorChange) {
+          files[activeFile] = val;
+        }
+      },
+      onRunShortcut: runCurrentWorkspace,
+      onCursorChange: (ln, col) => {
+        cursorPos.textContent = `Ln ${ln}, Col ${col}`;
+      },
+      onDiagnostics: (markers) => {
+        currentDiagnostics = markers || [];
+        const errs = currentDiagnostics.filter((m) => m.severity >= 8).length;
+        const warns = currentDiagnostics.length - errs;
+        if (currentDiagnostics.length === 0) {
+          diagSummary.textContent = '✓ 문제 없음';
+          diagSummary.style.color = '#6ee7b7';
+        } else {
+          diagSummary.textContent = `오류 ${errs} · 경고 ${warns}`;
+          diagSummary.style.color = errs > 0 ? '#ff9c9c' : '#ffd166';
+        }
+      },
+    });
+  }
+
+  bootstrap();
+})();

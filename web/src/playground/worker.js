@@ -1,0 +1,174 @@
+/* LustScript Web Worker — Runs Pyodide + LustScript.py + web_runner.py */
+'use strict';
+
+const PYODIDE_BASE = 'https://cdn.jsdelivr.net/pyodide/v0.27.5/full/';
+
+let pyodide = null;
+let runtime = null;
+let sab = null;
+let ctrl = null;
+let dataBuf = null;
+let sleepArr = null;
+let preloadedStdin = [];
+const textDecoder = new TextDecoder('utf-8');
+
+function postStatus(stage, message) {
+  self.postMessage({ type: 'status', stage, message });
+}
+
+function swallowBridge(prompt) {
+  // Interactive SharedArrayBuffer + Atomics.wait path
+  if (ctrl && dataBuf) {
+    Atomics.store(ctrl, 0, 0);
+    Atomics.store(ctrl, 1, 0);
+    self.postMessage({ type: 'stdin_request', prompt: String(prompt || '') });
+    Atomics.wait(ctrl, 0, 0);
+    const state = Atomics.load(ctrl, 0);
+    if (state === 2) {
+      return '';
+    }
+    const byteLen = Atomics.load(ctrl, 1);
+    const bytes = new Uint8Array(byteLen);
+    bytes.set(dataBuf.subarray(0, byteLen));
+    return textDecoder.decode(bytes);
+  }
+
+  // Fallback path when SharedArrayBuffer is unavailable: consume queued stdin lines
+  if (preloadedStdin.length > 0) {
+    const nextLine = preloadedStdin.shift();
+    self.postMessage({
+      type: 'event',
+      event: { kind: 'stdin_echo', prompt: String(prompt || ''), text: nextLine },
+    });
+    return nextLine;
+  }
+
+  throw new Error(
+    '실시간 swallow() 입력을 사용하려면 브라우저 격리(SharedArrayBuffer)가 필요하거나, 콘솔 하단의 "사전 입력(stdin)"에 줄 단위로 입력값을 미리 넣어 실행하세요.'
+  );
+}
+
+function sleepBridge(seconds) {
+  const ms = Math.max(0, Math.round(Number(seconds) * 1000));
+  if (ms === 0) return;
+  if (sleepArr) {
+    // Non-busy sleep using Atomics.wait on a private SharedArrayBuffer
+    Atomics.wait(sleepArr, 0, 0, ms);
+    return;
+  }
+  // Fallback capped short wait so non-SAB environments never freeze forever
+  const capped = Math.min(ms, 2000);
+  const end = performance.now() + capped;
+  while (performance.now() < end) {
+    // busy wait fallback
+  }
+}
+
+function emitBridge(eventProxy) {
+  let payload;
+  if (eventProxy && typeof eventProxy.toJs === 'function') {
+    payload = eventProxy.toJs({ dict_converter: Object.fromEntries });
+    eventProxy.destroy();
+  } else {
+    payload = eventProxy;
+  }
+  self.postMessage({ type: 'event', event: payload });
+}
+
+async function initEngine(sharedBuffer) {
+  if (sharedBuffer && typeof SharedArrayBuffer !== 'undefined') {
+    sab = sharedBuffer;
+    ctrl = new Int32Array(sab, 0, 4);
+    dataBuf = new Uint8Array(sab, 16);
+    sleepArr = new Int32Array(new SharedArrayBuffer(4));
+  }
+
+  postStatus('loading', 'Pyodide (WASM Python) 런타임을 불러오는 중...');
+  importScripts(PYODIDE_BASE + 'pyodide.js');
+  pyodide = await loadPyodide({ indexURL: PYODIDE_BASE });
+
+  postStatus('loading', 'LustScript.py 인터프리터를 마운트하는 중...');
+  const [lustResp, runnerResp] = await Promise.all([
+    fetch('./runtime/LustScript.py', { cache: 'no-cache' }),
+    fetch('./runtime/web_runner.py', { cache: 'no-cache' }),
+  ]);
+  if (!lustResp.ok) throw new Error(`LustScript.py 로드 실패 (${lustResp.status})`);
+  if (!runnerResp.ok) throw new Error(`web_runner.py 로드 실패 (${runnerResp.status})`);
+
+  const [lustSrc, runnerSrc] = await Promise.all([lustResp.text(), runnerResp.text()]);
+  pyodide.FS.mkdirTree('/lustscript_sys');
+  pyodide.FS.mkdirTree('/workspace');
+  pyodide.FS.writeFile('/lustscript_sys/LustScript.py', lustSrc, { encoding: 'utf8' });
+  pyodide.FS.writeFile('/lustscript_sys/web_runner.py', runnerSrc, { encoding: 'utf8' });
+
+  pyodide.globals.set('_js_emit', emitBridge);
+  pyodide.globals.set('_js_swallow', swallowBridge);
+  pyodide.globals.set('_js_sleep', sleepBridge);
+
+  await pyodide.runPythonAsync(`
+import sys
+if "/lustscript_sys" not in sys.path:
+    sys.path.insert(0, "/lustscript_sys")
+import web_runner
+_runtime = web_runner.WebRuntime(
+    workspace_root="/workspace",
+    emit_fn=_js_emit,
+    swallow_fn=_js_swallow,
+    sleep_fn=_js_sleep,
+    single_thread=True,
+)
+`);
+
+  runtime = pyodide.globals.get('_runtime');
+  self.postMessage({
+    type: 'ready',
+    sabEnabled: Boolean(ctrl),
+    pythonVersion: pyodide.runPython('import sys; sys.version.split()[0]'),
+  });
+}
+
+self.onmessage = async (event) => {
+  const msg = event.data || {};
+  try {
+    if (msg.type === 'init') {
+      await initEngine(msg.sab || null);
+      return;
+    }
+
+    if (!runtime) {
+      self.postMessage({
+        type: 'fatal',
+        message: '인터프리터가 아직 초기화되지 않았습니다.',
+      });
+      return;
+    }
+
+    if (msg.type === 'run') {
+      preloadedStdin = Array.isArray(msg.stdinLines) ? [...msg.stdinLines] : [];
+      const filesJson = JSON.stringify(msg.files || {});
+      const entryFile = msg.entryFile || 'main.ah';
+      const debug = msg.debug !== false;
+      const resultJson = runtime.run_workspace(filesJson, entryFile, debug);
+      self.postMessage({ type: 'run_done', result: JSON.parse(resultJson) });
+      return;
+    }
+
+    if (msg.type === 'repl_eval') {
+      preloadedStdin = Array.isArray(msg.stdinLines) ? [...msg.stdinLines] : [];
+      const filesJson = msg.files ? JSON.stringify(msg.files) : null;
+      const resultJson = runtime.repl_eval(String(msg.line || ''), msg.debug !== false, filesJson);
+      self.postMessage({ type: 'repl_done', result: JSON.parse(resultJson) });
+      return;
+    }
+
+    if (msg.type === 'repl_reset') {
+      const resultJson = runtime.repl_reset(msg.debug !== false);
+      self.postMessage({ type: 'repl_done', result: JSON.parse(resultJson), reset: true });
+    }
+  } catch (err) {
+    self.postMessage({
+      type: 'fatal',
+      message: err && err.message ? err.message : String(err),
+    });
+  }
+};

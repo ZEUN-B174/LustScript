@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ko" data-root="../">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LustScript (.ah) Web Playground — Velvet Manor IDE</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/lustscript-dark.svg" />
+  <script src="./coi-serviceworker.js"></script>
+  <link rel="stylesheet" href="../assets/velvet.css" />
+  <link rel="stylesheet" href="./playground.css" />
+</head>
+<body class="playground-body">
+  <header class="pg-header">
+    <div class="pg-header-left">
+      <a class="brand-link" href="../index.html">
+        <span class="brand-icon" aria-hidden="true">
+          <img src="../assets/lustscript-dark.svg" width="18" height="18" alt="" />
+        </span>
+        <span>LustScript</span>
+        <span class="brand-badge">v2.2 Web</span>
+      </a>
+      <a class="pg-back-link" href="../index.html">← 공식 문서</a>
+    </div>
+
+    <div class="pg-header-center">
+      <select id="example-select" class="pg-select" aria-label="예제 프리셋 선택">
+        <option value="hello_world">예제: hello_world.ah (풀 기능)</option>
+        <option value="hello">예제: hello.ah (입문)</option>
+        <option value="velvet_trial">예제: velvet_trial.ah (대화형 게임)</option>
+        <option value="demo">예제: v2.2 내장 종합 데모</option>
+        <option value="multifile">예제: 멀티파일 invite 데모</option>
+        <option value="heap_inspector">예제: raw 힙 &amp; 누수 인스펙터</option>
+      </select>
+      <button id="run-btn" class="btn btn-primary" type="button" disabled>
+        <span>▶ 실행</span>
+        <span class="run-kbd-hint" style="opacity:.78;font-size:.73rem;">Ctrl+Enter</span>
+      </button>
+      <button id="stop-btn" class="btn btn-stop" type="button" disabled>■ 중지</button>
+    </div>
+
+    <div class="pg-header-right">
+      <label class="quiet-toggle" title="--quiet: whisper() 디버그 로그 숨기기">
+        <input id="quiet-toggle" type="checkbox" />
+        <span>Quiet</span>
+      </label>
+      <button id="share-btn" class="btn btn-ghost" type="button" title="현재 코드를 URL로 공유">
+        공유 링크
+      </button>
+    </div>
+  </header>
+
+  <main class="pg-workspace" id="pg-workspace">
+    <!-- Left: Multi-file Monaco Editor -->
+    <section class="pg-editor-pane" id="editor-pane">
+      <div class="file-tabs-bar" id="file-tabs-bar"></div>
+      <div class="editor-host" id="editor-host">
+        <div class="editor-loading">Velvet Manor 에디터를 불러오는 중...</div>
+      </div>
+      <footer class="editor-statusbar">
+        <div class="status-group">
+          <span class="status-pill">
+            <span class="status-dot" id="runtime-dot"></span>
+            <span id="runtime-status">Pyodide 런타임 준비 중...</span>
+          </span>
+          <span class="status-pill" id="sab-badge" title="SharedArrayBuffer 실시간 swallow() 입력 지원 상태"></span>
+        </div>
+        <div class="status-group">
+          <button id="diag-summary" class="diag-btn" type="button" title="첫 번째 진단 항목으로 이동">
+            진단 0
+          </button>
+          <span id="cursor-pos">Ln 1, Col 1</span>
+        </div>
+      </footer>
+    </section>
+
+    <div class="pg-splitter" id="pg-splitter" role="separator" aria-orientation="vertical"></div>
+
+    <!-- Right: Console / REPL / Inspector -->
+    <section class="pg-output-pane" id="output-pane">
+      <div class="panel-tabs-bar">
+        <div class="panel-tabs" role="tablist">
+          <button class="panel-tab active" data-panel="console" role="tab" aria-selected="true">
+            콘솔 <span class="tab-badge" id="console-count">0</span>
+          </button>
+          <button class="panel-tab" data-panel="repl" role="tab" aria-selected="false">
+            REPL
+          </button>
+          <button class="panel-tab" data-panel="inspector" role="tab" aria-selected="false">
+            인스펙터 <span class="tab-badge" id="leak-badge" style="display:none;"></span>
+          </button>
+        </div>
+        <div class="panel-tools">
+          <span id="elapsed-label"></span>
+          <button id="clear-console-btn" class="mini-btn" type="button">지우기</button>
+          <button id="reset-repl-btn" class="mini-btn" type="button" style="display:none;">세션 초기화</button>
+        </div>
+      </div>
+
+      <!-- Console View -->
+      <div class="panel-view active" id="panel-console">
+        <div class="console-output" id="console-output">
+          <div class="console-placeholder">
+            <strong>▶ 실행</strong> 버튼 또는 <code>Ctrl + Enter</code>로 LustScript 코드를 브라우저에서 바로 실행하세요.<br />
+            <code>moan</code>, <code>whisper</code>, <code>whimper</code>, <code>WARNING</code>, <code>LustError</code>가 채널별로 실시간 표시됩니다.
+          </div>
+        </div>
+
+        <div class="stdin-bar" id="stdin-bar">
+          <div class="stdin-prompt-label" id="stdin-prompt-label">swallow() 입력 대기 중...</div>
+          <form class="stdin-form" id="stdin-form">
+            <input id="stdin-input" class="stdin-input" type="text" autocomplete="off" placeholder="값을 입력하고 Enter를 누르세요..." />
+            <button class="btn btn-primary" type="submit">전송</button>
+          </form>
+        </div>
+
+        <details class="prestdin-box" id="prestdin-box">
+          <summary>사전 입력(stdin) 버퍼 — 실시간 입력 불가 환경 또는 자동 입력 테스트용</summary>
+          <textarea id="prestdin-textarea" placeholder="줄 단위로 swallow()에 전달할 입력값을 미리 적어둘 수 있습니다."></textarea>
+        </details>
+      </div>
+
+      <!-- Interactive REPL View -->
+      <div class="panel-view" id="panel-repl">
+        <div class="console-output" id="repl-output">
+          <div class="log-line log-system">
+            LustScript (.ah) v2.2 대화형 REPL — 변수와 함수가 세션 동안 유지됩니다. 여러 줄 블록({ ... })도 자동 인식합니다.
+          </div>
+        </div>
+        <form class="repl-input-bar" id="repl-form">
+          <span class="repl-prompt" id="repl-prompt">ah&gt;</span>
+          <input id="repl-input" class="repl-input" type="text" autocomplete="off" placeholder='예: touch x = 21  또는  "velvet".scream()' />
+          <button class="btn btn-primary" type="submit" id="repl-submit" disabled>전송</button>
+        </form>
+      </div>
+
+      <!-- Runtime Inspector View -->
+      <div class="panel-view" id="panel-inspector">
+        <div class="inspector-scroll" id="inspector-scroll">
+          <div class="inspector-note">
+            브라우저(Pyodide WASM) 환경에서는 OS 스레드 대신 싱글스레드 호환 레이어로
+            <code>crave</code>/<code>kneel</code> 및 <code>orgy</code>를 실행합니다.
+            코드 실행 후 가상 힙(<code>raw</code>), Promise 상태, 최상위 변수가 여기에 시각화됩니다.
+          </div>
+
+          <div class="inspector-card">
+            <div class="inspector-card-head">
+              <span>raw 가상 힙 메모리 (VirtualHeap)</span>
+              <span id="heap-summary" class="tab-badge">활성 0 · 해제 0</span>
+            </div>
+            <div class="inspector-card-body" id="heap-body">
+              <div class="inspector-empty">아직 실행 기록이 없습니다.</div>
+            </div>
+          </div>
+
+          <div class="inspector-card">
+            <div class="inspector-card-head">
+              <span>crave 비동기 Promise</span>
+              <span id="promise-summary" class="tab-badge">0개</span>
+            </div>
+            <div class="inspector-card-body" id="promise-body">
+              <div class="inspector-empty">추적된 Promise가 없습니다.</div>
+            </div>
+          </div>
+
+          <div class="inspector-card">
+            <div class="inspector-card-head">
+              <span>최상위 심볼 (global_env)</span>
+              <span id="globals-summary" class="tab-badge">0개</span>
+            </div>
+            <div class="inspector-card-body" id="globals-body">
+              <div class="inspector-empty">선언된 최상위 심볼이 없습니다.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./vendor/lustscript-lang.js"></script>
+  <script src="./examples.js"></script>
+  <script src="./monaco-lustscript.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

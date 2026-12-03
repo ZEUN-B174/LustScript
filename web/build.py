@@ -1,0 +1,1116 @@
+#!/usr/bin/env python3
+"""
+LustScript (.ah) Static Documentation + Web Playground Site Builder
+===================================================================
+외부 패키지 의존성 0개(Python 표준 라이브러리 전용)로 루트의 README.md, docs/*.md,
+LustScript.py, 예제 .ah 파일, lustscript-vscode 자산을 통합 빌드해 web/dist/를 생성합니다.
+
+사용법:
+    python web/build.py
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import re
+import shutil
+import sys
+import unicodedata
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+WEB_ROOT = REPO_ROOT / "web"
+SRC_ROOT = WEB_ROOT / "src"
+DIST_ROOT = WEB_ROOT / "dist"
+GITHUB_REPO_URL = "https://github.com/ZEUN-B174/LustScript"
+
+# Import DEMO_CODE directly from root LustScript.py (single source of truth)
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+import LustScript  # noqa: E402
+
+
+@dataclass
+class DocSpec:
+    slug: str
+    src_path: Path
+    out_rel: str
+    nav_num: str
+    nav_title: str
+    page_title: str
+    is_home: bool = False
+
+
+DOC_SPECS: List[DocSpec] = [
+    DocSpec(
+        slug="home",
+        src_path=REPO_ROOT / "README.md",
+        out_rel="index.html",
+        nav_num="00",
+        nav_title="소개 & 치트시트",
+        page_title="LustScript (.ah) v2.2 — 공식 문서 & 웹 인터프리터",
+        is_home=True,
+    ),
+    DocSpec(
+        slug="01-basics",
+        src_path=REPO_ROOT / "docs" / "01-basics.md",
+        out_rel="docs/01-basics.html",
+        nav_num="01",
+        nav_title="기초 문법",
+        page_title="01. 기초 문법 — LustScript",
+    ),
+    DocSpec(
+        slug="02-control-and-functions",
+        src_path=REPO_ROOT / "docs" / "02-control-and-functions.md",
+        out_rel="docs/02-control-and-functions.html",
+        nav_num="02",
+        nav_title="제어문 · 함수 · 예외 처리",
+        page_title="02. 제어문 · 함수 · 데코레이터 · 예외 처리 — LustScript",
+    ),
+    DocSpec(
+        slug="03-collections-and-strings",
+        src_path=REPO_ROOT / "docs" / "03-collections-and-strings.md",
+        out_rel="docs/03-collections-and-strings.html",
+        nav_num="03",
+        nav_title="컬렉션 · 문자열 · collar",
+        page_title="03. 컬렉션 · 문자열 메서드 & collar 잠금 — LustScript",
+    ),
+    DocSpec(
+        slug="04-oop",
+        src_path=REPO_ROOT / "docs" / "04-oop.md",
+        out_rel="docs/04-oop.html",
+        nav_num="04",
+        nav_title="객체지향 (Role · Contract)",
+        page_title="04. 객체지향 (Role · 상속 · Contract · 접근 제어) — LustScript",
+    ),
+    DocSpec(
+        slug="05-advanced-runtime",
+        src_path=REPO_ROOT / "docs" / "05-advanced-runtime.md",
+        out_rel="docs/05-advanced-runtime.html",
+        nav_num="05",
+        nav_title="raw 메모리 · 비동기 · 동시성",
+        page_title="05. 심화 런타임 (raw 메모리 · 비동기 · 동시성) — LustScript",
+    ),
+    DocSpec(
+        slug="06-modules-and-stdlib",
+        src_path=REPO_ROOT / "docs" / "06-modules-and-stdlib.md",
+        out_rel="docs/06-modules-and-stdlib.html",
+        nav_num="06",
+        nav_title="모듈 시스템 & 표준 모듈",
+        page_title="06. 모듈 시스템(invite)과 표준 모듈 — LustScript",
+    ),
+    DocSpec(
+        slug="07-errors-and-repl",
+        src_path=REPO_ROOT / "docs" / "07-errors-and-repl.md",
+        out_rel="docs/07-errors-and-repl.html",
+        nav_num="07",
+        nav_title="에러 사전 & CLI / REPL",
+        page_title="07. 에러 · 경고 사전 & CLI/REPL 가이드 — LustScript",
+    ),
+    DocSpec(
+        slug="vscode-extension",
+        src_path=REPO_ROOT / "lustscript-vscode" / "README.md",
+        out_rel="docs/vscode-extension.html",
+        nav_num="VS",
+        nav_title="VS Code 확장 안내",
+        page_title="VS Code 확장 안내 — LustScript",
+    ),
+]
+
+
+# =============================================================================
+# LustScript Velvet Manor Static Syntax Highlighter (Zero External Dependencies)
+# =============================================================================
+
+_KW_STRUCT = frozenset({"foreplay", "aftercare", "from", "invite"})
+_KW_FLOW = frozenset(
+    {
+        "tease", "rough", "fantasy", "scene", "thrust", "caress", "in",
+        "edging", "all_the_way", "pace", "deeper", "safeword", "climax",
+        "beg", "punish", "soothe", "spank", "raw", "crave", "kneel", "as",
+    }
+)
+_KW_DECL = frozenset({"touch", "chastity", "position", "one_night", "role", "contract"})
+_KW_MOD = frozenset({"dom", "sub", "submits_to", "obey", "freeuse", "exposed", "intimate", "locked"})
+_KW_OP = frozenset({"and", "or", "not", "roleplay_as", "fits", "harder", "gentler"})
+_CONSTANTS = frozenset({"hard", "soft", "dry"})
+_SELF_VARS = frozenset({"self", "master"})
+_IO_BUILTINS = frozenset({"moan", "whimper", "whisper", "swallow", "refractory", "taste"})
+_MEM_BUILTINS = frozenset({"leash", "yank", "stretch", "drain", "maid"})
+_CONC_BUILTINS = frozenset({"cuffs", "orgy"})
+_TYPES = frozenset(
+    {
+        "String", "Number", "Bool", "Dry", "List", "Dict",
+        "Position", "Role", "Contract", "Promise", "Module", "Pointer", "Cuffs", "Orgy",
+    }
+)
+_MAGIC = frozenset({"init", "moan_as"})
+_METHODS = frozenset(
+    {
+        "slide_in", "slip_in", "pull_out", "banish", "cleanse", "tame", "flip",
+        "dress_up", "seduce", "melt_into", "stroke", "holds", "spot", "lace",
+        "peel", "hold_back", "depth", "collar", "uncollar", "is_collared", "spoil",
+        "unfasten", "claim", "kinks", "desires", "pairs", "into", "peek",
+        "entangle", "confess", "scream", "purr", "undress", "tear", "swap",
+        "hides", "leads_with", "trails_with", "muffle", "pant",
+        "is_aching", "is_satisfied", "is_ruined", "then", "on_ruin",
+        "tie_up", "untie", "dispatch", "finish",
+    }
+)
+
+_NUM_RE = re.compile(
+    r"0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d[\d_]*)?"
+)
+_IDENT_RE = re.compile(r"[A-Za-z_]\w*")
+_ESCAPE_RE = re.compile(r'\\(?:[ntrv"\'\\0]|x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4})')
+_OP_RE = re.compile(r"\*\*=|->|==|!=|<=|>=|\+=|-=|\*=|/=|%=|\*\*|[+\-*/%<>=?!]")
+
+
+def _span(cls: str, text: str) -> str:
+    return f'<span class="{cls}">{html.escape(text)}</span>'
+
+
+def highlight_lustscript(code: str) -> str:
+    out: List[str] = []
+    i = 0
+    n = len(code)
+    prev_was_dot = False
+
+    def scan_string(start: int, quote: str, is_moan: bool) -> int:
+        idx = start
+        prefix = "m" + quote if is_moan else quote
+        out.append(_span("tok-string", prefix))
+        idx += len(prefix)
+        buf: List[str] = []
+
+        def flush_buf() -> None:
+            if buf:
+                out.append(_span("tok-string", "".join(buf)))
+                buf.clear()
+
+        while idx < n:
+            ch = code[idx]
+            if ch == quote:
+                buf.append(ch)
+                flush_buf()
+                return idx + 1
+            if is_moan and ch in ("{", "}") and idx + 1 < n and code[idx + 1] == ch:
+                flush_buf()
+                out.append(_span("tok-escape", ch + ch))
+                idx += 2
+                continue
+            if ch == "\\":
+                if is_moan and idx + 1 < n and code[idx + 1] in ("{", "}"):
+                    flush_buf()
+                    out.append(_span("tok-escape", code[idx : idx + 2]))
+                    idx += 2
+                    continue
+                esc_m = _ESCAPE_RE.match(code, idx)
+                if esc_m:
+                    flush_buf()
+                    out.append(_span("tok-escape", esc_m.group(0)))
+                    idx = esc_m.end()
+                    continue
+                buf.append(code[idx : idx + 2])
+                idx += 2
+                continue
+            if is_moan and ch == "{":
+                flush_buf()
+                out.append(_span("tok-interp-brace", "{"))
+                idx += 1
+                depth = 1
+                expr_start = idx
+                in_q: Optional[str] = None
+                while idx < n and depth > 0:
+                    c2 = code[idx]
+                    if in_q:
+                        if c2 == "\\":
+                            idx += 2
+                            continue
+                        if c2 == in_q:
+                            in_q = None
+                    else:
+                        if c2 in ('"', "'"):
+                            in_q = c2
+                        elif c2 == "{":
+                            depth += 1
+                        elif c2 == "}":
+                            depth -= 1
+                            if depth == 0:
+                                break
+                    idx += 1
+                out.append(highlight_lustscript(code[expr_start:idx]))
+                if idx < n and code[idx] == "}":
+                    out.append(_span("tok-interp-brace", "}"))
+                    idx += 1
+                continue
+            buf.append(ch)
+            idx += 1
+
+        flush_buf()
+        return idx
+
+    while i < n:
+        ch = code[i]
+        # Line comment
+        if ch == "/" and i + 1 < n and code[i + 1] == "/":
+            end = code.find("\n", i)
+            if end == -1:
+                end = n
+            out.append(_span("tok-comment", code[i:end]))
+            i = end
+            prev_was_dot = False
+            continue
+        # Block comment
+        if ch == "/" and i + 1 < n and code[i + 1] == "*":
+            end = code.find("*/", i + 2)
+            end = n if end == -1 else end + 2
+            out.append(_span("tok-comment", code[i:end]))
+            i = end
+            prev_was_dot = False
+            continue
+        # Decorator
+        if ch == "@":
+            m = _IDENT_RE.match(code, i + 1)
+            if m:
+                out.append(_span("tok-decorator", "@" + m.group(0)))
+                i = m.end()
+                prev_was_dot = False
+                continue
+        # Moan-string
+        if ch == "m" and i + 1 < n and code[i + 1] in ('"', "'"):
+            if i == 0 or not (code[i - 1].isalnum() or code[i - 1] == "_"):
+                i = scan_string(i, code[i + 1], is_moan=True)
+                prev_was_dot = False
+                continue
+        # Regular string
+        if ch in ('"', "'"):
+            i = scan_string(i, ch, is_moan=False)
+            prev_was_dot = False
+            continue
+        # Number
+        if ch.isdigit():
+            m = _NUM_RE.match(code, i)
+            if m:
+                out.append(_span("tok-number", m.group(0)))
+                i = m.end()
+                prev_was_dot = False
+                continue
+        # Identifier / Keyword
+        if ch.isalpha() or ch == "_":
+            m = _IDENT_RE.match(code, i)
+            word = m.group(0) if m else ch
+            end = m.end() if m else i + 1
+            next_is_call = end < n and code[end] == "("
+            if prev_was_dot:
+                if word in _METHODS:
+                    out.append(_span("tok-method", word))
+                elif word in _MAGIC:
+                    out.append(_span("tok-magic", word))
+                elif next_is_call:
+                    out.append(_span("tok-func", word))
+                else:
+                    out.append(_span("tok-prop", word))
+            elif word in _KW_STRUCT:
+                out.append(_span("tok-kw-struct", word))
+            elif word in _KW_FLOW:
+                out.append(_span("tok-kw-flow", word))
+            elif word in _KW_DECL:
+                out.append(_span("tok-kw-decl", word))
+            elif word in _KW_MOD:
+                out.append(_span("tok-kw-mod", word))
+            elif word in _KW_OP:
+                out.append(_span("tok-op", word))
+            elif word in _CONSTANTS:
+                out.append(_span("tok-bool", word))
+            elif word in _SELF_VARS:
+                out.append(_span("tok-self", word))
+            elif word in _IO_BUILTINS:
+                out.append(_span("tok-io", word))
+            elif word in _MEM_BUILTINS:
+                out.append(_span("tok-mem", word))
+            elif word in _CONC_BUILTINS:
+                out.append(_span("tok-method", word))
+            elif word in _TYPES:
+                out.append(_span("tok-type", word))
+            elif word in _MAGIC:
+                out.append(_span("tok-magic", word))
+            elif next_is_call:
+                out.append(_span("tok-func", word))
+            else:
+                out.append(html.escape(word))
+            i = end
+            prev_was_dot = False
+            continue
+        # Operator
+        op_m = _OP_RE.match(code, i)
+        if op_m:
+            out.append(_span("tok-op", op_m.group(0)))
+            i = op_m.end()
+            prev_was_dot = False
+            continue
+        # Dot & punctuation
+        out.append(html.escape(ch))
+        prev_was_dot = ch == "."
+        i += 1
+
+    return "".join(out)
+
+
+# =============================================================================
+# GitHub-Flavored Markdown -> HTML Converter (Zero External Dependencies)
+# =============================================================================
+
+def github_slugify(text: str, used: Dict[str, int]) -> str:
+    # Strip markdown formatting before slugging
+    plain = re.sub(r"`([^`]*)`", r"\1", text)
+    plain = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", plain)
+    plain = re.sub(r"[*_~]", "", plain).strip().lower()
+    chars: List[str] = []
+    for ch in plain:
+        if ch == " ":
+            chars.append("-")
+        elif ch in ("-", "_"):
+            chars.append(ch)
+        else:
+            cat = unicodedata.category(ch)
+            if cat.startswith(("L", "N")):
+                chars.append(ch)
+    base = "".join(chars) or "section"
+    count = used.get(base, 0)
+    used[base] = count + 1
+    return base if count == 0 else f"{base}-{count}"
+
+
+def strip_md_inline(text: str) -> str:
+    s = re.sub(r"`([^`]*)`", r"\1", text)
+    s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s)
+    s = re.sub(r"[*_~]", "", s)
+    return s.strip()
+
+
+def rewrite_href(href: str, doc: DocSpec) -> str:
+    href = href.strip()
+    if href.startswith(("http://", "https://", "mailto:", "#")):
+        return href
+
+    root_prefix = "./" if doc.is_home else "../"
+    path_part, sep, frag = href.partition("#")
+    anchor = f"#{frag}" if sep else ""
+
+    # Example .ah files -> open directly in Web Playground
+    example_map = {
+        "hello.ah": "hello",
+        "hello_world.ah": "hello_world",
+        "velvet_trial.ah": "velvet_trial",
+    }
+    clean_name = Path(path_part).name
+    if clean_name in example_map and path_part.endswith(".ah"):
+        return f"{root_prefix}playground/index.html?example={example_map[clean_name]}"
+
+    if path_part in ("../README.md", "README.md"):
+        return f"{root_prefix}index.html{anchor}"
+    if path_part == "lustscript-vscode/README.md":
+        return f"{root_prefix}docs/vscode-extension.html{anchor}"
+    if path_part in ("lustscript-vscode/", "lustscript-vscode"):
+        return f"{GITHUB_REPO_URL}/tree/main/lustscript-vscode"
+    if path_part.startswith("docs/") and path_part.endswith(".md"):
+        stem = Path(path_part).stem
+        return f"{root_prefix}docs/{stem}.html{anchor}"
+    if path_part.endswith(".md") and "/" not in path_part:
+        stem = Path(path_part).stem
+        return f"{root_prefix}docs/{stem}.html{anchor}"
+    if path_part.startswith("../"):
+        rel = path_part[3:]
+        if rel.endswith(".md") and rel.startswith("docs/"):
+            return f"{root_prefix}docs/{Path(rel).stem}.html{anchor}"
+        return f"{GITHUB_REPO_URL}/blob/main/{rel}{anchor}"
+
+    return href
+
+
+def render_inline(text: str, doc: DocSpec) -> str:
+    placeholders: List[str] = []
+
+    def stash(html_snippet: str) -> str:
+        idx = len(placeholders)
+        placeholders.append(html_snippet)
+        return f"\x00PH{idx}\x00"
+
+    # 1. Inline code spans (double-backtick first so nested ` works, then single-backtick)
+    def repl_code(m: re.Match[str]) -> str:
+        return stash(f"<code>{html.escape(m.group(1))}</code>")
+
+    s = re.sub(r"`` ?(.+?) ?``", repl_code, text)
+    s = re.sub(r"`([^`]+)`", repl_code, s)
+
+    # 2. Markdown links [label](url)
+    def repl_link(m: re.Match[str]) -> str:
+        label = render_inline(m.group(1), doc)
+        url = rewrite_href(m.group(2), doc)
+        extra = ' target="_blank" rel="noopener"' if url.startswith(("http://", "https://")) else ""
+        return stash(f'<a href="{html.escape(url, quote=True)}"{extra}>{label}</a>')
+
+    s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", repl_link, s)
+
+    # Escape remaining raw HTML
+    s = html.escape(s)
+
+    # 3. Bold, italic, strikethrough
+    s = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", s)
+    s = re.sub(r"~~([^~]+)~~", r"<del>\1</del>", s)
+    s = re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"<em>\1</em>", s)
+
+    # Restore placeholders
+    for idx, snippet in enumerate(placeholders):
+        s = s.replace(f"\x00PH{idx}\x00", snippet)
+    return s
+
+
+def split_table_row(line: str) -> List[str]:
+    stripped = line.strip()
+    if stripped.startswith("|"):
+        stripped = stripped[1:]
+    if stripped.endswith("|") and not stripped.endswith(r"\|"):
+        stripped = stripped[:-1]
+    cells: List[str] = []
+    buf: List[str] = []
+    in_code = False
+    i = 0
+    while i < len(stripped):
+        ch = stripped[i]
+        if ch == "\\" and i + 1 < len(stripped) and stripped[i + 1] == "|":
+            buf.append("|")
+            i += 2
+            continue
+        if ch == "`":
+            in_code = not in_code
+            buf.append(ch)
+            i += 1
+            continue
+        if ch == "|" and not in_code:
+            cells.append("".join(buf).strip())
+            buf.clear()
+            i += 1
+            continue
+        buf.append(ch)
+        i += 1
+    cells.append("".join(buf).strip())
+    return cells
+
+
+def is_table_separator(line: str) -> bool:
+    s = line.strip()
+    if "|" not in s:
+        return False
+    cells = split_table_row(s)
+    return all(bool(re.match(r"^:?-{3,}:?$", c.strip())) for c in cells if c.strip())
+
+
+def convert_markdown(md_text: str, doc: DocSpec) -> Tuple[str, List[Dict[str, object]]]:
+    lines = md_text.replace("\r\n", "\n").split("\n")
+
+    # Drop trailing manual markdown nav footer line on docs/*.md (replaced by Velvet pager cards)
+    if not doc.is_home:
+        while lines and not lines[-1].strip():
+            lines.pop()
+        if lines and "../README.md" in lines[-1] and "|" in lines[-1]:
+            lines.pop()
+            while lines and lines[-1].strip() in ("", "---"):
+                lines.pop()
+
+    out: List[str] = []
+    headings: List[Dict[str, object]] = []
+    used_slugs: Dict[str, int] = {}
+    i = 0
+    n = len(lines)
+
+    while i < n:
+        line = lines[i]
+        stripped = line.strip()
+
+        if not stripped:
+            i += 1
+            continue
+
+        # Fenced code block
+        fence_m = re.match(r"^(`{3,})(.*)$", stripped)
+        if fence_m:
+            fence = fence_m.group(1)
+            lang = fence_m.group(2).strip().lower()
+            i += 1
+            code_lines: List[str] = []
+            while i < n and not lines[i].strip().startswith(fence):
+                code_lines.append(lines[i])
+                i += 1
+            if i < n:
+                i += 1
+            code_body = "\n".join(code_lines)
+            is_lust = lang in ("lustscript", "ah", "lust")
+            rendered_code = highlight_lustscript(code_body) if is_lust else html.escape(code_body)
+            lang_label = "lustscript (.ah)" if is_lust else (lang or "text")
+            run_btn_html = (
+                '<button class="code-btn code-btn-run" type="button" data-action="run-code">'
+                '▶ 실행</button>'
+                if is_lust
+                else ""
+            )
+            out.append(
+                f'<div class="code-block{" is-lustscript" if is_lust else ""}">'
+                f'<div class="code-header">'
+                f'<span class="code-lang">{html.escape(lang_label)}</span>'
+                f'<div class="code-actions">{run_btn_html}'
+                f'<button class="code-btn" type="button" data-action="copy-code">복사</button>'
+                f'</div></div>'
+                f'<pre><code>{rendered_code}</code></pre>'
+                f'</div>'
+            )
+            continue
+
+        # Horizontal rule
+        if re.match(r"^(?:---|___|\*\*\*)$", stripped):
+            out.append("<hr />")
+            i += 1
+            continue
+
+        # Heading
+        h_m = re.match(r"^(#{1,4})\s+(.+?)\s*$", line)
+        if h_m:
+            level = len(h_m.group(1))
+            raw_title = h_m.group(2)
+            slug = github_slugify(raw_title, used_slugs)
+            plain_title = strip_md_inline(raw_title)
+            headings.append({"level": level, "id": slug, "title": plain_title})
+            anchor_link = (
+                f'<a class="heading-anchor" href="#{html.escape(slug, quote=True)}" aria-label="섹션 링크">#</a>'
+                if level >= 2
+                else ""
+            )
+            out.append(
+                f'<h{level} id="{html.escape(slug, quote=True)}">'
+                f'{render_inline(raw_title, doc)}{anchor_link}</h{level}>'
+            )
+            i += 1
+            continue
+
+        # Blockquote
+        if stripped.startswith(">"):
+            bq_lines: List[str] = []
+            while i < n and lines[i].strip().startswith(">"):
+                bq_lines.append(re.sub(r"^\s*>\s?", "", lines[i]))
+                i += 1
+            inner_html, _ = convert_markdown("\n".join(bq_lines), doc)
+            out.append(f"<blockquote>{inner_html}</blockquote>")
+            continue
+
+        # GFM Table
+        if "|" in line and i + 1 < n and is_table_separator(lines[i + 1]):
+            headers = split_table_row(line)
+            i += 2
+            rows: List[List[str]] = []
+            while i < n and lines[i].strip() and "|" in lines[i]:
+                rows.append(split_table_row(lines[i]))
+                i += 1
+            thead = "".join(f"<th>{render_inline(h, doc)}</th>" for h in headers)
+            tbody_rows: List[str] = []
+            for r in rows:
+                padded = r + [""] * max(0, len(headers) - len(r))
+                tds = "".join(f"<td>{render_inline(c, doc)}</td>" for c in padded[: len(headers)])
+                tbody_rows.append(f"<tr>{tds}</tr>")
+            out.append(
+                f'<div class="table-wrap"><table><thead><tr>{thead}</tr></thead>'
+                f'<tbody>{"".join(tbody_rows)}</tbody></table></div>'
+            )
+            continue
+
+        # Lists (unordered / ordered, with nested indentation)
+        list_m = re.match(r"^(\s*)([-*]|\d+\.)\s+(.*)$", line)
+        if list_m:
+            list_html, i = parse_list_block(lines, i, doc)
+            out.append(list_html)
+            continue
+
+        # Paragraph
+        para_lines: List[str] = []
+        while i < n:
+            cur = lines[i]
+            cur_s = cur.strip()
+            if (
+                not cur_s
+                or cur_s.startswith(("```", ">", "#"))
+                or re.match(r"^(?:---|___|\*\*\*)$", cur_s)
+                or re.match(r"^(\s*)([-*]|\d+\.)\s+", cur)
+                or ("|" in cur and i + 1 < n and is_table_separator(lines[i + 1]))
+            ):
+                break
+            para_lines.append(cur_s)
+            i += 1
+        out.append(f"<p>{render_inline(' '.join(para_lines), doc)}</p>")
+
+    return "\n".join(out), headings
+
+
+def parse_list_block(lines: List[str], start: int, doc: DocSpec) -> Tuple[str, int]:
+    first_m = re.match(r"^(\s*)([-*]|\d+\.)\s+(.*)$", lines[start])
+    assert first_m is not None
+    base_indent = len(first_m.group(1).expandtabs(4))
+    is_ordered = first_m.group(2).endswith(".")
+    tag = "ol" if is_ordered else "ul"
+    items: List[str] = []
+    i = start
+    n = len(lines)
+
+    while i < n:
+        line = lines[i]
+        if not line.strip():
+            # Allow blank lines inside list if next non-empty line continues same/nested list
+            j = i + 1
+            while j < n and not lines[j].strip():
+                j += 1
+            if j < n:
+                nxt_m = re.match(r"^(\s*)([-*]|\d+\.)\s+(.*)$", lines[j])
+                if nxt_m and len(nxt_m.group(1).expandtabs(4)) >= base_indent:
+                    i = j
+                    continue
+            break
+
+        m = re.match(r"^(\s*)([-*]|\d+\.)\s+(.*)$", line)
+        if not m:
+            break
+        indent = len(m.group(1).expandtabs(4))
+        cur_ordered = m.group(2).endswith(".")
+        if indent < base_indent or (indent == base_indent and cur_ordered != is_ordered):
+            break
+        if indent > base_indent:
+            nested_html, i = parse_list_block(lines, i, doc)
+            if items:
+                items[-1] = items[-1] + "\n" + nested_html
+            continue
+
+        item_text = render_inline(m.group(3), doc)
+        i += 1
+
+        # Collect nested child lists or indented continuation lines
+        while i < n:
+            nxt = lines[i]
+            if not nxt.strip():
+                break
+            sub_m = re.match(r"^(\s*)([-*]|\d+\.)\s+(.*)$", nxt)
+            if sub_m:
+                sub_indent = len(sub_m.group(1).expandtabs(4))
+                if sub_indent > base_indent:
+                    nested_html, i = parse_list_block(lines, i, doc)
+                    item_text += "\n" + nested_html
+                    continue
+                break
+            lead = len(nxt.expandtabs(4)) - len(nxt.expandtabs(4).lstrip(" "))
+            if lead > base_indent:
+                item_text += "<br />" + render_inline(nxt.strip(), doc)
+                i += 1
+                continue
+            break
+
+        items.append(item_text)
+
+    body = "".join(f"<li>{item}</li>" for item in items)
+    return f"<{tag}>{body}</{tag}>", i
+
+
+# =============================================================================
+# HTML Page Template Rendering
+# =============================================================================
+
+def render_doc_page(
+    doc: DocSpec,
+    article_html: str,
+    headings: List[Dict[str, object]],
+    prev_doc: Optional[DocSpec],
+    next_doc: Optional[DocSpec],
+) -> str:
+    root_prefix = "./" if doc.is_home else "../"
+
+    # Sidebar nav items
+    sidebar_items: List[str] = []
+    for item in DOC_SPECS:
+        href = f"{root_prefix}{item.out_rel}"
+        active = " active" if item.slug == doc.slug else ""
+        sidebar_items.append(
+            f'<li><a class="sidebar-link{active}" href="{href}">'
+            f'<span class="sidebar-num">{item.nav_num}</span>'
+            f'<span>{html.escape(item.nav_title)}</span></a></li>'
+        )
+
+    # Right-side TOC (h2 & h3)
+    toc_entries = [h for h in headings if h["level"] in (2, 3)]
+    toc_html = ""
+    if toc_entries:
+        lis = "".join(
+            f'<li><a class="toc-link level-{h["level"]}" href="#{html.escape(str(h["id"]), quote=True)}">'
+            f'{html.escape(str(h["title"]))}</a></li>'
+            for h in toc_entries
+        )
+        toc_html = f'<div class="toc-title">이 페이지 목차</div><ul class="toc-list">{lis}</ul>'
+
+    # Home Hero Banner
+    hero_html = ""
+    if doc.is_home:
+        hero_html = f"""
+        <section class="hero-banner">
+          <div class="hero-eyebrow">Velvet Manor Edition · Python 무의존성 + 브라우저 Pyodide WASM</div>
+          <h1 class="hero-title">LustScript (.ah) v2.2</h1>
+          <p class="hero-desc">
+            단일 파일 파이썬 인터프리터와 브라우저 내장 웹 IDE를 한곳에서 만나보세요.
+            문서의 모든 예제 코드 블록에서 <strong>▶ 실행</strong> 버튼을 누르면 즉시 웹 플레이그라운드에서 실행됩니다.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="./playground/index.html">▶ 웹 플레이그라운드 열기</a>
+            <a class="btn" href="./playground/index.html?example=velvet_trial">🎮 velvet_trial.ah 바로 플레이</a>
+            <a class="btn btn-ghost" href="./docs/01-basics.html">기초 문법 시작하기 →</a>
+          </div>
+          <div class="hero-chips">
+            <span class="hero-chip"><strong>51</strong>개 전용 예약어</span>
+            <span class="hero-chip"><strong>25</strong>종 커스텀 예외</span>
+            <span class="hero-chip"><strong>OOP · async · raw 힙 · invite</strong></span>
+            <span class="hero-chip"><strong>서버 0대</strong> · 브라우저 WASM 실행</span>
+          </div>
+        </section>
+        """
+
+    # Prev / Next Pager
+    prev_card = (
+        f'<a class="pager-card prev" href="{root_prefix}{prev_doc.out_rel}">'
+        f'<span class="pager-label">← 이전 문서</span>'
+        f'<span class="pager-title">{html.escape(prev_doc.nav_title)}</span></a>'
+        if prev_doc
+        else "<div></div>"
+    )
+    if next_doc:
+        next_card = (
+            f'<a class="pager-card next" href="{root_prefix}{next_doc.out_rel}">'
+            f'<span class="pager-label">다음 문서 →</span>'
+            f'<span class="pager-title">{html.escape(next_doc.nav_title)}</span></a>'
+        )
+    else:
+        next_card = (
+            f'<a class="pager-card next" href="{root_prefix}playground/index.html">'
+            f'<span class="pager-label">직접 실행해 보기 →</span>'
+            f'<span class="pager-title">LustScript 웹 플레이그라운드</span></a>'
+        )
+
+    return f"""<!DOCTYPE html>
+<html lang="ko" data-root="{root_prefix}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{html.escape(doc.page_title)}</title>
+  <link rel="icon" type="image/svg+xml" href="{root_prefix}assets/lustscript-dark.svg" />
+  <link rel="stylesheet" href="{root_prefix}assets/velvet.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <button id="menu-toggle" class="menu-toggle" type="button" aria-label="사이드바 메뉴 열기">☰</button>
+      <a class="brand-link" href="{root_prefix}index.html">
+        <span class="brand-icon" aria-hidden="true">
+          <img src="{root_prefix}assets/lustscript-dark.svg" width="18" height="18" alt="" />
+        </span>
+        <span>LustScript</span>
+        <span class="brand-badge">v2.2</span>
+      </a>
+      <nav class="nav-links" aria-label="주요 메뉴">
+        <a class="nav-link{" active" if doc.is_home else ""}" href="{root_prefix}index.html">홈</a>
+        <a class="nav-link{" active" if not doc.is_home else ""}" href="{root_prefix}docs/01-basics.html">가이드</a>
+        <a class="nav-link" href="{root_prefix}playground/index.html">플레이그라운드</a>
+      </nav>
+    </div>
+
+    <div class="header-right">
+      <button id="search-trigger" class="search-trigger" type="button" aria-label="문서 검색">
+        <span>🔍</span>
+        <span class="search-label">문서 검색</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      <a class="btn btn-primary" href="{root_prefix}playground/index.html">▶ 플레이그라운드</a>
+      <a class="btn btn-ghost" href="{GITHUB_REPO_URL}" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </header>
+
+  <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" aria-label="문서 목차">
+      <div class="sidebar-group">
+        <div class="sidebar-title">공식 가이드</div>
+        <ul class="sidebar-list">
+          {"".join(sidebar_items)}
+        </ul>
+      </div>
+      <div class="sidebar-group">
+        <div class="sidebar-title">바로 실행</div>
+        <ul class="sidebar-list">
+          <li><a class="sidebar-link" href="{root_prefix}playground/index.html"><span class="sidebar-num">▶</span><span>웹 인터프리터 IDE</span></a></li>
+          <li><a class="sidebar-link" href="{root_prefix}playground/index.html?example=hello_world"><span class="sidebar-num">★</span><span>hello_world.ah</span></a></li>
+          <li><a class="sidebar-link" href="{root_prefix}playground/index.html?example=velvet_trial"><span class="sidebar-num">🎮</span><span>velvet_trial.ah</span></a></li>
+          <li><a class="sidebar-link" href="{root_prefix}playground/index.html?example=multifile"><span class="sidebar-num">⧉</span><span>멀티파일 invite 데모</span></a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="docs-main">
+      {hero_html}
+      <article class="markdown-body">
+        {article_html}
+      </article>
+      <nav class="pager" aria-label="문서 이동">
+        {prev_card}
+        {next_card}
+      </nav>
+    </main>
+
+    <aside class="docs-toc" aria-label="페이지 목차">
+      {toc_html}
+    </aside>
+  </div>
+
+  <div id="search-backdrop" class="search-backdrop" role="dialog" aria-modal="true" aria-label="문서 빠른 검색">
+    <div class="search-modal">
+      <div class="search-input-wrap">
+        <span>🔍</span>
+        <input id="search-input" class="search-input" type="text" placeholder="키워드, 메서드, 에러명으로 검색... (예: collar, crave, raw)" autocomplete="off" />
+        <kbd style="font-size:.72rem;color:var(--text-muted);padding:2px 6px;border:1px solid var(--border);border-radius:5px;">ESC</kbd>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </div>
+
+  <script src="{root_prefix}assets/docs.js"></script>
+</body>
+</html>
+"""
+
+
+# =============================================================================
+# Build Pipeline
+# =============================================================================
+
+def build_vscode_lang_bundle() -> str:
+    lang_data = (REPO_ROOT / "lustscript-vscode" / "languageData.js").read_text(encoding="utf-8")
+    analyzer = (REPO_ROOT / "lustscript-vscode" / "analyzer.js").read_text(encoding="utf-8")
+    return (
+        "/* Auto-generated browser bundle from lustscript-vscode/languageData.js & analyzer.js */\n"
+        "(function (global) {\n"
+        "  'use strict';\n"
+        "  const langMod = { exports: {} };\n"
+        "  (function (module, exports) {\n"
+        + lang_data
+        + "\n  })(langMod, langMod.exports);\n"
+        "  const analyzerMod = { exports: {} };\n"
+        "  (function (module, exports, require) {\n"
+        + analyzer
+        + "\n  })(analyzerMod, analyzerMod.exports, function (id) {\n"
+        "    if (id === './languageData') return langMod.exports;\n"
+        "    throw new Error('Unknown module: ' + id);\n"
+        "  });\n"
+        "  global.LustScriptLang = Object.assign({}, langMod.exports, analyzerMod.exports);\n"
+        "})(window);\n"
+    )
+
+
+def build_examples_js() -> str:
+    hello_code = (REPO_ROOT / "hello.ah").read_text(encoding="utf-8-sig")
+    hello_world_code = (REPO_ROOT / "hello_world.ah").read_text(encoding="utf-8-sig")
+    velvet_trial_code = (REPO_ROOT / "velvet_trial.ah").read_text(encoding="utf-8-sig")
+    demo_code = LustScript.DEMO_CODE.strip() + "\n"
+
+    multifile_main = """// 멀티파일 invite / from ... invite 데모
+// 상단의 'atelier.ah' 탭도 클릭해서 함께 수정해 보세요!
+invite "./atelier.ah" as atelier
+from "./atelier.ah" invite house_motto
+
+foreplay {
+    moan("=== 멀티파일 모듈 invite 실행 ===")
+    moan(house_motto())
+
+    touch guest = atelier.VelvetGuest("Aria", 3)
+    moan(m"환영합니다: {guest}")
+    guest.toast()
+} aftercare
+"""
+    multifile_atelier = """// atelier.ah — main.ah에서 invite되는 커스텀 모듈
+chastity MANOR_NAME = "Velvet Manor"
+
+position house_motto() {
+    climax m"[{MANOR_NAME}] 완벽한 몰입, 철저한 뒤처리."
+}
+
+role VelvetGuest {
+    exposed touch name = "Guest"
+    exposed touch tier = 1
+
+    exposed position moan_as() {
+        climax m"{self.name} (Tier {self.tier})"
+    }
+
+    exposed position toast() {
+        whisper("멀티파일 모듈 메서드 호출됨")
+        moan(m"{self.name}님이 {MANOR_NAME} 라운지에서 건배합니다!")
+    }
+}
+"""
+    heap_inspector_code = """// raw 가상 힙 & crave Promise 인스펙터 체험 예제
+// 실행 후 우측 '인스펙터' 탭을 열어 힙 슬롯과 Promise 상태를 확인해 보세요!
+
+crave position prepare_token(label) {
+    refractory(30)
+    climax label.scream()
+}
+
+foreplay {
+    touch p1 = prepare_token("velvet")
+    touch p2 = prepare_token("manor").then(one_night(s) -> m"[{s}]")
+    touch tokens = kneel [p1, p2]
+    moan("비동기 토큰:", tokens)
+
+    raw {
+        touch safe_ptr = stretch({"status": "clean", "token": tokens[0]})
+        touch leak_ptr = stretch("일부러 drain하지 않은 누수 슬롯!")
+        moan("안전 슬롯:", yank(safe_ptr))
+        moan("누수 슬롯:", yank(leak_ptr))
+
+        // safe_ptr만 해제 → 실행 종료 시 StickyLeakWarning과 인스펙터 누수 배지 확인!
+        drain(safe_ptr)
+    }
+} aftercare
+"""
+
+    examples = {
+        "hello": {
+            "entry": "hello.ah",
+            "files": {"hello.ah": hello_code},
+            "note": "hello.ah 예제를 불러왔습니다.",
+        },
+        "hello_world": {
+            "entry": "hello_world.ah",
+            "files": {"hello_world.ah": hello_world_code},
+            "note": "hello_world.ah 풀 기능 예제를 불러왔습니다.",
+        },
+        "velvet_trial": {
+            "entry": "velvet_trial.ah",
+            "files": {"velvet_trial.ah": velvet_trial_code},
+            "note": "velvet_trial.ah 대화형 게임을 불러왔습니다. 실행 후 콘솔에서 직접 입력해 보세요!",
+        },
+        "demo": {
+            "entry": "demo_v22.ah",
+            "files": {"demo_v22.ah": demo_code},
+            "note": "LustScript v2.2 내장 종합 데모를 불러왔습니다.",
+        },
+        "multifile": {
+            "entry": "main.ah",
+            "files": {"main.ah": multifile_main, "atelier.ah": multifile_atelier},
+            "note": "멀티파일 워크스페이스(main.ah + atelier.ah)를 불러왔습니다.",
+        },
+        "heap_inspector": {
+            "entry": "heap_demo.ah",
+            "files": {"heap_demo.ah": heap_inspector_code},
+            "note": "실행 후 우측 '인스펙터' 탭에서 힙 누수와 Promise 상태를 확인해 보세요!",
+        },
+    }
+    return (
+        "/* Auto-generated playground example presets from root .ah files */\n"
+        "window.LUSTSCRIPT_EXAMPLES = "
+        + json.dumps(examples, ensure_ascii=False, indent=2)
+        + ";\n"
+    )
+
+
+def build_site() -> None:
+    if DIST_ROOT.exists():
+        shutil.rmtree(DIST_ROOT)
+    (DIST_ROOT / "assets").mkdir(parents=True, exist_ok=True)
+    (DIST_ROOT / "docs").mkdir(parents=True, exist_ok=True)
+    (DIST_ROOT / "playground" / "runtime").mkdir(parents=True, exist_ok=True)
+    (DIST_ROOT / "playground" / "vendor").mkdir(parents=True, exist_ok=True)
+
+    # Ensure GitHub Pages serves dotfiles / raw files without Jekyll interference
+    (DIST_ROOT / ".nojekyll").write_text("", encoding="utf-8")
+
+    # Copy shared assets
+    shutil.copy2(SRC_ROOT / "styles" / "velvet.css", DIST_ROOT / "assets" / "velvet.css")
+    shutil.copy2(SRC_ROOT / "docs" / "docs.js", DIST_ROOT / "assets" / "docs.js")
+    shutil.copy2(
+        REPO_ROOT / "lustscript-vscode" / "icons" / "lustscript-dark.svg",
+        DIST_ROOT / "assets" / "lustscript-dark.svg",
+    )
+
+    # Copy playground frontend + runtime Python files
+    for src_file in (SRC_ROOT / "playground").iterdir():
+        if src_file.is_file():
+            shutil.copy2(src_file, DIST_ROOT / "playground" / src_file.name)
+
+    shutil.copy2(REPO_ROOT / "LustScript.py", DIST_ROOT / "playground" / "runtime" / "LustScript.py")
+    shutil.copy2(
+        WEB_ROOT / "runtime" / "web_runner.py",
+        DIST_ROOT / "playground" / "runtime" / "web_runner.py",
+    )
+
+    # Generate browser bundles
+    (DIST_ROOT / "playground" / "vendor" / "lustscript-lang.js").write_text(
+        build_vscode_lang_bundle(), encoding="utf-8"
+    )
+    (DIST_ROOT / "playground" / "examples.js").write_text(
+        build_examples_js(), encoding="utf-8"
+    )
+
+    # Build Markdown documentation pages + search index
+    search_index: List[Dict[str, object]] = []
+    available_docs = [d for d in DOC_SPECS if d.src_path.is_file()]
+
+    for idx, doc in enumerate(available_docs):
+        md_text = doc.src_path.read_text(encoding="utf-8-sig")
+        article_html, headings = convert_markdown(md_text, doc)
+        prev_doc = available_docs[idx - 1] if idx > 0 else None
+        next_doc = available_docs[idx + 1] if idx + 1 < len(available_docs) else None
+
+        page_html = render_doc_page(doc, article_html, headings, prev_doc, next_doc)
+        out_path = DIST_ROOT / doc.out_rel
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(page_html, encoding="utf-8")
+
+        # Add page & headings to quick search index
+        search_index.append(
+            {
+                "title": doc.nav_title,
+                "pageTitle": doc.page_title,
+                "url": doc.out_rel,
+                "level": 1,
+                "keywords": " ".join(str(h["title"]) for h in headings[:8]),
+            }
+        )
+        for h in headings:
+            if h["level"] in (2, 3):
+                search_index.append(
+                    {
+                        "title": str(h["title"]),
+                        "pageTitle": doc.nav_title,
+                        "url": f'{doc.out_rel}#{h["id"]}',
+                        "level": h["level"],
+                        "keywords": "",
+                    }
+                )
+
+    (DIST_ROOT / "search-index.json").write_text(
+        json.dumps(search_index, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    print(
+        f"[build] LustScript 통합 정적 사이트 빌드 완료 -> {DIST_ROOT} "
+        f"(문서 {len(available_docs)}페이지, 검색 항목 {len(search_index)}개)"
+    )
+
+
+if __name__ == "__main__":
+    build_site()

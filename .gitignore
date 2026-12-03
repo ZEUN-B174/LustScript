@@ -15,3 +15,6 @@ lustscript-vscode/node_modules/
 
 # LustScript syntax test code
 syntaxtest.ah
+
+# Static web build output
+web/dist/

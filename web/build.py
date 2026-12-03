@@ -440,6 +440,13 @@ def render_inline(text: str, doc: DocSpec) -> str:
         placeholders.append(html_snippet)
         return f"\x00PH{idx}\x00"
 
+    def format_emphasis(raw: str) -> str:
+        escaped = html.escape(raw)
+        escaped = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", escaped)
+        escaped = re.sub(r"~~([^~]+)~~", r"<del>\1</del>", escaped)
+        escaped = re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"<em>\1</em>", escaped)
+        return escaped
+
     # 1. Inline code spans (double-backtick first so nested ` works, then single-backtick)
     def repl_code(m: re.Match[str]) -> str:
         return stash(f"<code>{html.escape(m.group(1))}</code>")
@@ -449,24 +456,19 @@ def render_inline(text: str, doc: DocSpec) -> str:
 
     # 2. Markdown links [label](url)
     def repl_link(m: re.Match[str]) -> str:
-        label = render_inline(m.group(1), doc)
+        label = format_emphasis(m.group(1))
         url = rewrite_href(m.group(2), doc)
         extra = ' target="_blank" rel="noopener"' if url.startswith(("http://", "https://")) else ""
         return stash(f'<a href="{html.escape(url, quote=True)}"{extra}>{label}</a>')
 
     s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", repl_link, s)
 
-    # Escape remaining raw HTML
-    s = html.escape(s)
+    # 3. Escape remaining raw HTML and apply bold / italic / strikethrough
+    s = format_emphasis(s)
 
-    # 3. Bold, italic, strikethrough
-    s = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", s)
-    s = re.sub(r"~~([^~]+)~~", r"<del>\1</del>", s)
-    s = re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"<em>\1</em>", s)
-
-    # Restore placeholders
-    for idx, snippet in enumerate(placeholders):
-        s = s.replace(f"\x00PH{idx}\x00", snippet)
+    # 4. Restore placeholders in reverse order so nested code spans inside links unpack cleanly
+    for idx in range(len(placeholders) - 1, -1, -1):
+        s = s.replace(f"\x00PH{idx}\x00", placeholders[idx])
     return s
 
 

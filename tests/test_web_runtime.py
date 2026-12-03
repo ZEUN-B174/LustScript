@@ -191,6 +191,11 @@ class TestWebBuild(unittest.TestCase):
 
         index_html = (dist / "index.html").read_text(encoding="utf-8")
         self.assertIn("<code>`안녕 ${x}`</code>", index_html)
+        self.assertIn("><code>hello.ah</code></a>", index_html)
+
+        for html_file in dist.rglob("*.html"):
+            content = html_file.read_text(encoding="utf-8")
+            self.assertNotIn("\x00PH", content, f"Leaked placeholder in {html_file}")
 
         search_items = json.loads((dist / "search-index.json").read_text(encoding="utf-8"))
         self.assertGreater(len(search_items), 30)

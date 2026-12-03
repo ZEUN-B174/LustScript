@@ -84,8 +84,8 @@ foreplay {
 
 1. **[기초 문법](docs/01-basics.md)** — `foreplay`/`aftercare`, 변수·상수, 리터럴·타입, 연산자 우선순위, `roleplay_as`, 입출력 내장 함수
 2. **[제어문 · 함수 · 데코레이터 · 예외 처리](docs/02-control-and-functions.md)** — `tease`/`rough`, `thrust`, `caress`, `position`/`climax`, `one_night`, `@gag`/`@blindfold`, `beg`/`punish`/`soothe`/`spank`
-3. **[컬렉션 · 문자열 메서드 & 정조대(`collar`)](docs/03-collections-and-strings.md)** — `List`/`Dict`/`String` 전용 메서드 전체 목록, 파이썬 메서드 대체표, `collar`/`uncollar` 불변 잠금
-4. **[객체지향 (Role · 상속 · Contract · 접근 제어)](docs/04-oop.md)** — `dom role`/`role`, `init`, `sub`/`obey`/`master`, `exposed`/`intimate`/`locked` 격리, `contract`/`submits_to`
+3. **[컬렉션 · 문자열 메서드 & `collar` 잠금](docs/03-collections-and-strings.md)** — `List`/`Dict`/`String` 전용 메서드 전체 목록, 파이썬 메서드 대체표, `collar`/`uncollar` 불변 잠금
+4. **[객체지향 (Role · 상속 · Contract · 접근 제어)](docs/04-oop.md)** — `dom role`/`role`, `init` 및 자동 생성자, `sub`/`obey`/`master`, `exposed`/`intimate`/`locked` 격리, `contract`/`submits_to`
 5. **[심화 런타임 (`raw` 메모리 · 비동기 · 동시성)](docs/05-advanced-runtime.md)** — 가상 힙과 포인터(`leash`/`yank`/`stretch`/`drain`/`maid`), 비동기 Promise(`crave`/`kneel`/`.then()`/`.on_ruin()`), 멀티스레드(`cuffs`/`orgy`)
 6. **[모듈 시스템(`invite`)과 표준 모듈](docs/06-modules-and-stdlib.md)** — 외부 `.ah` 파일 불러오기, 캐싱·순환 참조 감지, `std/pleasure` 및 `std/afterglow` 전체 API
 7. **[에러 · 경고 사전 & CLI/REPL 가이드](docs/07-errors-and-repl.md)** — 25종 예외 계층도와 해결법, 경고 메시지, REPL 사용법, 자주 하는 실수(Gotchas)
@@ -109,10 +109,10 @@ foreplay {
 저장소의 [`lustscript-vscode/`](lustscript-vscode/) 폴더에 **LustScript (`.ah`) 공식 VS Code 확장(`v1.5.0`)**이 포함되어 있습니다. 외부 패키지(`node_modules`) 없이 폴더 복사만으로 바로 동작합니다.
 
 - **문법 하이라이팅**: LustScript v2.2 예약어(51개), 내장 함수(11개), 전용 메서드, 데코레이터(`@gag`, `@blindfold`), 주석(`//`, `/* */`), 확장 숫자/유니코드 이스케이프 지원
-- **스마트 자동완성 · 호버 설명 · 인자 힌트**: 마우스 호버 시 한글 문서/시그니처 표시, 경량 타입 추론 및 `invite` 모듈 별칭 인식으로 `.` 뒤 정확한 메서드 추천, 괄호 입력 시 매개변수 힌트 팝업
-- **실시간 진단 & Quick Fix**: 파이썬/JS 메서드(`.append()`, `.split()`, `len()` 등) 오용 감지 + 원클릭 자동 치환, `aftercare` 누락·`raw` 외부 호출·`climax` 뒤 도달 불가 코드·`chastity` 위반 사전 경고
+- **스마트 자동완성 · 호버 설명 · 인자 힌트**: 마우스 호버 시 한글 문서/시그니처 표시(`init`/`moan_as`/`master.init` 포함), 경량 타입 추론 및 `invite` 모듈 별칭 인식으로 `.` 뒤 정확한 메서드 추천, 괄호 입력 시 매개변수 및 자동 생성자 힌트 팝업
+- **실시간 진단 & Quick Fix**: 파이썬/JS 메서드(`.append()`, `.split()`, `len()` 등) 오용 감지 + 원클릭 자동 치환, `aftercare` 누락·`raw` 외부 호출·`climax` 뒤 도달 불가 코드·`chastity` 위반·`role` 내 미선언 `self.필드` 대입 사전 경고
 - **정의로 이동 (`F12`) & 아웃라인 (`Ctrl+Shift+O`)**: 파일 내 심볼 및 `invite` 로컬 `.ah` 모듈 탐색 지원
-- **코드 스니펫 & 전용 테마**: 18종 스니펫, **Velvet Manor Dark (LustScript)** 테마 및 `.ah` 보라색 하트 아이콘 제공
+- **코드 스니펫 & 전용 테마**: 24종 스니펫, **Velvet Manor Dark (LustScript)** 테마 및 `.ah` 보라색 하트 아이콘 제공
 
 ### 로컬 설치 방법
 

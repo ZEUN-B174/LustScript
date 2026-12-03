@@ -10,6 +10,7 @@ contract TrialMaster {
 
 dom role ManorDom {
     exposed touch house = "Velvet Manor"
+    exposed touch master_name = ""
     intimate touch base_intensity = 12
     locked touch dom_note = "끝까지 버텨낸 건 제법 기특하군. 오늘 밤은 특별히 포상을 주지."
 
@@ -34,6 +35,7 @@ dom role ManorDom {
 }
 
 role VelvetDom sub ManorDom submits_to TrialMaster {
+    exposed touch motto = ""
     locked touch favor = 0
 
     obey position init(master_name, motto) {

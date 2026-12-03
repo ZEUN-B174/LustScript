@@ -131,6 +131,15 @@
     },
     {
       "scope": [
+        "support.function.magic"
+      ],
+      "settings": {
+        "foreground": "#56CFE1",
+        "fontStyle": "bold"
+      }
+    },
+    {
+      "scope": [
         "entity.name.function.decorator",
         "entity.name.function.decorator.builtin",
         "punctuation.definition.decorator"

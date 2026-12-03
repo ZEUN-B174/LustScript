@@ -56,14 +56,14 @@ foreplay {
         .then(one_night(w) -> w.swap("world", "World"))
     touch parts = kneel [p_hello, p_world]
 
-    // 3) 정조대(collar) + 컬렉션 메서드로 "Hello, World" 조립
+    // 3) collar + 컬렉션 메서드로 "Hello, World" 조립
     parts.slide_in("불청객")
     parts.collar("hello_key")
 
     beg {
         parts.slide_in("침입자")
     } punish (err) {
-        whimper("컬렉션 정조대 차단 ->", err)
+        whimper("컬렉션 collar 차단 ->", err)
     }
 
     parts.uncollar("hello_key")

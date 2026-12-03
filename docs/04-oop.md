@@ -8,11 +8,14 @@ LustScript는 클래스(`dom role` / `role`), 생성자(`init`), 문자열화 �
 
 - 상속 가능한 상위 클래스는 반드시 **`dom role`**로 선언해야 합니다. 일반 **`role`**은 기본적으로 상속할 수 없으며(`LustTypeError`), 3단 이상 다중 계층 상속의 중간 클래스도 `dom role Mid sub Base`처럼 `dom`을 붙여 선언합니다.
 - 생성자 이름은 **`init`**이며, `RoleName(인자...)`로 호출하면 필드 초기화(상위 클래스부터 순서대로) 후 `init`이 자동 실행됩니다.
-- `init`을 정의하지 않은 `role`에 인자를 넘겨 생성하면 `LustTypeError`가 발생합니다.
+- **자동 생성자**: `role`(및 상위 `dom role` 계층)에 `init`을 정의하지 않으면, 상위 클래스부터 선언된 **인스턴스 `touch` 필드 순서대로 위치 인자를 채워주는 자동 생성자**가 동작합니다(`chastity` 상수 필드와 `freeuse` 정적 필드는 제외).
+  - 인자를 생략한 필드(또는 0인자 `RoleName()` 호출)는 선언된 기본값(초기값 생략 시 `dry`)이 그대로 유지됩니다.
+  - 자동 초기화 가능한 인스턴스 `touch` 필드 수보다 많은 인자를 전달하면 `LustTypeError`가 발생합니다.
 
 ```lustscript
 dom role Greeter {
     exposed touch title = "Velvet"
+    exposed touch name = ""
 
     position init(name) {
         self.name = name
@@ -23,16 +26,31 @@ dom role Greeter {
     }
 }
 
+// init을 생략해도 선언된 인스턴스 touch 필드(name, diameter) 순서대로 자동 생성자 동작
+dom role Circle {
+    locked touch name
+    locked touch diameter = 1.0
+
+    exposed position explain() {
+        moan(m"{self.name}: 지름 {self.diameter}")
+    }
+}
+
 foreplay {
     touch g = Greeter("아리하")
     g.greet()
+
+    touch c1 = Circle()            // dry: 지름 1.0
+    touch c2 = Circle("원", 3.3)   // 원: 지름 3.3
+    c1.explain()
+    c2.explain()
 } aftercare
 ```
 
-### `self`와 동적 필드 규칙
+### `self`와 엄격한 필드 선언 규칙
 - 메서드 내부에서는 **`self.필드`**뿐 아니라 선언된 필드·메서드를 **`self.` 없이 이름만으로** 바로 참조할 수 있습니다(`title`, `secret` 등).
-- 메서드 내부에서 `self.새필드 = 값`처럼 존재하지 않는 필드에 대입하면, 해당 인스턴스에 새로운 **`exposed` 필드**가 동적으로 생성됩니다.
-- 반대로 클래스 **외부**에서 존재하지 않는 필드에 대입(`g.unknown = 1`)하면 `LustRuntimeError`가 발생합니다.
+- **모든 인스턴스·정적 필드는 반드시 `role` 본문에 미리 선언**해야 합니다(`exposed` / `intimate` / `locked`).
+- `init`·메서드 내부(`self.unknown = 1`)든 클래스 외부(`g.unknown = 1`)든 **선언되지 않은 필드에 대입하면 `LustRuntimeError`**가 발생합니다.
 
 ---
 
@@ -91,6 +109,7 @@ foreplay {
 
 ```lustscript
 dom role BaseMaster {
+    exposed touch name = ""
     intimate touch power = 10
 
     position init(name) {
@@ -103,6 +122,8 @@ dom role BaseMaster {
 }
 
 role VelvetMaster sub BaseMaster {
+    exposed touch motto = ""
+
     obey position init(name, motto) {
         master.init(name)
         self.motto = motto
@@ -182,6 +203,8 @@ foreplay {
 dom role GuestCard {
     freeuse chastity MANOR = "Velvet Manor"
     freeuse touch issued = 0
+    exposed touch name = ""
+    exposed touch num = 0
 
     freeuse exposed position issue(name) {
         GuestCard.issued += 1
@@ -214,4 +237,4 @@ obey crave exposed position silent_async(msg) {
 
 ---
 
-[← 이전: 03. 컬렉션 · 문자열 & 정조대](03-collections-and-strings.md) | [목차 (README)](../README.md) | [다음: 05. 심화 런타임 →](05-advanced-runtime.md)
+[← 이전: 03. 컬렉션 · 문자열 & `collar` 잠금](03-collections-and-strings.md) | [목차 (README)](../README.md) | [다음: 05. 심화 런타임 →](05-advanced-runtime.md)

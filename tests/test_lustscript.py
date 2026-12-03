@@ -546,10 +546,13 @@ class TestCollectionsStringsAndCollar(LustScriptTestCase):
             'foreplay { touch xs = [1].collar(); xs.uncollar("k") } aftercare',
         )
         # mutating collared collection
-        self.assertLustRaises(
+        collar_err = self.assertLustRaises(
             ls.CollarViolationError,
             'foreplay { touch xs = [1].collar("k"); xs.slide_in(2) } aftercare',
         )
+        self.assertIn("collar로 잠겨", str(collar_err))
+        self.assertNotIn("정조대", str(collar_err))
+        self.assertNotIn("목걸이", str(collar_err))
         # collection exceptions
         self.assertTrue(issubclass(ls.DryPullOutError, ls.DryCollectionError))
         self.assertLustRaises(ls.TooDeepError, "foreplay { touch a = [1]; moan(a[5]) } aftercare")
@@ -586,6 +589,7 @@ class TestOOPRolesAndContracts(LustScriptTestCase):
             touch secret = "global_secret"
 
             dom role Base {
+                exposed touch name = ""
                 locked touch secret = "base_secret"
                 intimate touch power = 10
                 exposed position init(n) {
@@ -742,6 +746,139 @@ class TestOOPRolesAndContracts(LustScriptTestCase):
             """
         )
         self.assertEqual(out.strip(), "42")
+
+    def test_auto_constructor_and_strict_declared_fields(self) -> None:
+        # 1) init 미정의 시 선언된 인스턴스 touch 필드 순서대로 자동 생성자 동작 (상속·locked 포함)
+        out, err, _ = self.run_lust(
+            """
+            dom role Circle {
+                freeuse chastity SHAPE = "circle"
+                exposed chastity UNIT = "cm"
+                locked touch name
+                locked touch diameter = 1.0
+
+                exposed position explain() {
+                    climax m"{self.name}:{self.diameter}{UNIT}"
+                }
+            }
+
+            role Pizza sub Circle {
+                exposed touch topping = "cheese"
+
+                exposed position full() {
+                    climax m"{self.explain()}+{self.topping}"
+                }
+            }
+
+            dom role ParentShadow {
+                locked touch secret = "p_sec"
+                exposed touch tag = "p_tag"
+                exposed position read_p() { climax secret }
+            }
+
+            role ChildShadow sub ParentShadow {
+                locked touch secret = "c_sec"
+                exposed touch tag = "c_tag"
+                exposed touch extra = 0
+                exposed position read_all() { climax m"{self.read_p()}|{secret}|{tag}|{extra}" }
+            }
+
+            foreplay {
+                touch c0 = Circle()
+                touch c1 = Circle("반쪽")
+                touch c2 = Circle("원", 3.3)
+                touch p1 = Pizza("피자", 12.8)
+                touch p2 = Pizza("피자", 12.8, "페퍼로니")
+                touch sh = ChildShadow("ps2", "t2", "cs2", 7)
+                moan(c0.explain(), c1.explain(), c2.explain())
+                moan(p1.full(), p2.full())
+                moan(sh.read_all())
+            } aftercare
+            """
+        )
+        self.assertEqual(
+            out.splitlines(),
+            [
+                "dry:1.0cm 반쪽:1.0cm 원:3.3cm",
+                "피자:12.8cm+cheese 피자:12.8cm+페퍼로니",
+                "ps2|cs2|t2|7",
+            ],
+        )
+        self.assertEqual(err, "")
+
+        # 2) 자동 생성자 인자 초과 및 초기화 가능한 인스턴스 touch 필드 부재 시 LustTypeError
+        self.assertLustRaises(
+            ls.LustTypeError,
+            """
+            role Box { exposed touch x = 1 }
+            foreplay { touch b = Box(1, 2) } aftercare
+            """,
+        )
+        self.assertLustRaises(
+            ls.LustTypeError,
+            """
+            role ConstOnly {
+                freeuse touch shared = 0
+                exposed chastity FIXED = 1
+            }
+            foreplay { touch c = ConstOnly(9) } aftercare
+            """,
+        )
+
+        # 3) 선언되지 않은 필드에 대입 금지 (init 내부, 일반 메서드 내부, 외부 모두 차단)
+        self.assertLustRaises(
+            ls.LustRuntimeError,
+            """
+            role Strict {
+                exposed touch x = 1
+                position init(v) {
+                    self.undeclared = v
+                }
+            }
+            foreplay { touch s = Strict(10) } aftercare
+            """,
+        )
+        self.assertLustRaises(
+            ls.LustRuntimeError,
+            """
+            role StrictMethod {
+                exposed touch x = 1
+                exposed position mutate() {
+                    self.ghost = 99
+                }
+            }
+            foreplay { StrictMethod().mutate() } aftercare
+            """,
+        )
+        self.assertLustRaises(
+            ls.LustRuntimeError,
+            """
+            role StrictExt { exposed touch x = 1 }
+            foreplay { touch s = StrictExt(); s.ghost = 1 } aftercare
+            """,
+        )
+        # 상위 dom의 locked 필드 대입 시도는 여전히 BoundaryViolationError
+        self.assertLustRaises(
+            ls.BoundaryViolationError,
+            """
+            dom role Base { locked touch pin = 1 }
+            role Sub sub Base {
+                exposed position hack() { self.pin = 2 }
+            }
+            foreplay { Sub().hack() } aftercare
+            """,
+        )
+        # chastity 필드 대입 시도는 여전히 ChastityViolationError
+        self.assertLustRaises(
+            ls.ChastityViolationError,
+            """
+            role Fixed {
+                exposed chastity code = 1
+                position init(v) { self.code = v }
+            }
+            foreplay { Fixed(2) } aftercare
+            """,
+        )
 
 
 class TestRawMemoryAsyncConcurrencyAndModules(LustScriptTestCase):
@@ -1486,6 +1623,8 @@ class TestV22Features(LustScriptTestCase):
                 freeuse chastity HOUSE = "Velvet"
                 freeuse touch count = 0
                 freeuse locked touch secret_seed = "DOM_STATIC"
+                exposed touch name = ""
+                exposed touch id = 0
 
                 freeuse exposed position next_id(step = 1) {
                     count += step

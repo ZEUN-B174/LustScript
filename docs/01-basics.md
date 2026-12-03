@@ -77,7 +77,7 @@ foreplay {
 } aftercare
 ```
 
-> **참고**: `chastity`는 **변수 바인딩 재할당**을 막습니다. 리스트나 딕셔너리 내부 요소의 변경까지 잠그고 싶다면 컬렉션의 [`.collar()`](03-collections-and-strings.md#5-정조대collar-불변-잠금)를 함께 사용하세요.
+> **참고**: `chastity`는 **변수 바인딩 재할당**을 막습니다. 리스트나 딕셔너리 내부 요소의 변경까지 잠그고 싶다면 컬렉션의 [`.collar()`](03-collections-and-strings.md#5-collar-불변-잠금)를 함께 사용하세요.
 
 ---
 
@@ -192,7 +192,7 @@ foreplay {
 - **증감 문장 (`harder` / `gentler`)**: 숫자 값을 1 증가(`++`)하거나 1 감소(`--`)시키는 **문장(Statement)**입니다.
   - 적용 가능 대상: 변수, 객체·정적 필드(`obj.hp`, `Role.count`), 리스트 요소(`arr[0]`), 딕셔너리 값(`dict["score"]`), 포인터 역참조(`yank(ptr)`)
   - 대상과 반드시 **같은 줄**에 써야 하며, 숫자(불리언 제외)가 아니면 `LustTypeError`가 발생합니다.
-  - 상수(`chastity`)에 사용하면 `ChastityViolationError`, 정조대(`collar`)가 걸린 컬렉션 요소에 사용하면 `CollarViolationError`가 발생합니다.
+  - 상수(`chastity`)에 사용하면 `ChastityViolationError`, `collar`가 걸린 컬렉션 요소에 사용하면 `CollarViolationError`가 발생합니다.
 
 ```lustscript
 foreplay {

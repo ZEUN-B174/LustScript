@@ -78,7 +78,8 @@
       "role ${1:RoleName} {",
       "\texposed touch ${2:name} = ${3:\"default\"}",
       "",
-      "\tposition init(${4:arg}) {",
+      "\tposition init(${2:name}) {",
+      "\t\tself.${2:name} = ${2:name}",
       "\t\t$0",
       "\t}",
       "}"
@@ -93,12 +94,32 @@
       "\tintimate touch ${4:level} = 10",
       "\tlocked touch ${5:secret} = ${6:\"secret\"}",
       "",
-      "\tposition init(${7:arg}) {",
+      "\tposition init(${2:house}) {",
+      "\t\tself.${2:house} = ${2:house}",
       "\t\t$0",
       "\t}",
       "}"
     ],
     "description": "Define a base dom role class"
+  },
+  "Role Constructor (init)": {
+    "prefix": ["init", "constructor"],
+    "body": [
+      "position init(${1:params}) {",
+      "\t$0",
+      "}"
+    ],
+    "description": "Define a role constructor (init)"
+  },
+  "Override Role Constructor (obey init)": {
+    "prefix": ["oinit", "obeyinit"],
+    "body": [
+      "obey position init(${1:parent_args}, ${2:extra}) {",
+      "\tmaster.init(${1:parent_args})",
+      "\t$0",
+      "}"
+    ],
+    "description": "Override a parent dom role constructor (obey init + master.init)"
   },
   "Contract Interface": {
     "prefix": "contract",

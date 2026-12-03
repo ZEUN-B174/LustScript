@@ -241,7 +241,7 @@ const KEYWORDS = {
     label: 'role',
     category: '객체지향',
     detail: '클래스 선언 (class, 기본 상속 불가)',
-    doc: '일반 클래스를 선언합니다. 일반 `role`은 `sub`로 상속할 수 없으며(`LustTypeError`), 상속 가능한 부모 클래스로 만들려면 `dom role`을 사용하세요. 생성자는 `position init(...)`입니다.',
+    doc: '일반 클래스를 선언합니다. 일반 `role`은 `sub`로 상속할 수 없으며(`LustTypeError`), 상속 가능한 부모 클래스로 만들려면 `dom role`을 사용하세요. `position init(...)`을 생략하면 선언된 인스턴스 `touch` 필드 순서대로 초기화하는 자동 생성자가 제공됩니다.',
     example: 'role Guest {\n    exposed touch name = "Luna"\n    position init(n) {\n        self.name = n\n    }\n}',
   },
   dom: {
@@ -369,12 +369,30 @@ const SPECIAL_VARS = {
   self: {
     label: 'self',
     detail: '현재 role 인스턴스 참조',
-    doc: '`role` 메서드 내부에서 현재 인스턴스의 필드와 메서드에 접근합니다. 메서드 안에서 새 `self.field = val`을 대입하면 `exposed` 동적 필드가 생성됩니다.',
+    doc: '`role` 메서드 내부에서 현재 인스턴스의 필드와 메서드에 접근합니다. 반드시 `role` 본문(또는 상위 `dom role`)에 선언된 필드에만 대입할 수 있으며, 미선언 필드 대입 시 `LustRuntimeError`가 발생합니다.',
   },
   master: {
     label: 'master',
     detail: '상위 dom role 참조 (super)',
-    doc: '`sub`로 상속받은 자식 `role`의 메서드 내부에서 부모 `dom role`의 비-`locked` 메서드를 호출할 때 사용합니다 (`master.method(...)`).',
+    doc: '`sub`로 상속받은 자식 `role`의 메서드 내부에서 부모 `dom role`의 비-`locked` 메서드를 호출할 때 사용합니다 (`master.init(...)`, `master.method(...)`).',
+  },
+};
+
+const SPECIAL_METHODS = {
+  init: {
+    label: 'init',
+    signature: 'position init(params...)',
+    detail: '클래스(role) 생성자 특수 메서드 (Constructor)',
+    doc: '`RoleName(인자...)`로 인스턴스를 생성할 때 필드 초기화 직후 자동으로 호출되는 생성자입니다.\n\n- `init`을 생략하면 상위 `dom role`부터 선언된 인스턴스 `touch` 필드 순서대로 값을 채우는 **자동 생성자**가 제공됩니다(생략된 인자는 필드 기본값/`dry` 유지).\n- 상속 시 `obey position init(...)`으로 재정의하고 내부에서 `master.init(...)`로 부모 생성자를 호출할 수 있습니다.\n- `freeuse`(정적)로 선언할 수 없으며, 내부에서는 `role` 본문에 미리 선언된 필드에만 대입할 수 있습니다.',
+    example:
+      'dom role Circle {\n    locked touch name\n    locked touch diameter = 1.0\n    position init(name, diameter) {\n        self.name = name\n        self.diameter = diameter\n    }\n}',
+  },
+  moan_as: {
+    label: 'moan_as',
+    signature: 'exposed position moan_as() -> String',
+    detail: '인스턴스 문자열화 훅 특수 메서드 (__str__ / toString)',
+    doc: '`moan(obj)`, `m"{obj}"`, `obj roleplay_as String`, `list.lace()` 등 모든 문자열 변환 시 자동으로 호출됩니다.\n\n- 반드시 `exposed`(공개) 및 비-`crave`(동기) 메서드로 선언하고 **`String`을 반환**해야 합니다(`LustTypeError`).\n- `freeuse`(정적)로 선언할 수 없으며, 자기 자신 재진입 시 `<RoleName instance>`로 안전 폴백합니다.',
+    example: 'exposed position moan_as() {\n    climax m"<Guest {self.name}>"\n}',
   },
 };
 
@@ -579,7 +597,7 @@ const METHODS_BY_TYPE = {
       returns: 'Number',
       returnType: 'Number',
       detail: '[List] 요소 추가 후 새 길이 반환 (append/push 대체)',
-      doc: '1개 이상의 요소를 리스트 끝에 추가하고 새 길이를 반환합니다. 정조대(`collar`) 잠금 중에는 `CollarViolationError`가 발생합니다.',
+      doc: '1개 이상의 요소를 리스트 끝에 추가하고 새 길이를 반환합니다. `collar` 잠금 중에는 `CollarViolationError`가 발생합니다.',
       example: 'nums.slide_in(4, 5)',
     },
     {
@@ -594,7 +612,7 @@ const METHODS_BY_TYPE = {
       returns: 'Number',
       returnType: 'Number',
       detail: '[List] 지정 인덱스에 요소 삽입 후 새 길이 반환 (insert 대체)',
-      doc: '정수 인덱스 `idx` 위치에 `item`을 삽입하고 새 길이를 반환합니다. 정조대(`collar`) 잠금 중에는 `CollarViolationError`가 발생합니다.',
+      doc: '정수 인덱스 `idx` 위치에 `item`을 삽입하고 새 길이를 반환합니다. `collar` 잠금 중에는 `CollarViolationError`가 발생합니다.',
       example: 'nums.slip_in(0, 99)',
     },
     {
@@ -770,7 +788,7 @@ const METHODS_BY_TYPE = {
       params: [{ label: 'key?', doc: '잠금 해제용 열쇠 (생략 시 영구 잠금!)' }],
       returns: 'List',
       returnType: 'List',
-      detail: '[List] 불변 정조대 잠금 (열쇠 생략 시 영구 잠금)',
+      detail: '[List] 불변 collar 잠금 (열쇠 생략 시 영구 잠금)',
       doc: '리스트를 수정 불가 상태로 잠그고 자기 자신을 반환합니다. **인자를 생략하면 영구 잠금**되어 `uncollar()`로 절대 풀 수 없습니다(`hard`와 `1`은 다른 열쇠로 구분).',
       example: 'touch locked_list = [1, 2].collar("my_key")',
     },
@@ -782,7 +800,7 @@ const METHODS_BY_TYPE = {
       params: [{ label: 'key', doc: 'collar(key)에 사용했던 열쇠' }],
       returns: 'List',
       returnType: 'List',
-      detail: '[List] 열쇠로 정조대 잠금 해제',
+      detail: '[List] 열쇠로 collar 잠금 해제',
       doc: '열쇠가 일치하면 잠금을 해제하고 자기 자신을 반환합니다. 열쇠가 다르거나 영구 잠금이면 `CollarViolationError`가 발생합니다.',
       example: 'locked_list.uncollar("my_key")',
     },
@@ -793,7 +811,7 @@ const METHODS_BY_TYPE = {
       params: [],
       returns: 'Bool',
       returnType: 'Bool',
-      detail: '[List] 정조대 잠금 여부 확인',
+      detail: '[List] collar 잠금 여부 확인',
       doc: '현재 리스트가 `collar`로 잠겨 있으면 `hard`, 아니면 `soft`를 반환합니다.',
       example: 'tease (box.is_collared()) { ... }',
     },
@@ -944,7 +962,7 @@ const METHODS_BY_TYPE = {
       params: [{ label: 'key?', doc: '잠금 해제용 열쇠 (생략 시 영구 잠금!)' }],
       returns: 'Dict',
       returnType: 'Dict',
-      detail: '[Dict] 불변 정조대 잠금 (열쇠 생략 시 영구 잠금)',
+      detail: '[Dict] 불변 collar 잠금 (열쇠 생략 시 영구 잠금)',
       doc: '딕셔너리를 수정 불가 상태로 잠그고 자기 자신을 반환합니다. 인자를 생략하면 영구 잠금됩니다.',
       example: 'profile.collar("secret_key")',
     },
@@ -956,7 +974,7 @@ const METHODS_BY_TYPE = {
       params: [{ label: 'key', doc: 'collar(key)에 사용했던 열쇠' }],
       returns: 'Dict',
       returnType: 'Dict',
-      detail: '[Dict] 열쇠로 정조대 잠금 해제',
+      detail: '[Dict] 열쇠로 collar 잠금 해제',
       doc: '열쇠가 일치하면 잠금을 해제하고 자기 자신을 반환합니다.',
       example: 'profile.uncollar("secret_key")',
     },
@@ -967,7 +985,7 @@ const METHODS_BY_TYPE = {
       params: [],
       returns: 'Bool',
       returnType: 'Bool',
-      detail: '[Dict] 정조대 잠금 여부 확인',
+      detail: '[Dict] collar 잠금 여부 확인',
       doc: '딕셔너리가 `collar`로 잠겨 있으면 `hard`, 아니면 `soft`를 반환합니다.',
       example: 'profile.is_collared()',
     },
@@ -1383,6 +1401,7 @@ for (const modName of Object.keys(STDLIB)) {
 module.exports = {
   KEYWORDS,
   SPECIAL_VARS,
+  SPECIAL_METHODS,
   CAST_TYPES,
   FITS_TYPES,
   DECORATORS,

@@ -50,7 +50,7 @@ python -m unittest discover -s tests -v    # 전체 회귀 테스트 스위트 �
 8. **예약어를 식별자로 사용 금지**: 아래 51개 키워드는 변수·함수·필드 이름으로 쓸 수 없습니다(`LustSyntaxError`).
    > `foreplay`, `aftercare`, `touch`, `chastity`, `hard`, `soft`, `dry`, `tease`, `rough`, `fantasy`, `scene`, `thrust`, `caress`, `in`, `edging`, `all_the_way`, `pace`, `deeper`, `safeword`, `harder`, `gentler`, `position`, `climax`, `one_night`, `beg`, `punish`, `soothe`, `spank`, `raw`, `leash`, `yank`, `roleplay_as`, `fits`, `role`, `dom`, `sub`, `contract`, `submits_to`, `obey`, `freeuse`, `exposed`, `intimate`, `locked`, `crave`, `kneel`, `from`, `invite`, `as`, `and`, `or`, `not`
 9. **딕셔너리 안전 규칙**: 없는 키에 `d[k]` 접근/복합 대입/증감/`unfasten(k)` 시 `HardLimitError`가 발생합니다(안전 조회는 `d.peek(k, default)` 또는 `d.into(k)`). 키는 `String`/`Number`/`Bool`/`dry`만 허용됩니다(그 외 `TabooKeyError`).
-10. **정조대(`collar`) 주의**: `col.collar()`(인자 없음)는 **영구 잠금**이라 절대 풀 수 없습니다. 다시 풀려면 반드시 열쇠를 넘겨 `col.collar("key")` → `col.uncollar("key")`를 쓰세요(`hard`와 `1`은 다른 열쇠로 구분, 위반 시 `CollarViolationError`).
+10. **`collar` 잠금 주의**: `col.collar()`(인자 없음)는 **영구 잠금**이라 절대 풀 수 없습니다. 다시 풀려면 반드시 열쇠를 넘겨 `col.collar("key")` → `col.uncollar("key")`를 쓰세요(`hard`와 `1`은 다른 열쇠로 구분, 위반 시 `CollarViolationError`).
 
 ---
 
@@ -115,7 +115,7 @@ python -m unittest discover -s tests -v    # 전체 회귀 테스트 스위트 �
 
 ### OOP (`dom role`, `role`, `contract`, `freeuse`, `moan_as`)
 - 선언: `dom role Base { ... }`, `role Child sub Base submits_to C1, C2 { ... }` (`sub` 상속 대상은 반드시 `dom role`이어야 하며 일반 `role` 상속 시 `LustTypeError`; 다중 계층 중간 클래스는 `dom role Mid sub Base`)
-- 생성자/문자열화 훅: `position init(...) { ... }` (`init` 없이 인자 전달 시 `LustTypeError`), `exposed position moan_as() { climax "..." }` (`moan`/`m"..."`/`roleplay_as String` 자동 호출, 문자열 반환 필수, 재진입 시 기본 `<Role instance>` 폴백). 메서드 내부 `self.new_f = v`는 `exposed` 동적 필드 생성(외부에서 미선언 필드 대입은 `LustRuntimeError`).
+- 생성자/자동 생성자/문자열화 훅: `position init(...) { ... }`을 정의하면 인스턴스 생성 시 호출됩니다. **`init`을 생략하면 상위 `dom role`부터 선언된 인스턴스 `touch` 필드 순서대로 값을 채우는 자동 생성자**가 동작합니다(`chastity`·`freeuse` 필드는 제외, 생략된 인자는 기본값/`dry` 유지, 초과 인자 전달 시 `LustTypeError`). `exposed position moan_as() { climax "..." }` (`moan`/`m"..."`/`roleplay_as String` 자동 호출, 문자열 반환 필수, 재진입 시 기본 `<Role instance>` 폴백). **모든 필드는 반드시 `role` 본문에 미리 선언**해야 하며, `init`/메서드 내부·외부를 막론하고 선언되지 않은 필드에 대입(`self.new_f = v`)하면 `LustRuntimeError`가 발생합니다.
 - 정적 멤버(`freeuse`): `freeuse touch/chastity`, `freeuse position`으로 클래스 레벨 필드·메서드 선언(`Role.attr` 및 인스턴스 폴백 접근 가능, `freeuse` 메서드 내부엔 `self`/`master` 없음, `obey`·`init`·`moan_as`와 병용 불가).
 - 접근 제어(기본 `exposed`, 멤버당 최대 1개): `exposed`(공개), `intimate`(상속 내부), `locked`(본 클래스 전용, 인스턴스·`freeuse` 멤버 모두 **상속 간 완전 격리**). 위반 시 `BoundaryViolationError`.
 - `obey`: 상위 `dom`에 오버라이드 가능한(비-`locked`) 메서드가 없으면 `DisobedienceError`. 부모 호출은 `master.method(...)`.

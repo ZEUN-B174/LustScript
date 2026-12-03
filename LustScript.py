@@ -13,7 +13,7 @@ LustScript (.ah) Interpreter v2.2 (Full-Immersion Edition)
   리스트([..., *xs]), 딕셔너리({k: v, **d}), roleplay_as, taste(x), x fits Type|Role|Contract
 - 연산자: 산술(+, -, *, /, %, **), 단항(+, -, not), 복합 대입(+=, -=, *=, /=, %=, **=),
   비교(==, !=, 숫자/문자열 < <= > >=), 삼항 조건(cond ? a : b), 논리(and, or, not), 증감(harder, gentler)
-- 컬렉션/문자열 전용 메서드 & 정조대(collar) 락 (파이썬 내장 메서드 누수 완전 차단):
+- 컬렉션/문자열 전용 메서드 & collar 락 (파이썬 내장 메서드 누수 완전 차단):
   - 공통 길이: .depth()
   - List: slide_in, slip_in, pull_out, banish, cleanse, tame, dress_up, seduce, melt_into, stroke,
           holds, spot, lace, peel, flip, hold_back, collar, uncollar, is_collared, spoil, depth
@@ -2455,7 +2455,7 @@ class LustBuiltin:
 
 
 class _CollarMixin:
-    """리스트/딕셔너리 정조대(collar) 잠금 믹스인."""
+    """리스트/딕셔너리 collar 잠금 믹스인."""
 
     _collared: bool
     _has_collar_key: bool
@@ -2469,7 +2469,7 @@ class _CollarMixin:
     def ensure_uncollared(self, line: Optional[int] = None) -> None:
         if self._collared:
             raise CollarViolationError(
-                "정조대(collar)로 잠겨 있는 컬렉션에 억지로 손을 댔습니다.", line
+                "collar로 잠겨 있는 컬렉션에 억지로 손을 댔습니다.", line
             )
 
     def apply_collar(
@@ -2478,7 +2478,7 @@ class _CollarMixin:
         if len(args) > 1:
             raise LustTypeError("collar()는 생략하거나 열쇠 1개만 전달할 수 있습니다.", line)
         if self._collared:
-            raise CollarViolationError("이미 정조대(collar)가 채워져 있습니다.", line)
+            raise CollarViolationError("이미 collar가 채워져 있습니다.", line)
         self._collared = True
         if len(args) == 1:
             self._has_collar_key = True
@@ -2492,13 +2492,13 @@ class _CollarMixin:
         self, args: Tuple[Any, ...], line: Optional[int] = None
     ) -> Any:
         if not self._collared:
-            raise CollarViolationError("채워져 있지도 않은 정조대(collar)를 풀려고 했습니다.", line)
+            raise CollarViolationError("채워져 있지도 않은 collar를 풀려고 했습니다.", line)
         if not self._has_collar_key:
-            raise CollarViolationError("열쇠 없는 영구 정조대(collar)는 절대 풀 수 없습니다.", line)
+            raise CollarViolationError("열쇠 없는 영구 collar는 절대 풀 수 없습니다.", line)
         if len(args) != 1:
-            raise CollarViolationError("정조대(collar)를 풀려면 올바른 열쇠 1개가 필요합니다.", line)
+            raise CollarViolationError("collar를 풀려면 올바른 열쇠 1개가 필요합니다.", line)
         if not _lust_equal(args[0], self._collar_key):
-            raise CollarViolationError("정조대(collar) 열쇠가 일치하지 않습니다.", line)
+            raise CollarViolationError("collar 열쇠가 일치하지 않습니다.", line)
         self._collared = False
         self._has_collar_key = False
         self._collar_key = None
@@ -2506,7 +2506,7 @@ class _CollarMixin:
 
 
 class LustList(_CollarMixin, list):
-    """정조대(collar) 잠금을 지원하는 LustScript 리스트."""
+    """collar 잠금을 지원하는 LustScript 리스트."""
 
     def __init__(self, iterable: Any = ()) -> None:
         super().__init__(iterable)
@@ -2544,7 +2544,7 @@ class _LustKey:
 
 
 class LustDict(_CollarMixin):
-    """정조대(collar) 잠금과 Bool/Number 키 분리를 지원하는 LustScript 딕셔너리."""
+    """collar 잠금과 Bool/Number 키 분리를 지원하는 LustScript 딕셔너리."""
 
     def __init__(self, mapping: Any = ()) -> None:
         self._init_collar()
@@ -3631,15 +3631,8 @@ class LustInstance:
         if foreign_static is not None:
             self._check_access(name, "locked", foreign_static.owner, caller_class, line)
 
-        if caller_class is not None and self.role.is_sub_of(caller_class):
-            self.fields[name] = FieldSlot(
-                cell=VariableCell(value=value, is_const=False),
-                visibility="exposed",
-                owner=caller_class,
-            )
-            return
         raise LustRuntimeError(
-            f"'{self.role.name}' 인스턴스에 존재하지 않는 필드 '{name}'에 외부에서 대입할 수 없습니다.",
+            f"'{self.role.name}' 인스턴스에 선언되지 않은 필드 '{name}'에 대입할 수 없습니다.",
             line,
         )
 
@@ -4248,13 +4241,13 @@ class Interpreter:
             elif attr == "collar":
                 def _collar(*args: Any) -> Any:
                     if not isinstance(obj, LustList):
-                        raise LustRuntimeError("정조대(collar)를 채울 수 없는 리스트입니다.", line)
+                        raise LustRuntimeError("collar를 채울 수 없는 리스트입니다.", line)
                     return obj.apply_collar(args, line)
                 fn = _collar
             elif attr == "uncollar":
                 def _uncollar(*args: Any) -> Any:
                     if not isinstance(obj, LustList):
-                        raise LustRuntimeError("정조대(collar)를 풀 수 없는 리스트입니다.", line)
+                        raise LustRuntimeError("collar를 풀 수 없는 리스트입니다.", line)
                     return obj.release_collar(args, line)
                 fn = _uncollar
             elif attr == "is_collared":
@@ -4327,13 +4320,13 @@ class Interpreter:
             elif attr == "collar":
                 def _collar(*args: Any) -> Any:
                     if not isinstance(obj, LustDict):
-                        raise LustRuntimeError("정조대(collar)를 채울 수 없는 딕셔너리입니다.", line)
+                        raise LustRuntimeError("collar를 채울 수 없는 딕셔너리입니다.", line)
                     return obj.apply_collar(args, line)
                 fn = _collar
             elif attr == "uncollar":
                 def _uncollar(*args: Any) -> Any:
                     if not isinstance(obj, LustDict):
-                        raise LustRuntimeError("정조대(collar)를 풀 수 없는 딕셔너리입니다.", line)
+                        raise LustRuntimeError("collar를 풀 수 없는 딕셔너리입니다.", line)
                     return obj.release_collar(args, line)
                 fn = _uncollar
             elif attr == "is_collared":
@@ -5444,6 +5437,7 @@ class Interpreter:
             self._tls.call_depth = next_depth
             try:
                 inst = LustInstance(callee, interpreter=self)
+                auto_field_slots: List[Tuple[Optional[LustRole], str, FieldSlot]] = []
                 stack = self._get_class_stack()
                 for role_cls in callee.lineage():
                     stack.append(role_cls)
@@ -5462,10 +5456,33 @@ class Interpreter:
                                 visibility=fdecl.visibility,
                                 owner=role_cls,
                             )
+                            slot_key: Tuple[Optional[LustRole], str] = (
+                                (role_cls, fdecl.name)
+                                if fdecl.visibility == "locked"
+                                else (None, fdecl.name)
+                            )
                             if fdecl.visibility == "locked":
                                 inst.locked_fields[(role_cls, fdecl.name)] = slot
                             else:
                                 inst.fields[fdecl.name] = slot
+
+                            existing_idx = next(
+                                (
+                                    idx
+                                    for idx, (owner_k, name_k, _) in enumerate(auto_field_slots)
+                                    if owner_k is slot_key[0] and name_k == slot_key[1]
+                                ),
+                                None,
+                            )
+                            if fdecl.is_const:
+                                if existing_idx is not None:
+                                    auto_field_slots.pop(existing_idx)
+                            else:
+                                entry = (slot_key[0], slot_key[1], slot)
+                                if existing_idx is not None:
+                                    auto_field_slots[existing_idx] = entry
+                                else:
+                                    auto_field_slots.append(entry)
                     finally:
                         stack.pop()
 
@@ -5473,10 +5490,20 @@ class Interpreter:
                 if init_method is not None:
                     self.call_function(BoundMethod(inst, init_method), args, line)
                 elif args:
-                    raise LustTypeError(
-                        f"role '{callee.name}'에 init 생성자가 없지만 {len(args)}개의 인자가 전달되었습니다.",
-                        line,
-                    )
+                    if len(args) > len(auto_field_slots):
+                        if not auto_field_slots:
+                            raise LustTypeError(
+                                f"role '{callee.name}'에 init 생성자 및 자동 초기화 가능한 인스턴스 touch 필드가 없지만 "
+                                f"{len(args)}개의 인자가 전달되었습니다.",
+                                line,
+                            )
+                        raise LustTypeError(
+                            f"role '{callee.name}' 자동 생성자는 최대 {len(auto_field_slots)}개의 인자만 받을 수 있지만 "
+                            f"{len(args)}개가 전달되었습니다.",
+                            line,
+                        )
+                    for (_, _, slot), arg_val in zip(auto_field_slots, args):
+                        slot.cell.value = arg_val
                 return inst
             finally:
                 self._tls.call_depth = self._get_call_depth() - 1
@@ -5993,13 +6020,13 @@ foreplay {
         moan("  *", k, "=>", val)
     }
 
-    moan("\n=== [3] 컬렉션 정조대(collar), tame/slip_in/banish/cleanse & 타입별 punish ===")
+    moan("\n=== [3] 컬렉션 collar, tame/slip_in/banish/cleanse & 타입별 punish ===")
     touch toybox = ["whip", "silk"].collar("master_key")
-    moan("정조대 상태:", toybox.is_collared(), "/ spoil 복제본:", toybox.spoil())
+    moan("collar 상태:", toybox.is_collared(), "/ spoil 복제본:", toybox.spoil())
     beg {
         toybox.slide_in("candle")
     } punish (CollarViolationError as err) {
-        whimper("정조대 위반 ->", err)
+        whimper("collar 위반 ->", err)
     }
     toybox.uncollar("master_key")
     toybox.slide_in("candle")

@@ -714,7 +714,7 @@ function getRoleMembers(docInfo, roleName, accessMode) {
     }
 
     for (const m of role.methods) {
-      if (m.name === 'init') continue;
+      if (m.name === 'init' && accessMode !== 'master') continue;
       if (accessMode === 'static' && !m.isStatic) continue;
       if (accessMode === 'master' && m.isStatic) continue;
       if (seenMethods.has(m.name)) continue;
@@ -729,6 +729,100 @@ function getRoleMembers(docInfo, roleName, accessMode) {
   }
 
   return { fields, methods };
+}
+
+/**
+ * Finds the effective `init` constructor method along the inheritance chain (child -> parent).
+ */
+function findRoleInit(docInfo, roleName) {
+  let currentName = roleName;
+  const visited = new Set();
+  while (currentName && !visited.has(currentName)) {
+    visited.add(currentName);
+    const role = docInfo.rolesByName.get(currentName);
+    if (!role) break;
+    const initM = role.methods.find((m) => m.name === 'init' && !m.isStatic);
+    if (initM) {
+      return { ...initM, declaredIn: role.name };
+    }
+    currentName = role.parentName;
+  }
+  return null;
+}
+
+/**
+ * Returns the ordered mutable instance `touch` fields used by the auto-constructor
+ * when no explicit `init` method is defined in the lineage.
+ */
+function getAutoConstructorParams(docInfo, roleName) {
+  const chain = [];
+  let currentName = roleName;
+  const visited = new Set();
+  while (currentName && !visited.has(currentName)) {
+    visited.add(currentName);
+    const role = docInfo.rolesByName.get(currentName);
+    if (!role) break;
+    chain.push(role);
+    currentName = role.parentName;
+  }
+  chain.reverse();
+
+  const entries = [];
+  for (const role of chain) {
+    for (const f of role.fields) {
+      if (f.isStatic) continue;
+      const ownerKey = f.visibility === 'locked' ? role.name : null;
+      const existingIdx = entries.findIndex((e) => e.ownerKey === ownerKey && e.name === f.name);
+      if (f.isConst) {
+        if (existingIdx !== -1) entries.splice(existingIdx, 1);
+      } else {
+        const entry = {
+          ownerKey,
+          name: f.name,
+          declaredIn: role.name,
+          visibility: f.visibility,
+          hasInit: f.hasInit,
+          initExpr: f.initExpr,
+        };
+        if (existingIdx !== -1) {
+          entries[existingIdx] = entry;
+        } else {
+          entries.push(entry);
+        }
+      }
+    }
+  }
+  return entries;
+}
+
+function isRoleLineageComplete(docInfo, roleName) {
+  let currentName = roleName;
+  const visited = new Set();
+  while (currentName && !visited.has(currentName)) {
+    visited.add(currentName);
+    const role = docInfo.rolesByName.get(currentName);
+    if (!role) return false;
+    currentName = role.parentName;
+  }
+  return true;
+}
+
+function findForeignLockedField(docInfo, roleName, fieldName) {
+  const startRole = docInfo.rolesByName.get(roleName);
+  if (!startRole) return null;
+  let currentName = startRole.parentName;
+  const visited = new Set([roleName]);
+  while (currentName && !visited.has(currentName)) {
+    visited.add(currentName);
+    const role = docInfo.rolesByName.get(currentName);
+    if (!role) break;
+    const lockedF = role.fields.find((f) => f.name === fieldName && f.visibility === 'locked');
+    if (lockedF) {
+      return { ...lockedF, declaredIn: role.name };
+    }
+    currentName = role.parentName;
+  }
+  return null;
 }
 
 function looksLikeDictLiteral(masked, openPos, closePos) {
@@ -1375,7 +1469,7 @@ function analyzeDocument(text) {
     }
   }
 
-  // 8. Scan dynamic `self.field = expr` inside role methods
+  // 8. Refine inferred types for declared fields assigned via `self.field = expr` inside role methods
   const selfAssignRe = /\bself\.([A-Za-z_][A-Za-z0-9_]*)[ \t]*=(?!=)[ \t]*([^\r\n;]*)/g;
   while ((m = selfAssignRe.exec(masked)) !== null) {
     const role = findEnclosingRole(docInfo, m.index);
@@ -1384,22 +1478,7 @@ function analyzeDocument(text) {
     const eqPos = masked.indexOf('=', m.index + 'self.'.length + fieldName.length);
     const expr = text.slice(eqPos + 1, m.index + m[0].length).trim();
     const existing = role.fields.find((f) => f.name === fieldName);
-    if (!existing) {
-      const nameStart = m.index + 'self.'.length;
-      role.fields.push({
-        name: fieldName,
-        isConst: false,
-        hasInit: true,
-        visibility: 'exposed',
-        isDynamic: true,
-        inferredType: inferExpressionType(expr, docInfo, m.index),
-        initExpr: expr,
-        start: nameStart,
-        end: nameStart + fieldName.length,
-        declStart: m.index,
-        declEnd: m.index + m[0].length,
-      });
-    } else if (!existing.inferredType || existing.inferredType === 'dry') {
+    if (existing && (!existing.inferredType || existing.inferredType === 'dry')) {
       const nextType = inferExpressionType(expr, docInfo, m.index);
       if (nextType) existing.inferredType = nextType;
     }
@@ -1756,6 +1835,49 @@ function collectDiagnostics(docInfo) {
     }
   }
 
+  // L. Assigning to an undeclared or parent-locked field via `self.field` inside a role
+  const selfMutateRe =
+    /\bself\.([A-Za-z_][A-Za-z0-9_]*)(?:[ \t]*(?:\*\*=|\+=|-=|\*=|\/=|%=|=(?!=))|[ \t]+(?:harder|gentler)\b)/g;
+  while ((m = selfMutateRe.exec(masked)) !== null) {
+    const role = findEnclosingRole(docInfo, m.index);
+    if (!role || !isRoleLineageComplete(docInfo, role.name)) continue;
+    const fieldName = m[1];
+    const nameStart = m.index + 'self.'.length;
+    const nameEnd = nameStart + fieldName.length;
+    const { fields: accessibleFields } = getRoleMembers(docInfo, role.name, 'self');
+    const accessible = accessibleFields.find((f) => f.name === fieldName);
+    if (accessible) {
+      if (accessible.isConst) {
+        diagnostics.push({
+          code: 'chastity-field-reassign',
+          severity: 'error',
+          start: nameStart,
+          end: nameEnd,
+          message: `ChastityViolationError: 잠겨 있는 상수 필드 '${accessible.declaredIn}.${fieldName}'에는 대입할 수 없습니다.`,
+        });
+      }
+      continue;
+    }
+    const foreignLocked = findForeignLockedField(docInfo, role.name, fieldName);
+    if (foreignLocked) {
+      diagnostics.push({
+        code: 'locked-field-assign',
+        severity: 'error',
+        start: nameStart,
+        end: nameEnd,
+        message: `BoundaryViolationError: 상위 클래스의 잠겨 있는(locked) 필드 '${foreignLocked.declaredIn}.${fieldName}'에 무단 대입했습니다.`,
+      });
+      continue;
+    }
+    diagnostics.push({
+      code: 'undeclared-field-assign',
+      severity: 'error',
+      start: nameStart,
+      end: nameEnd,
+      message: `LustRuntimeError: '${role.name}' 인스턴스에 선언되지 않은 필드 '${fieldName}'에 대입할 수 없습니다. role 본문에 필드를 먼저 선언하세요.`,
+    });
+  }
+
   return diagnostics;
 }
 
@@ -1832,6 +1954,8 @@ module.exports = {
   findEnclosingRole,
   resolveVariableAt,
   getRoleMembers,
+  findRoleInit,
+  getAutoConstructorParams,
   getCallContext,
   isInRanges,
   defaultModuleAlias,

@@ -6,6 +6,7 @@ const vscode = require('vscode');
 const {
   KEYWORDS,
   SPECIAL_VARS,
+  SPECIAL_METHODS,
   CAST_TYPES,
   FITS_TYPES,
   DECORATORS,
@@ -21,6 +22,8 @@ const {
   findEnclosingRole,
   resolveVariableAt,
   getRoleMembers,
+  findRoleInit,
+  getAutoConstructorParams,
   getCallContext,
   isInRanges,
 } = require('./analyzer');
@@ -147,7 +150,7 @@ function makeRoleFieldCompletion(f, sortPrefix = '0') {
   item.documentation = buildMarkdownDoc(
     `${modLabel} ${f.name}${f.initExpr ? ` = ${f.initExpr}` : ''}`,
     `${f.declaredIn} ${f.isStatic ? 'freeuse 정적 필드' : '필드'}`,
-    f.isDynamic ? '`self`를 통해 동적으로 정의된 `exposed` 필드입니다.' : ''
+    f.initExpr ? `초기값: \`${f.initExpr}\`` : '초기값: `dry`'
   );
   item.sortText = `${sortPrefix}_0_${f.name}`;
   return item;
@@ -361,6 +364,32 @@ function createCompletionProvider() {
         }
 
         // 5. General completions (scoped symbols + builtins + keywords + types)
+        const enclosingRole = findEnclosingRole(docInfo, offset);
+        const insideRoleMethodBody =
+          !!enclosingRole &&
+          enclosingRole.methods.some((mt) => mt.bodyStart !== null && offset > mt.bodyStart && offset < mt.bodyEnd);
+
+        // 5.0 Inside role declaration right after `position `: offer special methods (`init`, `moan_as`)
+        if (enclosingRole && !insideRoleMethodBody && /\bposition\s+[A-Za-z_0-9]*$/.test(beforeCursor)) {
+          const specialItems = [];
+          for (const sm of Object.values(SPECIAL_METHODS)) {
+            const kind =
+              sm.label === 'init' ? vscode.CompletionItemKind.Constructor : vscode.CompletionItemKind.Method;
+            const item = new vscode.CompletionItem(sm.label, kind);
+            item.detail = sm.signature;
+            item.documentation = buildMarkdownDoc(sm.signature, sm.detail, sm.doc, sm.example);
+            item.sortText = `0_0_${sm.label}`;
+            if (!/^\s*\(/.test(afterCursor)) {
+              item.insertText =
+                sm.label === 'init'
+                  ? new vscode.SnippetString('init($1) {\n\t$0\n}')
+                  : new vscode.SnippetString('moan_as() {\n\tclimax $0\n}');
+            }
+            specialItems.push(item);
+          }
+          return specialItems;
+        }
+
         const items = [];
         const seen = new Set();
 
@@ -410,14 +439,16 @@ function createCompletionProvider() {
           if (seen.has(r.name)) continue;
           seen.add(r.name);
           const item = new vscode.CompletionItem(r.name, vscode.CompletionItemKind.Class);
-          const initMethod = r.methods.find((m) => m.name === 'init');
+          const initMethod = findRoleInit(docInfo, r.name);
+          const autoParams = initMethod ? [] : getAutoConstructorParams(docInfo, r.name);
           const sig = `${r.isDom ? 'dom ' : ''}role ${r.name}${r.parentName ? ` sub ${r.parentName}` : ''}`;
           item.detail = sig;
-          item.documentation = buildMarkdownDoc(
-            sig,
-            initMethod ? `생성자: ${r.name}(${initMethod.params.join(', ')})` : '클래스 (role)',
-            ''
-          );
+          const ctorSummary = initMethod
+            ? `생성자: ${r.name}(${initMethod.params.join(', ')})`
+            : autoParams.length > 0
+              ? `자동 생성자: ${r.name}(${autoParams.map((p) => `${p.name}?`).join(', ')})`
+              : `기본 생성자: ${r.name}()`;
+          item.documentation = buildMarkdownDoc(sig, ctorSummary, '');
           item.sortText = `0_3_${r.name}`;
           items.push(item);
         }
@@ -430,9 +461,25 @@ function createCompletionProvider() {
           items.push(item);
         }
 
-        // 5e. self / master & implicit role fields inside roles
-        const enclosingRole = findEnclosingRole(docInfo, offset);
+        // 5e. self / master, special role methods & implicit role fields inside roles
         if (enclosingRole) {
+          if (!insideRoleMethodBody) {
+            for (const sm of Object.values(SPECIAL_METHODS)) {
+              if (seen.has(sm.label)) continue;
+              seen.add(sm.label);
+              const kind =
+                sm.label === 'init' ? vscode.CompletionItemKind.Constructor : vscode.CompletionItemKind.Method;
+              const item = new vscode.CompletionItem(sm.label, kind);
+              item.detail = sm.signature;
+              item.documentation = buildMarkdownDoc(sm.signature, sm.detail, sm.doc, sm.example);
+              item.sortText = `0_0_${sm.label}`;
+              item.insertText =
+                sm.label === 'init'
+                  ? new vscode.SnippetString('position init($1) {\n\t$0\n}')
+                  : new vscode.SnippetString('exposed position moan_as() {\n\tclimax $0\n}');
+              items.push(item);
+            }
+          }
           const { fields: roleFields } = getRoleMembers(docInfo, enclosingRole.name, 'self');
           for (const f of roleFields) {
             if (seen.has(f.name)) continue;
@@ -626,8 +673,15 @@ function createHoverProvider() {
           const method = methods.find((m) => m.name === word);
           if (method) {
             const sig = `${method.isStatic ? 'freeuse ' : ''}${method.visibility} ${method.isAsync ? 'crave ' : ''}position ${method.name}(${method.params.join(', ')})`;
+            const specialMeta = !method.isStatic ? SPECIAL_METHODS[method.name] : null;
             return new vscode.Hover(
-              buildMarkdownDoc(sig, `${method.declaredIn} ${method.isStatic ? 'freeuse 정적 메서드' : '메서드'}`, ''),
+              buildMarkdownDoc(
+                sig,
+                specialMeta
+                  ? `${method.declaredIn} — ${specialMeta.detail}`
+                  : `${method.declaredIn} ${method.isStatic ? 'freeuse 정적 메서드' : '메서드'}`,
+                specialMeta ? specialMeta.doc : ''
+              ),
               wordRange
             );
           }
@@ -732,9 +786,17 @@ function createHoverProvider() {
           `${role.isDom ? 'dom ' : ''}role ${role.name}` +
           (role.parentName ? ` sub ${role.parentName}` : '') +
           (role.contracts.length > 0 ? ` submits_to ${role.contracts.join(', ')}` : '');
-        const initM = role.methods.find((m) => m.name === 'init');
+        const initM = findRoleInit(docInfo, role.name);
+        const autoParams = initM ? [] : getAutoConstructorParams(docInfo, role.name);
         const details = [];
-        if (initM) details.push(`생성자: \`${role.name}(${initM.params.join(', ')})\``);
+        if (initM) {
+          const inheritedTag = initM.declaredIn !== role.name ? ` (상속: \`${initM.declaredIn}.init\`)` : '';
+          details.push(`생성자: \`${role.name}(${initM.params.join(', ')})\`${inheritedTag}`);
+        } else {
+          details.push(
+            `자동 생성자: \`${role.name}(${autoParams.map((p) => `${p.name}?`).join(', ')})\``
+          );
+        }
         if (role.fields.length > 0) details.push(`필드: ${role.fields.map((f) => `\`${f.name}\``).join(', ')}`);
         const nonInit = role.methods.filter((m) => m.name !== 'init');
         if (nonInit.length > 0) details.push(`메서드: ${nonInit.map((m) => `\`${m.name}()\``).join(', ')}`);
@@ -764,6 +826,29 @@ function createHoverProvider() {
         );
       }
 
+      // Role method declaration hover (including special methods `init` and `moan_as`)
+      const enclosingRoleHover = findEnclosingRole(docInfo, offset);
+      if (enclosingRoleHover) {
+        const declaredMethod = enclosingRoleHover.methods.find(
+          (mt) => mt.name === word && offset >= mt.nameStart && offset <= mt.nameEnd
+        );
+        if (declaredMethod) {
+          const sig = `${declaredMethod.isStatic ? 'freeuse ' : ''}${declaredMethod.visibility} ${declaredMethod.isAsync ? 'crave ' : ''}position ${declaredMethod.name}(${declaredMethod.params.join(', ')})`;
+          const specialMeta = !declaredMethod.isStatic ? SPECIAL_METHODS[declaredMethod.name] : null;
+          return new vscode.Hover(
+            buildMarkdownDoc(
+              sig,
+              specialMeta
+                ? `${enclosingRoleHover.name} — ${specialMeta.detail}`
+                : `${enclosingRoleHover.name} ${declaredMethod.isStatic ? 'freeuse 정적 메서드' : '메서드'}`,
+              specialMeta ? specialMeta.doc : '',
+              specialMeta ? specialMeta.example : ''
+            ),
+            wordRange
+          );
+        }
+      }
+
       const variable = resolveVariableAt(docInfo, word, offset);
       if (variable) {
         const kindLabel = variable.isConst
@@ -784,15 +869,29 @@ function createHoverProvider() {
         );
       }
 
-      // Implicit role field access inside role method (e.g. `climax dom_note`)
-      const enclosingRoleHover = findEnclosingRole(docInfo, offset);
+      // Implicit role field / method / special method hover inside role
       if (enclosingRoleHover) {
-        const { fields } = getRoleMembers(docInfo, enclosingRoleHover.name, 'self');
+        if (SPECIAL_METHODS[word]) {
+          const sm = SPECIAL_METHODS[word];
+          return new vscode.Hover(
+            buildMarkdownDoc(sm.signature, sm.detail, sm.doc, sm.example),
+            wordRange
+          );
+        }
+        const { fields, methods } = getRoleMembers(docInfo, enclosingRoleHover.name, 'self');
         const field = fields.find((f) => f.name === word);
         if (field) {
-          const sig = `${field.visibility} ${field.isConst ? 'chastity' : 'touch'} ${field.name}${field.inferredType ? `: ${field.inferredType}` : ''}`;
+          const sig = `${field.isStatic ? 'freeuse ' : ''}${field.visibility} ${field.isConst ? 'chastity' : 'touch'} ${field.name}${field.inferredType ? `: ${field.inferredType}` : ''}`;
           return new vscode.Hover(
             buildMarkdownDoc(sig, `${field.declaredIn} 필드`, field.initExpr ? `초기값: \`${field.initExpr}\`` : ''),
+            wordRange
+          );
+        }
+        const method = methods.find((mt) => mt.name === word);
+        if (method) {
+          const sig = `${method.isStatic ? 'freeuse ' : ''}${method.visibility} ${method.isAsync ? 'crave ' : ''}position ${method.name}(${method.params.join(', ')})`;
+          return new vscode.Hover(
+            buildMarkdownDoc(sig, `${method.declaredIn} ${method.isStatic ? 'freeuse 정적 메서드' : '메서드'}`, ''),
             wordRange
           );
         }
@@ -902,15 +1001,31 @@ function createSignatureHelpProvider() {
             }
             const role = docInfo.rolesByName.get(calleeName);
             if (role) {
-              const initM = role.methods.find((m) => m.name === 'init');
-              const params = initM ? initM.params : [];
-              signatures.push(
-                toSignatureInfo(
-                  `${role.name}(${params.join(', ')}) -> ${role.name}`,
-                  initM ? `${role.name} 생성자 (init)` : `${role.name} 인스턴스 생성`,
-                  params
-                )
-              );
+              const initM = findRoleInit(docInfo, role.name);
+              if (initM) {
+                signatures.push(
+                  toSignatureInfo(
+                    `${role.name}(${initM.params.join(', ')}) -> ${role.name}`,
+                    `${role.name} 생성자 (${initM.declaredIn}.init)`,
+                    initM.params
+                  )
+                );
+              } else {
+                const autoParams = getAutoConstructorParams(docInfo, role.name);
+                const paramInfos = autoParams.map((p) => ({
+                  label: `${p.name}?`,
+                  doc: `${p.declaredIn}의 ${p.visibility} touch 필드 (기본값: ${p.initExpr || 'dry'})`,
+                }));
+                signatures.push(
+                  toSignatureInfo(
+                    `${role.name}(${autoParams.map((p) => `${p.name}?`).join(', ')}) -> ${role.name}`,
+                    autoParams.length > 0
+                      ? `${role.name} 자동 생성자 (선언된 인스턴스 touch 필드 순서대로 초기화)`
+                      : `${role.name} 기본 생성자`,
+                    paramInfos
+                  )
+                );
+              }
             }
           }
         }
@@ -1035,10 +1150,14 @@ function createDefinitionProvider() {
 
       const enclosingRoleDef = findEnclosingRole(docInfo, offset);
       if (enclosingRoleDef) {
-        const { fields } = getRoleMembers(docInfo, enclosingRoleDef.name, 'self');
+        const { fields, methods } = getRoleMembers(docInfo, enclosingRoleDef.name, 'self');
         const field = fields.find((f) => f.name === word);
         if (field) {
           return new vscode.Location(document.uri, toVscodeRange(docInfo.lineIndex, field.start, field.end));
+        }
+        const method = methods.find((mt) => mt.name === word);
+        if (method) {
+          return new vscode.Location(document.uri, toVscodeRange(docInfo.lineIndex, method.nameStart, method.nameEnd));
         }
       }
 

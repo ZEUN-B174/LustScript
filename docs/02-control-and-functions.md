@@ -300,4 +300,4 @@ foreplay {
 
 ---
 
-[← 이전: 01. 기초 문법](01-basics.md) | [목차 (README)](../README.md) | [다음: 03. 컬렉션 · 문자열 & 정조대 →](03-collections-and-strings.md)
+[← 이전: 01. 기초 문법](01-basics.md) | [목차 (README)](../README.md) | [다음: 03. 컬렉션 · 문자열 & `collar` 잠금 →](03-collections-and-strings.md)

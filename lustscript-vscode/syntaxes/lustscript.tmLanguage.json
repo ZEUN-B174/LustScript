@@ -249,6 +249,18 @@
     "declarations": {
       "patterns": [
         {
+          "name": "meta.function.declaration.special.lustscript",
+          "match": "\\b(position)\\s+(init|moan_as)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.type.function.lustscript"
+            },
+            "2": {
+              "name": "support.function.magic.lustscript"
+            }
+          }
+        },
+        {
           "name": "meta.function.declaration.lustscript",
           "match": "\\b(position)\\s+([A-Za-z_][A-Za-z0-9_]*)",
           "captures": {
@@ -418,6 +430,10 @@
     },
     "member-methods": {
       "patterns": [
+        {
+          "name": "support.function.magic.lustscript",
+          "match": "(?<=\\.)(init|moan_as)(?=\\s*\\()"
+        },
         {
           "name": "support.function.method.collection.lustscript",
           "match": "(?<=\\.)(slide_in|slip_in|pull_out|banish|cleanse|tame|dress_up|seduce|melt_into|stroke|holds|spot|lace|peel|flip|hold_back|collar|uncollar|is_collared|spoil|depth|kinks|desires|pairs|into|peek|unfasten|entangle|claim|confess)(?=\\s*\\()"

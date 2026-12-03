@@ -1,4 +1,4 @@
-# 03. 컬렉션 · 문자열 메서드 & 정조대(`collar`)
+# 03. 컬렉션 · 문자열 메서드 & `collar` 잠금
 
 LustScript v2.2는 **파이썬 내장 메서드의 누수를 완전히 차단**합니다. 리스트·딕셔너리·문자열에는 반드시 LustScript 전용 메서드를 사용해야 합니다.
 
@@ -50,7 +50,7 @@ LustScript v2.2는 **파이썬 내장 메서드의 누수를 완전히 차단**�
 | `peel(start=0, end=dry)` | X | `[start:end]` 구간을 잘라낸 새 리스트 반환 |
 | `flip()` | O (잠금 검사) | 리스트 순서를 제자리에서 뒤집고 자기 자신 반환 |
 | `hold_back(count=1)` | X | 끝에서 `count`개 직전까지 남긴 새 리스트 반환. 비어 있으면 `DryCollectionError` |
-| `collar([key])` | O | 정조대 잠금 설정 후 자기 자신 반환 ([상세](#5-정조대collar-불변-잠금)) |
+| `collar([key])` | O | `collar` 잠금 설정 후 자기 자신 반환 ([상세](#5-collar-불변-잠금)) |
 | `uncollar(key)` | O | 열쇠가 일치하면 잠금 해제 후 자기 자신 반환 |
 | `is_collared()` | X | 잠금 여부 (`hard` / `soft`) |
 | `spoil()` | X | 잠금이 풀린 상태의 얕은 복제본 리스트 반환 |
@@ -91,7 +91,7 @@ foreplay {
 | `entangle(other)` | X | 두 딕셔너리를 병합한 **새 딕셔너리** 반환 (`other` 우선) |
 | `claim(other)` | O (잠금 검사) | `other`의 항목으로 제자리 갱신 후 자기 자신 반환 |
 | `confess(fn)` | X | `fn(k, v)`가 참인 항목만 모은 새 딕셔너리 반환 |
-| `collar([key])` | O | 정조대 잠금 설정 후 자기 자신 반환 |
+| `collar([key])` | O | `collar` 잠금 설정 후 자기 자신 반환 |
 | `uncollar(key)` | O | 열쇠 일치 시 잠금 해제 후 자기 자신 반환 |
 | `is_collared()` | X | 잠금 여부 (`hard` / `soft`) |
 | `spoil()` | X | 잠금이 풀린 상태의 얕은 복제본 딕셔너리 반환 |
@@ -145,7 +145,7 @@ foreplay {
 
 ---
 
-## 5. 정조대(`collar`) 불변 잠금
+## 5. `collar` 불변 잠금
 
 리스트와 딕셔너리는 런타임에 **`collar()`**를 채워 변경 불가능(Immutable) 상태로 잠글 수 있습니다.
 

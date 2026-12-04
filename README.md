@@ -11,10 +11,32 @@
 
 ## 빠른 시작 (Quick Start)
 
-### 요구 사항
-- Python 3.9 이상 (외부 패키지 불필요)
+### 방법 1) 전역 CLI 설치 (Python 불필요 — GitHub Releases)
 
-### 실행 방법
+Windows(x64), Linux(x64 / ARM64), macOS(Apple Silicon / Intel) 단일 실행 파일을 SHA-256 검증 후 전역 설치합니다. 설치 후 어느 폴더에서나 `lustscript` 또는 짧은 별칭 `ah`로 실행할 수 있습니다.
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.ps1 | iex
+```
+
+```sh
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.sh | sh
+```
+
+```bash
+# 전역 설치 후 실행 예시
+lustscript hello.ah       # 또는 ah hello.ah
+ah --quiet hello_world.ah # whisper 디버그 로그 끄기
+ah --repl                 # 대화형 REPL 실행
+```
+
+> 특정 버전 설치는 `LUSTSCRIPT_VERSION=v2.2.0` 환경변수를 지정하고, 제거는 `LUSTSCRIPT_UNINSTALL=1`(또는 `.\install.ps1 -Uninstall` / `sh install.sh --uninstall`)을 사용하세요.
+
+### 방법 2) Python으로 직접 실행
+
+- 요구 사항: Python 3.9 이상 (외부 패키지 불필요)
 
 ```bash
 # 1) 내장 v2.2 종합 데모 실행 (모든 핵심 기능 시연)
@@ -131,6 +153,9 @@ foreplay {
 ```text
 .
 ├── LustScript.py        # 단일 파일 인터프리터 (렉서, 파서, 실행기, 표준 모듈, REPL)
+├── install.ps1          # Windows 전역 설치·제거 스크립트 (lustscript / ah)
+├── install.sh           # macOS / Linux 전역 설치·제거 스크립트 (lustscript / ah)
+├── .github/workflows/   # GitHub Pages 배포 및 멀티 플랫폼 자동 릴리즈 워크플로우
 ├── README.md            # 프로젝트 소개 및 1페이지 치트시트
 ├── AGENTS.md            # AI 코딩 에이전트용 압축 문법·규칙 가이드
 ├── docs/                # 주제별 상세 문법 가이드

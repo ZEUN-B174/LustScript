@@ -1,0 +1,209 @@
+name: Build and Release LustScript
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Run Regression Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Run unit tests and sample scripts
+        run: |
+          python -m unittest discover -s tests -v
+          python LustScript.py
+          python LustScript.py hello.ah
+          python LustScript.py hello_world.ah
+
+  build:
+    name: Build (${{ matrix.asset_name }})
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            asset_name: lustscript-windows-x64.exe
+            binary_name: lustscript.exe
+          - os: ubuntu-latest
+            asset_name: lustscript-linux-x64
+            binary_name: lustscript
+          - os: ubuntu-24.04-arm
+            asset_name: lustscript-linux-arm64
+            binary_name: lustscript
+          - os: macos-latest
+            asset_name: lustscript-macos-arm64
+            binary_name: lustscript
+          - os: macos-15-intel
+            asset_name: lustscript-macos-x64
+            binary_name: lustscript
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller
+
+      - name: Build standalone executable
+        run: |
+          python -m PyInstaller --onefile --console --clean --name lustscript --python-option "X utf8" LustScript.py
+
+      - name: Smoke test executable (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = & .\dist\lustscript.exe hello.ah
+          if ($LASTEXITCODE -ne 0 -or ($out -join "`n").Trim() -ne 'Hello, World!') {
+            throw "Unexpected hello.ah output: $out"
+          }
+          & .\dist\lustscript.exe --quiet hello_world.ah
+          if ($LASTEXITCODE -ne 0) { throw "hello_world.ah failed with exit code $LASTEXITCODE" }
+          & .\dist\lustscript.exe | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "Built-in demo failed with exit code $LASTEXITCODE" }
+          New-Item -ItemType Directory -Force -Path release-dist | Out-Null
+          Copy-Item -Force ".\dist\${{ matrix.binary_name }}" ".\release-dist\${{ matrix.asset_name }}"
+
+      - name: Smoke test executable (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x "./dist/${{ matrix.binary_name }}"
+          out="$("./dist/${{ matrix.binary_name }}" hello.ah)"
+          if [ "$out" != "Hello, World!" ]; then
+            echo "Unexpected hello.ah output: $out" >&2
+            exit 1
+          fi
+          "./dist/${{ matrix.binary_name }}" --quiet hello_world.ah
+          "./dist/${{ matrix.binary_name }}" >/dev/null
+          mkdir -p release-dist
+          cp "./dist/${{ matrix.binary_name }}" "./release-dist/${{ matrix.asset_name }}"
+
+      - name: Upload built binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset_name }}
+          path: release-dist/${{ matrix.asset_name }}
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all built binaries
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Prepare checksums and release notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cp install.ps1 install.sh release-assets/
+          (
+            cd release-assets
+            LC_ALL=C sha256sum lustscript-* install.ps1 install.sh > SHA256SUMS.txt
+          )
+          cat release-assets/SHA256SUMS.txt
+
+          cat > release_notes.tmpl <<'EOF'
+          ## LustScript (`.ah`) __TAG__
+
+          Python 없이 바로 실행할 수 있는 멀티 플랫폼 단일 실행 파일 릴리즈입니다.
+          전역 설치 후 어느 폴더에서나 `lustscript` 또는 `ah` 명령으로 실행할 수 있습니다.
+
+          ### 빠른 전역 설치
+
+          **Windows (PowerShell)**
+          ```powershell
+          $env:LUSTSCRIPT_VERSION="__TAG__"; irm https://github.com/__REPO__/releases/download/__TAG__/install.ps1 | iex
+          ```
+
+          **macOS / Linux**
+          ```sh
+          curl -fsSL https://github.com/__REPO__/releases/download/__TAG__/install.sh | LUSTSCRIPT_VERSION="__TAG__" sh
+          ```
+
+          > 최신 버전을 자동으로 받으려면 `irm https://raw.githubusercontent.com/__REPO__/main/install.ps1 | iex` 또는 `curl -fsSL https://raw.githubusercontent.com/__REPO__/main/install.sh | sh`를 사용하세요.
+
+          ### 포함된 실행 파일
+
+          | 플랫폼 | 아키텍처 | 파일명 |
+          | --- | --- | --- |
+          | Windows | x64 (ARM64 에뮬레이션 호환) | `lustscript-windows-x64.exe` |
+          | Linux | x64 (x86_64) | `lustscript-linux-x64` |
+          | Linux | ARM64 (aarch64) | `lustscript-linux-arm64` |
+          | macOS | Apple Silicon (ARM64) | `lustscript-macos-arm64` |
+          | macOS | Intel (x64) | `lustscript-macos-x64` |
+
+          ### 참고 사항
+          - **Windows SmartScreen**: 코드 서명 인증서가 없는 오픈소스 바이너리이므로 첫 실행 시 경고가 표시될 수 있습니다. *추가 정보 → 실행*을 선택하거나 `SHA256SUMS.txt`로 무결성을 확인하세요.
+          - **macOS Gatekeeper**: `install.sh`가 자동으로 격리 속성(`com.apple.quarantine`)을 정리합니다. 수동으로 받은 경우 `xattr -d com.apple.quarantine ./lustscript-macos-*` 후 실행하세요.
+          EOF
+
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          text = Path("release_notes.tmpl").read_text(encoding="utf-8")
+          text = text.replace("__TAG__", os.environ["TAG"]).replace("__REPO__", os.environ["REPO"])
+          Path("release_notes.md").write_text(text, encoding="utf-8")
+          PY
+
+          AUTO_NOTES="$(gh api "repos/${REPO}/releases/generate-notes" -f tag_name="${TAG}" --jq '.body // ""' 2>/dev/null || true)"
+          if [ -n "$AUTO_NOTES" ]; then
+            printf '\n---\n\n%s\n' "$AUTO_NOTES" >> release_notes.md
+          fi
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          PRERELEASE_FLAG=()
+          if [[ "$TAG" == *-* ]]; then
+            PRERELEASE_FLAG+=(--prerelease)
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --title "LustScript $TAG" --notes-file release_notes.md
+          else
+            gh release create "$TAG" release-assets/* \
+              --title "LustScript $TAG" \
+              --notes-file release_notes.md \
+              "${PRERELEASE_FLAG[@]}"
+          fi

@@ -1,6 +1,6 @@
 # 07. 에러 · 경고 사전 & CLI/REPL 가이드
 
-LustScript의 25종 커스텀 예외 계층, 2종 런타임 경고, CLI 옵션과 대화형 REPL 사용법, 그리고 초보자가 자주 겪는 실수(Gotchas)를 정리했습니다.
+LustScript의 27종 커스텀 예외 계층(`LustError` · `LustSyntaxError` + `LustRuntimeError` 계열 25종), 2종 런타임 경고, CLI 옵션과 대화형 REPL 사용법, 그리고 초보자가 자주 겪는 실수(Gotchas)를 정리했습니다.
 
 ---
 

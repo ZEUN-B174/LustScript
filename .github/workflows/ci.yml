@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  python-tests:
+    name: Python Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Compile-check Python sources
+        run: python -m py_compile LustScript.py web/build.py web/runtime/web_runner.py
+
+      - name: Run unittest regression suite
+        run: python -m unittest discover -s tests -v
+
+      - name: Run demo and bundled examples
+        shell: bash
+        run: |
+          set -euo pipefail
+          python LustScript.py >/dev/null
+          out="$(python LustScript.py hello.ah)"
+          if [ "$out" != "Hello, World!" ]; then
+            echo "Unexpected hello.ah output: $out" >&2
+            exit 1
+          fi
+          python LustScript.py --quiet hello_world.ah >/dev/null
+
+  js-and-web-checks:
+    name: VS Code & Web Playground JS Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build static site and playground bundle
+        run: python web/build.py
+
+      - name: Syntax-check all JavaScript sources
+        run: |
+          node --check lustscript-vscode/languageData.js
+          node --check lustscript-vscode/analyzer.js
+          node --check lustscript-vscode/extension.js
+          node --check web/src/playground/monaco-lustscript.js
+          node --check web/src/playground/app.js
+          node --check web/src/playground/worker.js
+          node --check web/src/playground/coi-serviceworker.js
+          node --check web/src/docs/docs.js
+          node --check web/dist/playground/vendor/lustscript-lang.js
+
+      - name: Run JS analyzer & bundle regression tests
+        run: node tests/test_js_analyzer.js

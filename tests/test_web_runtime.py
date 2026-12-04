@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -194,6 +196,50 @@ class TestWebRuntime(unittest.TestCase):
         self.assertFalse(any(e["kind"] == "whisper" for e in events))
         self.assertEqual([e["text"] for e in events if e["kind"] == "moan"], ["visible"])
 
+    def test_output_channels_swallow_prompt_repl_reset_and_recursion(self) -> None:
+        code = (
+            'foreplay {\n'
+            '    moan("[whisper] user-msg")\n'
+            '    moan("[maid] user-maid")\n'
+            '    whisper("real-whisper")\n'
+            '    maid()\n'
+            '    moan(swallow(0))\n'
+            '} aftercare\n'
+        )
+        prompts: list[str] = []
+        events: list[dict] = []
+        with tempfile.TemporaryDirectory() as tmp:
+            rt = web_runner.WebRuntime(
+                workspace_root=tmp,
+                emit_fn=events.append,
+                swallow_fn=lambda p: (prompts.append(p) or "in"),
+                sleep_fn=lambda _s: None,
+                single_thread=True,
+            )
+            res = json.loads(rt.run_workspace(json.dumps({"main.ah": code}), "main.ah", True))
+            self.assertTrue(res["ok"], res.get("fullError"))
+            self.assertEqual(prompts, ["0"])
+            self.assertEqual(
+                [e["text"] for e in events if e["kind"] == "moan"],
+                ["[whisper] user-msg", "[maid] user-maid", "in"],
+            )
+            self.assertEqual([e["text"] for e in events if e["kind"] == "whisper"], ["real-whisper"])
+            self.assertEqual(len([e for e in events if e["kind"] == "maid"]), 1)
+
+            # REPL reset 및 깊은 중첩 표현식 OverstimulatedError 변환 확인
+            r1 = json.loads(rt.repl_eval("touch persist_v = 77"))
+            self.assertTrue(r1["ok"])
+            r_reset = json.loads(rt.repl_reset())
+            self.assertTrue(r_reset["ok"])
+            r_after = json.loads(rt.repl_eval("persist_v"))
+            self.assertFalse(r_after["ok"])
+            self.assertEqual(r_after["errorType"], "LustNameError")
+
+            deep_expr = "(" * 3000 + "1" + ")" * 3000
+            r_deep = json.loads(rt.repl_eval(deep_expr))
+            self.assertFalse(r_deep["ok"])
+            self.assertEqual(r_deep["errorType"], "OverstimulatedError")
+
     def test_async_promise_on_ruin_single_thread(self) -> None:
         code = (
             "crave position risky(flag) {\n"
@@ -227,127 +273,170 @@ class TestWebRuntime(unittest.TestCase):
 
 class TestWebBuild(unittest.TestCase):
     def test_static_site_build_outputs_and_links(self) -> None:
-        web_build.build_site()
-        dist = web_build.DIST_ROOT
-        expected = [
-            dist / ".nojekyll",
-            dist / "index.html",
-            dist / "search-index.json",
-            dist / "assets" / "velvet.css",
-            dist / "assets" / "docs.js",
-            dist / "assets" / "lustscript-dark.svg",
-            dist / "docs" / "01-basics.html",
-            dist / "docs" / "07-errors-and-repl.html",
-            dist / "playground" / "index.html",
-            dist / "playground" / "app.js",
-            dist / "playground" / "worker.js",
-            dist / "playground" / "coi-serviceworker.js",
-            dist / "playground" / "monaco-lustscript.js",
-            dist / "playground" / "examples.js",
-            dist / "playground" / "vendor" / "lustscript-lang.js",
-            dist / "playground" / "runtime" / "LustScript.py",
-            dist / "playground" / "runtime" / "web_runner.py",
-        ]
-        for path in expected:
-            self.assertTrue(path.is_file(), f"Missing build artifact: {path}")
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = web_build.build_site(out_dir=Path(tmp), quiet=True)
+            expected = [
+                dist / ".nojekyll",
+                dist / "index.html",
+                dist / "search-index.json",
+                dist / "assets" / "velvet.css",
+                dist / "assets" / "docs.js",
+                dist / "assets" / "lustscript-dark.svg",
+                dist / "docs" / "01-basics.html",
+                dist / "docs" / "07-errors-and-repl.html",
+                dist / "playground" / "index.html",
+                dist / "playground" / "app.js",
+                dist / "playground" / "worker.js",
+                dist / "playground" / "coi-serviceworker.js",
+                dist / "playground" / "monaco-lustscript.js",
+                dist / "playground" / "examples.js",
+                dist / "playground" / "vendor" / "lustscript-lang.js",
+                dist / "playground" / "runtime" / "LustScript.py",
+                dist / "playground" / "runtime" / "web_runner.py",
+            ]
+            for path in expected:
+                self.assertTrue(path.is_file(), f"Missing build artifact: {path}")
 
-        basics_html = (dist / "docs" / "01-basics.html").read_text(encoding="utf-8")
-        self.assertIn('data-action="run-code"', basics_html)
-        self.assertIn('class="tok-kw-struct"', basics_html)
-        self.assertIn('02-control-and-functions.html#6-예외-처리-beg--punish--soothe--spank', basics_html)
+            basics_html = (dist / "docs" / "01-basics.html").read_text(encoding="utf-8")
+            self.assertIn('data-action="run-code"', basics_html)
+            self.assertIn('class="tok-kw-struct"', basics_html)
+            self.assertIn('02-control-and-functions.html#6-예외-처리-beg--punish--soothe--spank', basics_html)
 
-        ctrl_html = (dist / "docs" / "02-control-and-functions.html").read_text(encoding="utf-8")
-        self.assertIn('id="6-예외-처리-beg--punish--soothe--spank"', ctrl_html)
+            ctrl_html = (dist / "docs" / "02-control-and-functions.html").read_text(encoding="utf-8")
+            self.assertIn('id="6-예외-처리-beg--punish--soothe--spank"', ctrl_html)
 
-        index_html = (dist / "index.html").read_text(encoding="utf-8")
-        self.assertIn("<code>`안녕 ${x}`</code>", index_html)
-        self.assertIn("><code>hello.ah</code></a>", index_html)
+            adv_html = (dist / "docs" / "05-advanced-runtime.html").read_text(encoding="utf-8")
+            self.assertIn('<span class="tok-method">partner</span>', adv_html)
+            self.assertIn('<span class="tok-type">Partner</span>', adv_html)
+            self.assertIn('<span class="tok-method">is_active</span>', adv_html)
+            self.assertIn('<span class="tok-type">TangledBondageError</span>', adv_html)
 
-        for html_file in dist.rglob("*.html"):
-            content = html_file.read_text(encoding="utf-8")
-            self.assertNotIn("\x00PH", content, f"Leaked placeholder in {html_file}")
+            index_html = (dist / "index.html").read_text(encoding="utf-8")
+            self.assertIn("<code>`안녕 ${x}`</code>", index_html)
+            self.assertIn("><code>hello.ah</code></a>", index_html)
 
-        search_items = json.loads((dist / "search-index.json").read_text(encoding="utf-8"))
-        self.assertGreater(len(search_items), 30)
+            for html_file in dist.rglob("*.html"):
+                content = html_file.read_text(encoding="utf-8")
+                self.assertNotIn("\x00PH", content, f"Leaked placeholder in {html_file}")
+
+            search_items = json.loads((dist / "search-index.json").read_text(encoding="utf-8"))
+            self.assertGreater(len(search_items), 30)
 
     def test_search_index_includes_full_body_content_and_valid_anchors(self) -> None:
-        web_build.build_site()
-        dist = web_build.DIST_ROOT
-        search_items = json.loads((dist / "search-index.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = web_build.build_site(out_dir=Path(tmp), quiet=True)
+            search_items = json.loads((dist / "search-index.json").read_text(encoding="utf-8"))
 
-        self.assertGreater(len(search_items), 50)
-        html_cache: dict[str, str] = {}
+            self.assertGreater(len(search_items), 50)
+            html_cache: dict[str, str] = {}
 
-        for item in search_items:
-            for key in ("title", "pageTitle", "sectionPath", "url", "level", "content"):
-                self.assertIn(key, item)
-            rel_path, sep, frag = item["url"].partition("#")
-            target = dist / rel_path
-            self.assertTrue(target.is_file(), f"Broken search URL target: {item['url']}")
-            if rel_path not in html_cache:
-                html_cache[rel_path] = target.read_text(encoding="utf-8")
-            if sep and frag:
-                self.assertIn(
-                    f'id="{frag}"',
-                    html_cache[rel_path],
-                    f"Missing anchor #{frag} in {rel_path}",
-                )
-            self.assertNotIn("▶ 실행", item["content"])
+            for item in search_items:
+                for key in ("title", "pageTitle", "sectionPath", "url", "level", "content"):
+                    self.assertIn(key, item)
+                rel_path, sep, frag = item["url"].partition("#")
+                target = dist / rel_path
+                self.assertTrue(target.is_file(), f"Broken search URL target: {item['url']}")
+                if rel_path not in html_cache:
+                    html_cache[rel_path] = target.read_text(encoding="utf-8")
+                if sep and frag:
+                    self.assertIn(
+                        f'id="{frag}"',
+                        html_cache[rel_path],
+                        f"Missing anchor #{frag} in {rel_path}",
+                    )
+                self.assertNotIn("▶ 실행", item["content"])
 
-        def urls_matching_body(term: str) -> list[str]:
-            low = term.lower()
-            return [
-                item["url"]
-                for item in search_items
-                if low in item["content"].lower()
-            ]
+            def urls_matching_body(term: str) -> list[str]:
+                low = term.lower()
+                return [
+                    item["url"]
+                    for item in search_items
+                    if low in item["content"].lower()
+                ]
 
-        self.assertTrue(
-            any(u.startswith("docs/07-errors-and-repl.html") for u in urls_matching_body("StickyLeakWarning"))
-        )
-        self.assertTrue(
-            any(u.startswith("docs/03-collections-and-strings.html") for u in urls_matching_body("slide_in"))
-        )
-        self.assertTrue(
-            any(u.startswith("docs/06-modules-and-stdlib.html") for u in urls_matching_body("GOLDEN_RATIO"))
-        )
-        self.assertTrue(
-            any(u.startswith("docs/03-collections-and-strings.html") for u in urls_matching_body("영구 잠금"))
-        )
-        self.assertTrue(
-            any(u.startswith("docs/07-errors-and-repl.html") for u in urls_matching_body("TangledBondageError"))
-        )
+            self.assertTrue(
+                any(u.startswith("docs/07-errors-and-repl.html") for u in urls_matching_body("StickyLeakWarning"))
+            )
+            self.assertTrue(
+                any(u.startswith("docs/03-collections-and-strings.html") for u in urls_matching_body("slide_in"))
+            )
+            self.assertTrue(
+                any(u.startswith("docs/06-modules-and-stdlib.html") for u in urls_matching_body("GOLDEN_RATIO"))
+            )
+            self.assertTrue(
+                any(u.startswith("docs/03-collections-and-strings.html") for u in urls_matching_body("영구 잠금"))
+            )
+            self.assertTrue(
+                any(u.startswith("docs/07-errors-and-repl.html") for u in urls_matching_body("TangledBondageError"))
+            )
 
     def test_playground_file_save_and_mobile_ui_artifacts(self) -> None:
-        web_build.build_site()
-        dist = web_build.DIST_ROOT
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = web_build.build_site(out_dir=Path(tmp), quiet=True)
 
-        index_html = (dist / "index.html").read_text(encoding="utf-8")
-        self.assertIn('id="search-status"', index_html)
-        self.assertIn('id="search-close"', index_html)
-        self.assertIn('class="header-pg-short"', index_html)
-        self.assertIn("GitHub 저장소", index_html)
+            index_html = (dist / "index.html").read_text(encoding="utf-8")
+            self.assertIn('id="search-status"', index_html)
+            self.assertIn('id="search-close"', index_html)
+            self.assertIn('class="header-pg-short"', index_html)
+            self.assertIn("GitHub 저장소", index_html)
 
-        velvet_css = (dist / "assets" / "velvet.css").read_text(encoding="utf-8")
-        self.assertIn("overflow-x: clip;", velvet_css)
-        self.assertIn(".search-item-snippet", velvet_css)
-        self.assertIn(".search-mark", velvet_css)
-        self.assertIn("@media (max-width: 640px)", velvet_css)
-        self.assertIn("100dvh", velvet_css)
+            velvet_css = (dist / "assets" / "velvet.css").read_text(encoding="utf-8")
+            self.assertIn("overflow-x: clip;", velvet_css)
+            self.assertIn(".search-item-snippet", velvet_css)
+            self.assertIn(".search-mark", velvet_css)
+            self.assertIn("@media (max-width: 640px)", velvet_css)
+            self.assertIn("100dvh", velvet_css)
 
-        pg_html = (dist / "playground" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('id="save-btn"', pg_html)
-        self.assertIn('id="mobile-view-tabs"', pg_html)
-        self.assertIn('data-mobile-view="editor"', pg_html)
-        self.assertIn('id="mobile-output-badge"', pg_html)
+            pg_html = (dist / "playground" / "index.html").read_text(encoding="utf-8")
+            self.assertIn('id="save-btn"', pg_html)
+            self.assertIn('id="mobile-view-tabs"', pg_html)
+            self.assertIn('data-mobile-view="editor"', pg_html)
+            self.assertIn('id="mobile-output-badge"', pg_html)
 
-        pg_app_js = (dist / "playground" / "app.js").read_text(encoding="utf-8")
-        for symbol in ("saveCurrentFile", "saveWorkspaceZip", "buildZipBlob", "setMobileView", "pointerdown"):
-            self.assertIn(symbol, pg_app_js)
+            pg_app_js = (dist / "playground" / "app.js").read_text(encoding="utf-8")
+            for symbol in ("saveCurrentFile", "saveWorkspaceZip", "buildZipBlob", "setMobileView", "pointerdown"):
+                self.assertIn(symbol, pg_app_js)
 
-        pg_css = (dist / "playground" / "playground.css").read_text(encoding="utf-8")
-        self.assertIn(".mobile-view-tabs", pg_css)
-        self.assertIn("@media (max-width: 768px)", pg_css)
+            pg_css = (dist / "playground" / "playground.css").read_text(encoding="utf-8")
+            self.assertIn(".mobile-view-tabs", pg_css)
+            self.assertIn("@media (max-width: 768px)", pg_css)
+
+            # Monaco <-> analyzer.js API 계약 정합성 회귀 검증
+            monaco_js = (dist / "playground" / "monaco-lustscript.js").read_text(encoding="utf-8")
+            self.assertIn("Lang.getCallContext(text, info, offset)", monaco_js)
+            self.assertNotIn("Lang.getCallContext(text, info.masked", monaco_js)
+            for stale in ("'Module:'", "'Role:'", "'RoleClass:'", "v.offset", "v.kind", "f.kind"):
+                self.assertNotIn(stale, monaco_js)
+            for expected_prefix in (
+                "'module:'",
+                "'role:'",
+                "'role-static:'",
+                "'master:'",
+                "v.start",
+                "v.isConst",
+                "f.isConst",
+                "Lang.ERROR_TYPES",
+            ):
+                self.assertIn(expected_prefix, monaco_js)
+
+            # LustScript.py 27종 예외 <-> languageData.js / 번들 동기화 검증
+            bundle_js = (dist / "playground" / "vendor" / "lustscript-lang.js").read_text(encoding="utf-8")
+            all_error_names = ["LustError", "LustSyntaxError", *LustScript.RUNTIME_ERROR_TYPES.keys()]
+            self.assertEqual(len(all_error_names), 27)
+            for err_name in all_error_names:
+                self.assertIn(f"{err_name}:", bundle_js, f"Missing {err_name} in languageData bundle")
+
+            # Node.js가 설치된 환경에서는 JS 분석기 스모크 테스트도 함께 실행
+            node_bin = shutil.which("node")
+            if node_bin is not None:
+                proc = subprocess.run(
+                    [node_bin, str(REPO_ROOT / "tests" / "test_js_analyzer.js")],
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                    check=False,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
         self.assertIn("@media (max-width: 640px)", pg_css)
         self.assertIn("touch-action: none;", pg_css)
 

@@ -162,6 +162,13 @@
       types: [
         'String', 'Number', 'Bool', 'Dry', 'List', 'Dict',
         'Position', 'Role', 'Contract', 'Promise', 'Module', 'Pointer', 'Cuffs', 'Partner', 'Orgy',
+        'LustError', 'LustSyntaxError', 'LustRuntimeError', 'LustNameError', 'LustTypeError',
+        'TabooKeyError', 'TooDeepError', 'OverstimulatedError', 'RangeLimitError',
+        'DryCollectionError', 'DryPullOutError', 'HardLimitError', 'ChastityViolationError',
+        'CollarViolationError', 'PrematureClimaxError', 'IgnoredSafewordException',
+        'BarebackSegfault', 'RawRequiredError', 'TangledBondageError', 'SpankError',
+        'BoundaryViolationError', 'ContractBreachError', 'DisobedienceError',
+        'RuinedPromiseError', 'ModuleInviteError', 'CircularInviteError', 'BlindfoldedError',
       ],
       magicMethods: ['init', 'moan_as'],
       knownMethods: [
@@ -375,6 +382,32 @@
           return { suggestions: items };
         }
 
+        // Runtime exception type completion inside punish (...)
+        if (
+          Lang.ERROR_TYPES &&
+          /\bpunish\s*\(\s*(?:[A-Za-z_][A-Za-z0-9_]*\s*,\s*)*[A-Za-z0-9_]*$/.test(linePrefix)
+        ) {
+          return {
+            suggestions: Object.values(Lang.ERROR_TYPES)
+              .filter((e) => e.catchable)
+              .map((e) => ({
+                label: e.label,
+                kind: monaco.languages.CompletionItemKind.Class,
+                detail: e.parent ? `${e.detail} (< ${e.parent})` : e.detail,
+                documentation: {
+                  value: buildDocMarkdown(
+                    e.parent ? `${e.label} < ${e.parent}` : e.label,
+                    e.detail,
+                    e.doc
+                  ),
+                },
+                insertText: e.label,
+                sortText: '0_' + e.label,
+                range,
+              })),
+          };
+        }
+
         // Member completion after '.'
         const dotMatch = linePrefix.match(/\.([A-Za-z0-9_]*)$/);
         if (dotMatch) {
@@ -405,40 +438,54 @@
             for (const m of Lang.METHODS_BY_TYPE[inferredType]) {
               pushMethod(m, '0_');
             }
-          } else if (inferredType && inferredType.startsWith('Module:')) {
-            const modPath = inferredType.slice('Module:'.length);
+          } else if (inferredType && inferredType.startsWith('module:')) {
+            const modPath = inferredType.slice('module:'.length);
             const stdMod = Lang.STDLIB[modPath];
             if (stdMod) {
               for (const m of stdMod.members) {
                 pushMethod(m, '0_');
               }
             }
-          } else if (inferredType && (inferredType.startsWith('Role:') || inferredType.startsWith('RoleClass:'))) {
-            const isClass = inferredType.startsWith('RoleClass:');
-            const roleName = inferredType.slice(isClass ? 'RoleClass:'.length : 'Role:'.length);
-            const members = Lang.getRoleMembers(info, roleName, {
-              staticOnly: isClass,
-              includeStatic: true,
-            });
+          } else if (
+            inferredType &&
+            (inferredType.startsWith('role:') ||
+              inferredType.startsWith('role-static:') ||
+              inferredType.startsWith('master:'))
+          ) {
+            const prefix = inferredType.slice(0, inferredType.indexOf(':'));
+            const roleName = inferredType.slice(prefix.length + 1);
+            const accessMode =
+              prefix === 'role-static'
+                ? 'static'
+                : prefix === 'master'
+                  ? 'master'
+                  : receiverExpr === 'self'
+                    ? 'self'
+                    : 'external';
+            const members = Lang.getRoleMembers(info, roleName, accessMode);
             for (const f of members.fields) {
               if (seen.has(f.name)) continue;
               seen.add(f.name);
+              const fieldKw = f.isConst ? 'chastity' : 'touch';
               suggestions.push({
                 label: f.name,
-                kind: monaco.languages.CompletionItemKind.Field,
-                detail: `${f.visibility}${f.isStatic ? ' freeuse' : ''} ${f.kind}`,
+                kind: f.isConst
+                  ? monaco.languages.CompletionItemKind.Constant
+                  : monaco.languages.CompletionItemKind.Field,
+                detail: `${f.visibility}${f.isStatic ? ' freeuse' : ''} ${fieldKw}${f.inferredType ? ': ' + f.inferredType : ''}`,
                 insertText: f.name,
                 sortText: '0_' + f.name,
                 range,
               });
             }
             for (const m of members.methods) {
-              if (m.name === 'init' || seen.has(m.name)) continue;
+              if (m.name === 'init' && accessMode !== 'master') continue;
+              if (seen.has(m.name)) continue;
               seen.add(m.name);
               suggestions.push({
                 label: m.name,
                 kind: monaco.languages.CompletionItemKind.Method,
-                detail: `${m.visibility}${m.isStatic ? ' freeuse' : ''} position ${m.name}(${(m.params || []).join(', ')})`,
+                detail: `${m.visibility}${m.isStatic ? ' freeuse' : ''}${m.isAsync ? ' crave' : ''} position ${m.name}(${(m.params || []).join(', ')})`,
                 insertText: m.name + '($0)',
                 insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
                 sortText: '0_' + m.name,
@@ -500,7 +547,7 @@
           });
         }
 
-        for (const r of info.roles.values()) {
+        for (const r of info.roles) {
           if (seen.has(r.name)) continue;
           seen.add(r.name);
           suggestions.push({
@@ -514,15 +561,15 @@
         }
 
         for (const v of info.variables) {
-          if (v.offset > offset || seen.has(v.name)) continue;
+          if (v.start > offset || offset < v.scopeStart || offset > v.scopeEnd || seen.has(v.name)) continue;
           seen.add(v.name);
+          const varKw = v.isConst ? 'chastity' : 'touch';
           suggestions.push({
             label: v.name,
-            kind:
-              v.kind === 'chastity'
-                ? monaco.languages.CompletionItemKind.Constant
-                : monaco.languages.CompletionItemKind.Variable,
-            detail: `${v.kind}${v.inferredType ? ': ' + v.inferredType : ''}`,
+            kind: v.isConst
+              ? monaco.languages.CompletionItemKind.Constant
+              : monaco.languages.CompletionItemKind.Variable,
+            detail: `${varKw}${v.inferredType ? ': ' + v.inferredType : ''}`,
             insertText: v.name,
             sortText: '0_' + v.name,
             range,
@@ -568,13 +615,45 @@
               };
             }
           }
-          if (inferredType && inferredType.startsWith('Module:')) {
-            const std = Lang.STDLIB[inferredType.slice('Module:'.length)];
+          if (inferredType && inferredType.startsWith('module:')) {
+            const std = Lang.STDLIB[inferredType.slice('module:'.length)];
             const match = std && std.members.find((m) => m.label === word);
             if (match) {
               return {
                 contents: [
                   { value: buildDocMarkdown(match.signature, match.detail, match.doc, match.example) },
+                ],
+              };
+            }
+          }
+          if (
+            inferredType &&
+            (inferredType.startsWith('role:') ||
+              inferredType.startsWith('role-static:') ||
+              inferredType.startsWith('master:'))
+          ) {
+            const prefix = inferredType.slice(0, inferredType.indexOf(':'));
+            const roleName = inferredType.slice(prefix.length + 1);
+            const accessMode =
+              prefix === 'role-static'
+                ? 'static'
+                : prefix === 'master'
+                  ? 'master'
+                  : receiverExpr === 'self'
+                    ? 'self'
+                    : 'external';
+            const members = Lang.getRoleMembers(info, roleName, accessMode);
+            const mMatch = members.methods.find((m) => m.name === word);
+            if (mMatch) {
+              const sig = `${mMatch.visibility}${mMatch.isStatic ? ' freeuse' : ''}${mMatch.isAsync ? ' crave' : ''} position ${mMatch.name}(${(mMatch.params || []).join(', ')})`;
+              return { contents: [{ value: buildDocMarkdown(sig, `${mMatch.declaredIn} 메서드`, '') }] };
+            }
+            const fMatch = members.fields.find((f) => f.name === word);
+            if (fMatch) {
+              const sig = `${fMatch.visibility}${fMatch.isStatic ? ' freeuse' : ''} ${fMatch.isConst ? 'chastity' : 'touch'} ${fMatch.name}`;
+              return {
+                contents: [
+                  { value: buildDocMarkdown(sig, `${fMatch.declaredIn} 필드${fMatch.inferredType ? ' (' + fMatch.inferredType + ')' : ''}`, '') },
                 ],
               };
             }
@@ -615,6 +694,13 @@
             contents: [{ value: buildDocMarkdown(t.label, t.detail, t.doc) }],
           };
         }
+        if (Lang.ERROR_TYPES && Lang.ERROR_TYPES[word]) {
+          const e = Lang.ERROR_TYPES[word];
+          const header = e.parent ? `${e.label} < ${e.parent}` : e.label;
+          return {
+            contents: [{ value: buildDocMarkdown(header, e.detail, e.doc) }],
+          };
+        }
         return null;
       },
     });
@@ -626,17 +712,68 @@
         const text = model.getValue();
         const offset = model.getOffsetAt(position);
         const info = getInfo(model);
-        const ctx = Lang.getCallContext(text, info.masked, offset, info);
+        const ctx = Lang.getCallContext(text, info, offset);
         if (!ctx) return null;
 
         let spec = null;
         if (!ctx.isMember && Lang.BUILTINS[ctx.calleeName]) {
           spec = Lang.BUILTINS[ctx.calleeName];
+        } else if (!ctx.isMember) {
+          const userFn = info.functions.find((f) => f.name === ctx.calleeName);
+          if (userFn) {
+            spec = {
+              signature: `${userFn.isAsync ? 'crave ' : ''}position ${userFn.name}(${(userFn.params || []).join(', ')})`,
+              detail: '사용자 정의 함수',
+              params: (userFn.params || []).map((p) => ({ label: p, doc: '' })),
+            };
+          } else if (info.rolesByName.has(ctx.calleeName)) {
+            const initM = Lang.findRoleInit(info, ctx.calleeName);
+            if (initM) {
+              spec = {
+                signature: `${ctx.calleeName}(${(initM.params || []).join(', ')})`,
+                detail: `${initM.declaredIn}.init 생성자`,
+                params: (initM.params || []).map((p) => ({ label: p, doc: '' })),
+              };
+            } else {
+              const autoParams = Lang.getAutoConstructorParams(info, ctx.calleeName);
+              spec = {
+                signature: `${ctx.calleeName}(${autoParams.map((p) => p.name).join(', ')})`,
+                detail: `${ctx.calleeName} 자동 생성자`,
+                params: autoParams.map((p) => ({ label: p.name, doc: `${p.declaredIn}.${p.name}` })),
+              };
+            }
+          }
         } else if (ctx.isMember && ctx.receiverType && Lang.METHODS_BY_TYPE[ctx.receiverType]) {
           spec = Lang.METHODS_BY_TYPE[ctx.receiverType].find((m) => m.label === ctx.calleeName);
-        } else if (ctx.isMember && ctx.receiverType && ctx.receiverType.startsWith('Module:')) {
-          const std = Lang.STDLIB[ctx.receiverType.slice('Module:'.length)];
+        } else if (ctx.isMember && ctx.receiverType && ctx.receiverType.startsWith('module:')) {
+          const std = Lang.STDLIB[ctx.receiverType.slice('module:'.length)];
           spec = std && std.members.find((m) => m.label === ctx.calleeName);
+        } else if (
+          ctx.isMember &&
+          ctx.receiverType &&
+          (ctx.receiverType.startsWith('role:') ||
+            ctx.receiverType.startsWith('role-static:') ||
+            ctx.receiverType.startsWith('master:'))
+        ) {
+          const prefix = ctx.receiverType.slice(0, ctx.receiverType.indexOf(':'));
+          const roleName = ctx.receiverType.slice(prefix.length + 1);
+          const accessMode =
+            prefix === 'role-static'
+              ? 'static'
+              : prefix === 'master'
+                ? 'master'
+                : ctx.receiverExpr === 'self'
+                  ? 'self'
+                  : 'external';
+          const members = Lang.getRoleMembers(info, roleName, accessMode);
+          const rm = members.methods.find((m) => m.name === ctx.calleeName);
+          if (rm) {
+            spec = {
+              signature: `${rm.visibility}${rm.isStatic ? ' freeuse' : ''}${rm.isAsync ? ' crave' : ''} position ${rm.name}(${(rm.params || []).join(', ')})`,
+              detail: `${rm.declaredIn} 메서드`,
+              params: (rm.params || []).map((p) => ({ label: p, doc: '' })),
+            };
+          }
         }
 
         if (!spec) return null;
@@ -880,6 +1017,7 @@
           onRunShortcut();
         } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
           e.preventDefault();
+          e.stopPropagation();
           onSaveShortcut();
         } else if (e.key === 'Tab') {
           e.preventDefault();

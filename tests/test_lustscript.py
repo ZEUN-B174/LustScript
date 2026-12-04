@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import contextlib
+import gc
 import io
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
+import unittest.mock
 from pathlib import Path
 from typing import Optional, Tuple
 
@@ -2089,6 +2093,494 @@ class TestV22Features(LustScriptTestCase):
         ]:
             with self.subTest(bad_code=bad_code):
                 self.assertLustRaises(ls.LustTypeError, bad_code)
+
+    def test_raw_python_exceptions_wrapped_and_dos_guards(self) -> None:
+        # 초대형 범위는 OverflowError 대신 RangeLimitError
+        self.assertLustRaises(
+            ls.RangeLimitError,
+            "foreplay { touch r = 0 edging (10 ** 30) } aftercare",
+        )
+        # 초대형 정수 실수 연산/문자열 변환/캐스트는 LustRuntimeError (raw Traceback 금지)
+        for code in [
+            "foreplay { touch x = (10 ** 400) / 2 } aftercare",
+            "foreplay { touch x = (10 ** 400) + 1.0 } aftercare",
+            "foreplay { touch x = (10 ** 5000) roleplay_as String } aftercare",
+            'foreplay { touch x = "9".pant(5000) roleplay_as Number } aftercare',
+            "foreplay { touch x = 10 ** 10 ** 8 } aftercare",
+            'foreplay { touch x = "a".pant(2000000000) } aftercare',
+        ]:
+            with self.subTest(code=code):
+                self.assertLustRaises(ls.LustRuntimeError, code)
+
+        # 5000자리 정수 리터럴은 LustSyntaxError
+        huge_lit = "9" * 5000
+        self.assertLustRaises(
+            ls.LustSyntaxError,
+            f"foreplay {{ touch x = {huge_lit} }} aftercare",
+        )
+
+        # 대형 인덱스 접근/추출은 TooDeepError, slip_in은 안전 클램프
+        self.assertLustRaises(
+            ls.TooDeepError,
+            "foreplay { touch a = [1, 2]; a.pull_out(10 ** 30) } aftercare",
+        )
+        self.assertLustRaises(
+            ls.TooDeepError,
+            "foreplay { touch a = [1, 2]; touch x = a[10 ** 30] } aftercare",
+        )
+        out, err, _ = self.run_lust(
+            """
+            foreplay {
+                touch a = [1, 2]
+                a.slip_in(10 ** 30, 99)
+                a.slip_in(-(10 ** 30), 0)
+                moan(a)
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        self.assertEqual(out.strip(), "[0, 1, 2, 99]")
+
+        # 복합 대입 RHS 중 컬렉션 변경 시 raw IndexError/부활 대신 Lust 예외
+        self.assertLustRaises(
+            ls.TooDeepError,
+            """
+            foreplay {
+                touch a = [10]
+                position nuke() { a.cleanse(); climax 5 }
+                a[0] += nuke()
+            } aftercare
+            """,
+        )
+        self.assertLustRaises(
+            ls.HardLimitError,
+            """
+            foreplay {
+                touch d = {"a": 10}
+                position nuke() { d.unfasten("a"); climax 5 }
+                d["a"] += nuke()
+            } aftercare
+            """,
+        )
+
+    def test_collar_reentrant_bypass_nan_keys_tame_and_lexer_edges(self) -> None:
+        # RHS / key_fn 내부에서 collar() 호출 시에도 잠금 우회 불가
+        out, err, _ = self.run_lust(
+            """
+            foreplay {
+                touch arr = [10]
+                position lock_arr() { arr.collar(); climax 5 }
+                touch c1 = soft
+                beg { arr[0] += lock_arr() } punish (CollarViolationError as e) { c1 = hard }
+
+                touch d = {"a": 10}
+                position lock_d() { d.collar(); climax 5 }
+                touch c2 = soft
+                beg { d["a"] += lock_d() } punish (CollarViolationError as e) { c2 = hard }
+
+                touch xs = [3, 1, 2]
+                touch c3 = soft
+                beg {
+                    xs.tame(one_night(x) -> {
+                        tease (not xs.is_collared()) { xs.collar() }
+                        climax x
+                    })
+                } punish (CollarViolationError as e) { c3 = hard }
+
+                moan(c1, arr, c2, d["a"], c3, xs)
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        self.assertEqual(out.strip(), "hard [10] hard 10 hard [3, 1, 2]")
+
+        # NaN 딕셔너리 키는 TabooKeyError
+        for code in [
+            'foreplay { touch n = "nan" roleplay_as Number; touch d = {n: 1} } aftercare',
+            'foreplay { touch n = "nan" roleplay_as Number; touch d = {}; d[n] = 1 } aftercare',
+            'foreplay { touch n = "nan" roleplay_as Number; touch d = {}; d.into(n) } aftercare',
+        ]:
+            with self.subTest(code=code):
+                self.assertLustRaises(ls.TabooKeyError, code)
+
+        # tame 길이 0·1 검증 및 고차 메서드 스냅샷 순회
+        for bad_tame in [
+            "foreplay { [hard].tame() } aftercare",
+            'foreplay { touch n = "nan" roleplay_as Number; [n].tame() } aftercare',
+            'foreplay { touch n = "nan" roleplay_as Number; [1].tame(one_night(x) -> n) } aftercare',
+            "foreplay { [].tame(123) } aftercare",
+        ]:
+            with self.subTest(bad_tame=bad_tame):
+                self.assertLustRaises(ls.LustTypeError, bad_tame)
+
+        out2, err2, _ = self.run_lust(
+            """
+            role Number {}
+            foreplay {
+                touch arr = [1, 2]
+                arr.stroke(one_night(x) -> { arr.slide_in(x * 10) })
+                moan(arr, Number() fits Number, 123 fits Number)
+            } aftercare
+            """
+        )
+        self.assertEqual(err2, "")
+        self.assertEqual(out2.strip(), "[1, 2, 10, 20] hard soft")
+
+        # 십진수 뒤 인접 식별자 차단
+        for bad_num in [
+            "foreplay { touch x = 0all_the_way 3 } aftercare",
+            "foreplay { touch x = 1fits Number } aftercare",
+            "foreplay { touch x = 10roleplay_as String } aftercare",
+        ]:
+            with self.subTest(bad_num=bad_num):
+                self.assertLustRaises(ls.LustSyntaxError, bad_num)
+
+        # count_brace_balance: 괄호/대괄호 및 미닫힘 일반 문자열 인식
+        self.assertGreater(ls.count_brace_balance('from "std/pleasure" invite (\n    PI,'), 0)
+        self.assertEqual(ls.count_brace_balance('from "std/pleasure" invite (\n    PI,\n)'), 0)
+        self.assertGreater(ls.count_brace_balance('touch s = "hello'), 0)
+        self.assertEqual(ls.count_brace_balance('touch s = "hello\nworld"'), 0)
+
+    def test_default_param_decorators_and_call_depth(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            @gag
+            position silent_def(x = moan("LEAK_SYNC")) {
+                climax "ok"
+            }
+
+            @gag
+            crave position silent_async_def(x = moan("LEAK_ASYNC")) {
+                climax "aok"
+            }
+
+            @blindfold
+            position blind_def(x = 1 / 0) {
+                climax x
+            }
+
+            @blindfold
+            crave position blind_async_def(x = 1 / 0) {
+                climax x
+            }
+
+            @blindfold
+            position blind_rec(a = 1, b = blind_rec()) {
+                climax a
+            }
+
+            position plain_rec(a = 1, b = plain_rec()) {
+                climax a
+            }
+
+            foreplay {
+                touch r1 = silent_def()
+                touch r2 = kneel silent_async_def()
+                touch b1 = soft
+                touch b2 = soft
+                touch b3 = soft
+                touch o1 = soft
+                beg { blind_def() } punish (BlindfoldedError as e) { b1 = hard }
+                beg { kneel blind_async_def() } punish (BlindfoldedError as e) { b2 = hard }
+                beg { blind_rec() } punish (BlindfoldedError as e) { b3 = hard }
+                beg { plain_rec() } punish (OverstimulatedError as e) { o1 = hard }
+                moan(r1, r2, b1, b2, b3, o1)
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        self.assertNotIn("LEAK_", out)
+        self.assertEqual(out.strip(), "ok aok hard hard hard hard")
+
+    def test_oop_intimate_override_three_level_locked_init_and_leash_static(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            contract Pingable {
+                exposed position ping()
+            }
+
+            dom role Base {
+                intimate touch power = 10
+                intimate position hook() { climax "base" }
+                exposed position run() { climax m"{self.hook()}:{self.power}" }
+                exposed position try_child_secret() { climax self.child_only }
+            }
+
+            role Child sub Base {
+                intimate touch power = 99
+                intimate touch child_only = "hidden"
+                obey intimate position hook() { climax "child" }
+            }
+
+            dom role Grand {
+                exposed position ping() { climax "Grand" }
+            }
+
+            dom role Mid sub Grand {
+                locked position ping() { climax "MidLocked" }
+                exposed position call_mid_locked() { climax self.ping() }
+            }
+
+            role Leaf sub Mid submits_to Pingable {
+                obey exposed position ping() { climax master.ping() + "+Leaf" }
+            }
+
+            role SecretBox {
+                freeuse touch count = 0
+                exposed touch label = ""
+                locked position init(lbl) {
+                    self.label = lbl
+                    SecretBox.count += 1
+                }
+                freeuse exposed position create(lbl) {
+                    climax SecretBox(lbl)
+                }
+            }
+
+            foreplay {
+                touch c = Child()
+                touch ext_blocked = soft
+                touch base_blocked = soft
+                beg { c.hook() } punish (BoundaryViolationError as e) { ext_blocked = hard }
+                beg { c.try_child_secret() } punish (BoundaryViolationError as e) { base_blocked = hard }
+
+                touch lf = Leaf()
+                touch mid_val = lf.call_mid_locked()
+                touch leaf_val = lf.ping()
+
+                touch ctor_blocked = soft
+                beg { SecretBox("no") } punish (BoundaryViolationError as e) { ctor_blocked = hard }
+                touch box = SecretBox.create("yes")
+                raw {
+                    touch p = leash(box.count)
+                    yank(p) = 42
+                }
+                moan(c.run(), ext_blocked, base_blocked)
+                moan(mid_val, leaf_val, ctor_blocked, box.label, SecretBox.count)
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        lines = out.strip().splitlines()
+        self.assertEqual(lines[0], "child:99 hard hard")
+        self.assertEqual(lines[1], "MidLocked Grand+Leaf hard yes 42")
+
+        # crave position init() 금지 및 obey locked 금지
+        self.assertLustRaises(
+            ls.LustTypeError,
+            "role BadInit { crave position init() {} }",
+        )
+        self.assertLustRaises(
+            ls.DisobedienceError,
+            """
+            dom role P { exposed position greet() {} }
+            role C sub P { obey locked position greet() {} }
+            """,
+        )
+
+    def test_concurrency_orgy_static_dict_safety_promise_then_module_lock_and_daemon(self) -> None:
+        # 1) orgy.dispatch(StaticMethodRef) + 2) LustDict 동시성 + 3) orgy(1) 내부 .then() + 70개 체이닝 + 4) moan_as TLS 복원
+        out, err, _ = self.run_lust(
+            """
+            role Worker {
+                freeuse exposed position double(x) { climax x * 2 }
+            }
+
+            role SelfFmt {
+                exposed touch pool
+                exposed position moan_as() {
+                    touch j = self.pool.dispatch(one_night() -> "ok")
+                    kneel j
+                    climax m"fmt({self})"
+                }
+            }
+
+            crave position quick(x) { climax x + 1 }
+
+            foreplay {
+                // StaticMethodRef dispatch
+                touch p_static = orgy(1)
+                p_static.dispatch(Worker.double, 21)
+                touch static_res = p_static.finish()
+
+                // orgy(1) worker 내부에서 child.then() 대기 -> 데드락 없음
+                touch p_nested = orgy(1)
+                touch outer = p_nested.dispatch(one_night() -> {
+                    touch inner = p_nested.dispatch(one_night() -> 10)
+                    touch ch = inner.then(one_night(v) -> v * 3)
+                    climax kneel ch
+                })
+                touch nested_res = p_nested.finish()
+
+                // 70개 .then() 부착 후 작업 내부에서 crave 대기 -> 공용 풀 고갈 데드락 없음
+                touch p_fan = orgy(1)
+                touch root_job = p_fan.dispatch(one_night() -> {
+                    refractory(20)
+                    climax kneel quick(41)
+                })
+                touch chains = []
+                caress i in 0 edging 70 {
+                    chains.slide_in(root_job.then(one_night(v) -> v + i))
+                }
+                touch fan_vals = kneel chains
+                p_fan.finish()
+
+                // LustDict 동시 수정 + 문자열화 -> raw RuntimeError 없음
+                touch shared = {}
+                touch mutator = partner("Mut", one_night() -> {
+                    caress i in 0 edging 200 {
+                        shared[m"k{i}"] = i
+                        shared.unfasten(m"k{i}")
+                    }
+                    climax "done"
+                })
+                caress j in 0 edging 100 {
+                    touch s = shared roleplay_as String
+                }
+                touch mut_res = mutator.finish()
+
+                // orgy(1) 인라인 실행 시 moan_as formatting_ids 복원
+                touch p_fmt = orgy(1)
+                touch sf = SelfFmt(p_fmt)
+                touch fmt_str = p_fmt.dispatch(one_night() -> sf roleplay_as String)
+                touch fmt_out = p_fmt.finish()
+
+                moan(static_res, nested_res, fan_vals.depth(), fan_vals[69], mut_res, fmt_out)
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        self.assertEqual(out.strip(), "[42] [30, 10] 70 111 done [fmt(<SelfFmt instance>), ok]")
+
+        # 모듈 본문 내 partner가 invite 호출 + 라이브 셀 export + 예약어 모듈명 차단
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            (tmp_dir / "conc_mod.ah").write_text(
+                'touch count = 0\n'
+                'position inc() { count += 1 }\n'
+                'touch p = partner("ModP", one_night() -> {\n'
+                '    invite "std/pleasure"\n'
+                '    climax pleasure.bare(-7)\n'
+                '})\n'
+                'touch boot_val = kneel p\n',
+                encoding="utf-8",
+            )
+            (tmp_dir / "raw.ah").write_text("touch x = 1\n", encoding="utf-8")
+            main_ah = tmp_dir / "main.ah"
+            main_ah.write_text(
+                'invite "conc_mod"\n'
+                'foreplay {\n'
+                '    conc_mod.inc()\n'
+                '    conc_mod.inc()\n'
+                '    touch kw_blocked = soft\n'
+                '    beg { invite "raw" } punish (ModuleInviteError as e) { kw_blocked = hard }\n'
+                '    moan(conc_mod.boot_val, conc_mod.count, kw_blocked)\n'
+                '} aftercare\n',
+                encoding="utf-8",
+            )
+            interp = ls.Interpreter(debug=False)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                interp.run(main_ah.read_text(encoding="utf-8"), file_path=main_ah)
+            self.assertEqual(buf.getvalue().strip(), "7 2 hard")
+
+        # swallow(0) / swallow(soft) 및 moan_as()에서 moan() 호출하는 객체 전달 시 데드락 없음
+        prompts_seen: list[str] = []
+
+        def fake_input(p: str = "") -> str:
+            prompts_seen.append(p)
+            return "ok"
+
+        with unittest.mock.patch("builtins.input", side_effect=fake_input):
+            out3, err3, _ = self.run_lust(
+                """
+                role LoudPrompt {
+                    exposed position moan_as() {
+                        moan("inside-moan-as")
+                        climax "PROMPT>"
+                    }
+                }
+                foreplay {
+                    swallow(0)
+                    swallow(soft)
+                    swallow(LoudPrompt())
+                } aftercare
+                """
+            )
+        self.assertEqual(err3, "")
+        self.assertEqual(out3.strip(), "inside-moan-as")
+        self.assertEqual(prompts_seen, ["0", "soft", "PROMPT>"])
+
+        # 미대기 crave 작업이 있어도 데몬 풀 덕분에 프로세스가 즉시 종료됨
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "bg.ah"
+            script.write_text(
+                "crave position slow() { refractory(10000); climax 1 }\n"
+                "foreplay { slow(); moan('exit-now') } aftercare\n",
+                encoding="utf-8",
+            )
+            proc = subprocess.run(
+                [sys.executable, str(ROOT_DIR / "LustScript.py"), str(script)],
+                capture_output=True,
+                text=True,
+                timeout=4,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout.strip(), "exit-now")
+
+        # --quiet --repl 모드에서 whisper 숨김 확인
+        proc_repl = subprocess.run(
+            [sys.executable, str(ROOT_DIR / "LustScript.py"), "--quiet", "--repl"],
+            input='whisper("hidden")\nmoan("shown")\nexit\n',
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        self.assertEqual(proc_repl.returncode, 0, proc_repl.stderr)
+        self.assertNotIn("hidden", proc_repl.stdout)
+        self.assertIn("shown", proc_repl.stdout)
+
+    def test_builtin_error_clean_messages_early_climax_aftercare_and_abandoned_orgy_gc(self) -> None:
+        # 내장 메서드 인자 개수 오류 시 파이썬 내부명(str.upper, <lambda>) 미노출
+        with self.assertRaises(ls.LustTypeError) as ctx1:
+            self.run_lust('foreplay { "abc".scream(1) } aftercare')
+        self.assertIn("String.scream()", str(ctx1.exception))
+        self.assertNotIn("str.upper", str(ctx1.exception))
+
+        with self.assertRaises(ls.LustTypeError) as ctx2:
+            self.run_lust("foreplay { [1].depth(1) } aftercare")
+        self.assertIn("List.depth()", str(ctx2.exception))
+        self.assertNotIn("<lambda>", str(ctx2.exception))
+
+        # 함수 안 foreplay { climax ... }에서 aftercare 누락 시에도 NoAftercareWarning 출력
+        out, err, _ = self.run_lust(
+            """
+            position early_exit() {
+                foreplay {
+                    climax 7
+                }
+            }
+            foreplay {
+                moan(early_exit())
+            } aftercare
+            """
+        )
+        self.assertEqual(out.strip(), "7")
+        self.assertIn("NoAftercareWarning", err)
+
+        # finish() 없이 버려진 orgy 풀은 GC 시 weakref.finalize로 워커 스레드 종료
+        interp = ls.Interpreter(debug=False)
+        pool = ls.LustOrgy(["GcPartnerA", "GcPartnerB"], interp)
+        threads = list(pool._threads)
+        self.assertTrue(all(t.is_alive() for t in threads))
+        del pool
+        gc.collect()
+        deadline = time.monotonic() + 2.0
+        while any(t.is_alive() for t in threads) and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertFalse(any(t.is_alive() for t in threads))
 
 
 if __name__ == "__main__":

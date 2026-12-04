@@ -244,22 +244,21 @@ class WebInterpreter(LustScript.Interpreter):
             return True
         return super()._in_async_pool_thread()
 
+    def _track_promise(self, promise: LustScript.LustPromise) -> None:
+        if promise not in self._tracked_promises:
+            self._tracked_promises.append(promise)
+
     def _submit_async(self, fn: Callable[[], None]) -> concurrent.futures.Future[Any]:
         owner = getattr(fn, "__self__", None)
         if isinstance(owner, LustScript.LustPromise):
-            self._tracked_promises.append(owner)
+            self._track_promise(owner)
         if self._single_thread:
             return concurrent.futures.Future()
         return super()._submit_async(fn)
 
     def _emit_stdout(self, text: str) -> None:
         with self._io_lock:
-            if text.startswith("[whisper] "):
-                self._emit_event({"kind": "whisper", "text": text[len("[whisper] "):]})
-            elif text.startswith("[maid] "):
-                self._emit_event({"kind": "maid", "text": text[len("[maid] "):]})
-            else:
-                self._emit_event({"kind": "moan", "text": text})
+            self._emit_event({"kind": "moan", "text": text})
 
     def _emit_warning(self, name: str, message: str) -> None:
         with self._io_lock:
@@ -273,8 +272,23 @@ class WebInterpreter(LustScript.Interpreter):
             with self._io_lock:
                 self._emit_event({"kind": "whimper", "text": msg})
 
+        def web_whisper(*args: Any) -> None:
+            if not self.debug:
+                return
+            msg = " ".join(LustScript.format_lust_value(a) for a in args)
+            with self._io_lock:
+                self._emit_event({"kind": "whisper", "text": msg})
+
+        def web_maid() -> int:
+            cleaned = self.heap.sweep_all()
+            with self._io_lock:
+                self._emit_event(
+                    {"kind": "maid", "text": f"백그라운드 정리 완료: 미해제 메모리 {cleaned}개 회수됨."}
+                )
+            return cleaned
+
         def web_swallow(prompt: Any = "") -> str:
-            prompt_text = LustScript.format_lust_value(prompt) if prompt else ""
+            prompt_text = "" if prompt is None else LustScript.format_lust_value(prompt)
             if self._swallow_fn is None:
                 raise LustScript.LustRuntimeError(
                     "현재 환경에서는 대화형 swallow() 입력 브리지가 연결되어 있지 않습니다."
@@ -305,6 +319,8 @@ class WebInterpreter(LustScript.Interpreter):
 
         overrides = {
             "whimper": web_whimper,
+            "whisper": web_whisper,
+            "maid": web_maid,
             "swallow": web_swallow,
             "refractory": web_refractory,
             "partner": web_partner,
@@ -423,6 +439,17 @@ class WebRuntime:
         result: Dict[str, Any] = {"ok": True}
         try:
             interp.run(source, check_leaks=True, file_path=entry_path)
+        except RecursionError:
+            err = LustScript.OverstimulatedError("호출 또는 표현식 중첩 깊이가 한도를 초과했습니다.")
+            result = {
+                "ok": False,
+                "needsMore": False,
+                "errorType": err.__class__.__name__,
+                "line": err.line,
+                "message": err.raw_message,
+                "fullError": str(err),
+            }
+            self.emit_fn({"kind": "error", "errorType": err.__class__.__name__, "line": err.line, "message": err.raw_message, "text": str(err)})
         except LustScript.LustError as err:
             result = {
                 "ok": False,
@@ -557,6 +584,17 @@ class WebRuntime:
             err = LustScript.LustRuntimeError(
                 "'safeword'/'deeper'는 반복문(thrust/caress) 내부에서만 사용할 수 있습니다."
             )
+            result = {
+                "ok": False,
+                "needsMore": False,
+                "errorType": err.__class__.__name__,
+                "line": err.line,
+                "message": err.raw_message,
+                "fullError": str(err),
+            }
+            self.emit_fn({"kind": "error", "errorType": err.__class__.__name__, "line": err.line, "message": err.raw_message, "text": str(err)})
+        except RecursionError:
+            err = LustScript.OverstimulatedError("호출 또는 표현식 중첩 깊이가 한도를 초과했습니다.")
             result = {
                 "ok": False,
                 "needsMore": False,

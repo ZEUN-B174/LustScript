@@ -209,13 +209,18 @@ case ":${PATH:-}:" in
         ;;
 esac
 
+escape_dq() {
+    printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\$/\\$/g; s/`/\\`/g'
+}
+
 PROFILE_UPDATED=""
 if [ "$PATH_CONFIGURED" -eq 0 ] && [ "$NO_PATH" != "1" ] && [ "$NO_PATH" != "true" ] && [ "$NO_PATH" != "yes" ]; then
     SHELL_NAME="$(basename "${SHELL:-sh}")"
+    SAFE_INSTALL_DIR="$(escape_dq "$INSTALL_DIR")"
     case "$SHELL_NAME" in
         zsh)
             PROFILE_FILE="$HOME/.zshrc"
-            EXPORT_LINE="export PATH=\"$INSTALL_DIR:\$PATH\" # LustScript"
+            EXPORT_LINE="export PATH=\"$SAFE_INSTALL_DIR:\$PATH\" # LustScript"
             ;;
         bash)
             if [ "$(uname -s)" = "Darwin" ] && [ ! -f "$HOME/.bashrc" ]; then
@@ -223,16 +228,16 @@ if [ "$PATH_CONFIGURED" -eq 0 ] && [ "$NO_PATH" != "1" ] && [ "$NO_PATH" != "tru
             else
                 PROFILE_FILE="$HOME/.bashrc"
             fi
-            EXPORT_LINE="export PATH=\"$INSTALL_DIR:\$PATH\" # LustScript"
+            EXPORT_LINE="export PATH=\"$SAFE_INSTALL_DIR:\$PATH\" # LustScript"
             ;;
         fish)
             PROFILE_FILE="$HOME/.config/fish/config.fish"
             mkdir -p "$(dirname "$PROFILE_FILE")"
-            EXPORT_LINE="fish_add_path \"$INSTALL_DIR\" # LustScript"
+            EXPORT_LINE="fish_add_path \"$SAFE_INSTALL_DIR\" # LustScript"
             ;;
         *)
             PROFILE_FILE="$HOME/.profile"
-            EXPORT_LINE="export PATH=\"$INSTALL_DIR:\$PATH\" # LustScript"
+            EXPORT_LINE="export PATH=\"$SAFE_INSTALL_DIR:\$PATH\" # LustScript"
             ;;
     esac
 

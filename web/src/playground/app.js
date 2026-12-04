@@ -636,9 +636,9 @@
     hideStdinBar();
 
     appendLogEvent(
-      consoleOutput,
+      activeRunMode === 'repl' ? replOutput : consoleOutput,
       { kind: 'stdin_echo', prompt: promptText + ' ', text },
-      true
+      activeRunMode === 'console'
     );
 
     const bytes = textEncoder.encode(text);
@@ -712,11 +712,16 @@
     isRunning = true;
     activeRunMode = 'repl';
     setRuntimeUiState('running', 'REPL 평가 중...');
+    const stdinLines = prestdinTextarea.value
+      ? prestdinTextarea.value.replace(/\r\n/g, '\n').split('\n')
+      : [];
+
     worker.postMessage({
       type: 'repl_eval',
       line,
       debug: !quietToggle.checked,
       files,
+      stdinLines,
     });
   });
 

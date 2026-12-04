@@ -77,13 +77,8 @@ function maskCode(text) {
         idx++;
         break;
       }
-      if (c === '\n' || c === '\r') {
-        chars[idx] = c;
-        idx++;
-        break;
-      }
       rawContent += c;
-      chars[idx] = ' ';
+      chars[idx] = c === '\n' || c === '\r' ? c : ' ';
       idx++;
     }
     stringRanges.push({ start, end: idx, quote, content: rawContent });
@@ -157,6 +152,33 @@ function maskCode(text) {
           const ic = text[idx];
           const inxt = text[idx + 1];
           const prev = idx > 0 ? text[idx - 1] : '';
+          if (ic === '/' && inxt === '*') {
+            const cStart = idx;
+            chars[idx] = ' ';
+            chars[idx + 1] = ' ';
+            idx += 2;
+            while (idx < text.length) {
+              if (text[idx] === '*' && text[idx + 1] === '/') {
+                chars[idx] = ' ';
+                chars[idx + 1] = ' ';
+                idx += 2;
+                break;
+              }
+              chars[idx] = text[idx] === '\n' || text[idx] === '\r' ? text[idx] : ' ';
+              idx++;
+            }
+            commentRanges.push({ start: cStart, end: idx });
+            continue;
+          }
+          if (ic === '/' && inxt === '/') {
+            const cStart = idx;
+            while (idx < text.length && text[idx] !== '\n' && text[idx] !== '\r') {
+              chars[idx] = ' ';
+              idx++;
+            }
+            commentRanges.push({ start: cStart, end: idx });
+            continue;
+          }
           if (ic === 'm' && (inxt === '"' || inxt === "'") && !/[A-Za-z0-9_]/.test(prev)) {
             idx = scanMoanString(idx, activeOuter);
             continue;
@@ -1059,7 +1081,11 @@ function analyzeDocument(text) {
         name: bindName,
         isConst: true,
         hasInit: true,
-        inferredType: stdMember && stdMember.returnType ? stdMember.returnType : null,
+        inferredType: stdMember
+          ? stdMember.isProperty
+            ? stdMember.returnType || null
+            : 'Position'
+          : null,
         initExpr: `from "${modulePath}" invite ${origName}`,
         start: bindOffset,
         end: bindOffset + bindName.length,
@@ -1613,18 +1639,28 @@ function collectDiagnostics(docInfo) {
   }
 
   // D. RawRequiredError: leash / yank / stretch / drain outside raw { ... }
+  const callableBodies = [
+    ...functions.filter((f) => f.bodyStart !== null).map((f) => ({ start: f.bodyStart, end: f.bodyEnd })),
+    ...roles.flatMap((r) =>
+      r.methods.filter((mt) => mt.bodyStart !== null).map((mt) => ({ start: mt.bodyStart, end: mt.bodyEnd }))
+    ),
+    ...lambdaBodyBlocks,
+  ];
   const rawOnlyRe = /(?<![.\w])(leash|yank|stretch|drain)[ \t]*\(/g;
   while ((m = rawOnlyRe.exec(masked)) !== null) {
     const name = m[1];
     const before = masked.slice(Math.max(0, m.index - 20), m.index);
     if (/\bposition\s+$/.test(before)) continue;
     if (!isInsideRawBlock(rawBlocks, m.index)) {
+      const insideCallable = callableBodies.some((c) => c.start < m.index && m.index < c.end);
       diagnostics.push({
         code: 'raw-required',
-        severity: 'error',
+        severity: insideCallable ? 'warning' : 'error',
         start: m.index,
         end: m.index + name.length,
-        message: `RawRequiredError: ${name}()는 반드시 raw { ... } 블록 안에서만 호출할 수 있습니다.`,
+        message: insideCallable
+          ? `RawRequiredError 주의: ${name}()는 raw { ... } 동적 스코프 안에서 호출되어야 합니다 (호출 측이 raw 블록이라면 정상 동작).`
+          : `RawRequiredError: ${name}()는 반드시 raw { ... } 블록 안에서만 호출할 수 있습니다.`,
       });
     }
   }

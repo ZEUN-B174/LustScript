@@ -401,6 +401,10 @@
         {
           "name": "support.type.primitive.lustscript",
           "match": "\\b(String|Number|Bool|Dry|List|Dict|Position|Role|Contract|Promise|Module|Pointer|Cuffs|Partner|Orgy)\\b"
+        },
+        {
+          "name": "support.type.exception.lustscript",
+          "match": "\\b(LustError|LustSyntaxError|LustRuntimeError|LustNameError|LustTypeError|TabooKeyError|TooDeepError|OverstimulatedError|RangeLimitError|DryCollectionError|DryPullOutError|HardLimitError|ChastityViolationError|CollarViolationError|PrematureClimaxError|IgnoredSafewordException|BarebackSegfault|RawRequiredError|TangledBondageError|SpankError|BoundaryViolationError|ContractBreachError|DisobedienceError|RuinedPromiseError|ModuleInviteError|CircularInviteError|BlindfoldedError)\\b"
         }
       ]
     },

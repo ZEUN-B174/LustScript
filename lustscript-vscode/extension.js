@@ -9,6 +9,7 @@ const {
   SPECIAL_METHODS,
   CAST_TYPES,
   FITS_TYPES,
+  ERROR_TYPES,
   DECORATORS,
   BUILTINS,
   METHODS_BY_TYPE,
@@ -296,6 +297,24 @@ function createCompletionProvider() {
             items.push(item);
           }
           return items;
+        }
+
+        // 3c. Runtime exception type completion inside `punish (ErrType1, ...)`
+        if (/\bpunish\s*\(\s*(?:[A-Za-z_][A-Za-z0-9_]*\s*,\s*)*[A-Za-z0-9_]*$/.test(beforeCursor)) {
+          return Object.values(ERROR_TYPES)
+            .filter((e) => e.catchable)
+            .map((e) => {
+              const item = new vscode.CompletionItem(e.label, vscode.CompletionItemKind.Class);
+              item.detail = e.parent ? `${e.detail} (< ${e.parent})` : e.detail;
+              item.documentation = buildMarkdownDoc(
+                e.parent ? `${e.label} < ${e.parent}` : e.label,
+                e.detail,
+                e.doc,
+                `beg {\n    ...\n} punish (${e.label} as err) {\n    whimper(err)\n}`
+              );
+              item.sortText = `0_${e.label}`;
+              return item;
+            });
         }
 
         // 4. Member completion after '.'
@@ -765,6 +784,15 @@ function createHoverProvider() {
         const ct = FITS_TYPES[word];
         return new vscode.Hover(buildMarkdownDoc(ct.label, ct.detail, ct.doc), wordRange);
       }
+      if (ERROR_TYPES[word]) {
+        const et = ERROR_TYPES[word];
+        const header = et.parent ? `${et.label} < ${et.parent}` : et.label;
+        const catchNote = et.catchable ? '\n\n`punish (' + et.label + ' as err)`로 포착 가능' : '';
+        return new vscode.Hover(
+          buildMarkdownDoc(header, et.detail, et.doc + catchNote),
+          wordRange
+        );
+      }
 
       // 6. User-defined symbols in current file (imports, roles, contracts, functions, variables)
       const imp = docInfo.imports.find((im) => im.alias === word);
@@ -1181,7 +1209,6 @@ function createDocumentSymbolProvider() {
         const sym = new vscode.DocumentSymbol(r.name, detail, vscode.SymbolKind.Class, range, selRange);
 
         for (const f of r.fields) {
-          if (f.isDynamic) continue;
           const fRange = toVscodeRange(lineIndex, f.declStart, f.declEnd);
           const fSel = toVscodeRange(lineIndex, f.start, f.end);
           sym.children.push(

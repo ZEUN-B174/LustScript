@@ -141,11 +141,18 @@ _CONSTANTS = frozenset({"hard", "soft", "dry"})
 _SELF_VARS = frozenset({"self", "master"})
 _IO_BUILTINS = frozenset({"moan", "whimper", "whisper", "swallow", "refractory", "taste"})
 _MEM_BUILTINS = frozenset({"leash", "yank", "stretch", "drain", "maid"})
-_CONC_BUILTINS = frozenset({"cuffs", "orgy"})
+_CONC_BUILTINS = frozenset({"cuffs", "partner", "orgy"})
 _TYPES = frozenset(
     {
         "String", "Number", "Bool", "Dry", "List", "Dict",
-        "Position", "Role", "Contract", "Promise", "Module", "Pointer", "Cuffs", "Orgy",
+        "Position", "Role", "Contract", "Promise", "Module", "Pointer", "Cuffs", "Partner", "Orgy",
+        "LustError", "LustSyntaxError", "LustRuntimeError", "LustNameError", "LustTypeError",
+        "TabooKeyError", "TooDeepError", "OverstimulatedError", "RangeLimitError",
+        "DryCollectionError", "DryPullOutError", "HardLimitError", "ChastityViolationError",
+        "CollarViolationError", "PrematureClimaxError", "IgnoredSafewordException",
+        "BarebackSegfault", "RawRequiredError", "TangledBondageError", "SpankError",
+        "BoundaryViolationError", "ContractBreachError", "DisobedienceError",
+        "RuinedPromiseError", "ModuleInviteError", "CircularInviteError", "BlindfoldedError",
     }
 )
 _MAGIC = frozenset({"init", "moan_as"})
@@ -157,7 +164,7 @@ _METHODS = frozenset(
         "unfasten", "claim", "kinks", "desires", "pairs", "into", "peek",
         "entangle", "confess", "scream", "purr", "undress", "tear", "swap",
         "hides", "leads_with", "trails_with", "muffle", "pant",
-        "is_aching", "is_satisfied", "is_ruined", "then", "on_ruin",
+        "is_aching", "is_active", "is_satisfied", "is_ruined", "then", "on_ruin",
         "tie_up", "untie", "dispatch", "finish",
     }
 )
@@ -775,7 +782,7 @@ def render_doc_page(
           </div>
           <div class="hero-chips">
             <span class="hero-chip"><strong>51</strong>개 전용 예약어</span>
-            <span class="hero-chip"><strong>25</strong>종 커스텀 예외</span>
+            <span class="hero-chip"><strong>27</strong>종 커스텀 예외</span>
             <span class="hero-chip"><strong>OOP · async · raw 힙 · invite</strong></span>
             <span class="hero-chip"><strong>서버 0대</strong> · 브라우저 WASM 실행</span>
           </div>
@@ -1175,41 +1182,42 @@ def extract_search_entries(
     return parser.finish()
 
 
-def build_site() -> None:
-    if DIST_ROOT.exists():
-        shutil.rmtree(DIST_ROOT)
-    (DIST_ROOT / "assets").mkdir(parents=True, exist_ok=True)
-    (DIST_ROOT / "docs").mkdir(parents=True, exist_ok=True)
-    (DIST_ROOT / "playground" / "runtime").mkdir(parents=True, exist_ok=True)
-    (DIST_ROOT / "playground" / "vendor").mkdir(parents=True, exist_ok=True)
+def build_site(out_dir: Optional[Path] = None, *, quiet: bool = False) -> Path:
+    dist_root = Path(out_dir) if out_dir is not None else DIST_ROOT
+    if dist_root.exists():
+        shutil.rmtree(dist_root)
+    (dist_root / "assets").mkdir(parents=True, exist_ok=True)
+    (dist_root / "docs").mkdir(parents=True, exist_ok=True)
+    (dist_root / "playground" / "runtime").mkdir(parents=True, exist_ok=True)
+    (dist_root / "playground" / "vendor").mkdir(parents=True, exist_ok=True)
 
     # Ensure GitHub Pages serves dotfiles / raw files without Jekyll interference
-    (DIST_ROOT / ".nojekyll").write_text("", encoding="utf-8")
+    (dist_root / ".nojekyll").write_text("", encoding="utf-8")
 
     # Copy shared assets
-    shutil.copy2(SRC_ROOT / "styles" / "velvet.css", DIST_ROOT / "assets" / "velvet.css")
-    shutil.copy2(SRC_ROOT / "docs" / "docs.js", DIST_ROOT / "assets" / "docs.js")
+    shutil.copy2(SRC_ROOT / "styles" / "velvet.css", dist_root / "assets" / "velvet.css")
+    shutil.copy2(SRC_ROOT / "docs" / "docs.js", dist_root / "assets" / "docs.js")
     shutil.copy2(
         REPO_ROOT / "lustscript-vscode" / "icons" / "lustscript-dark.svg",
-        DIST_ROOT / "assets" / "lustscript-dark.svg",
+        dist_root / "assets" / "lustscript-dark.svg",
     )
 
     # Copy playground frontend + runtime Python files
     for src_file in (SRC_ROOT / "playground").iterdir():
         if src_file.is_file():
-            shutil.copy2(src_file, DIST_ROOT / "playground" / src_file.name)
+            shutil.copy2(src_file, dist_root / "playground" / src_file.name)
 
-    shutil.copy2(REPO_ROOT / "LustScript.py", DIST_ROOT / "playground" / "runtime" / "LustScript.py")
+    shutil.copy2(REPO_ROOT / "LustScript.py", dist_root / "playground" / "runtime" / "LustScript.py")
     shutil.copy2(
         WEB_ROOT / "runtime" / "web_runner.py",
-        DIST_ROOT / "playground" / "runtime" / "web_runner.py",
+        dist_root / "playground" / "runtime" / "web_runner.py",
     )
 
     # Generate browser bundles
-    (DIST_ROOT / "playground" / "vendor" / "lustscript-lang.js").write_text(
+    (dist_root / "playground" / "vendor" / "lustscript-lang.js").write_text(
         build_vscode_lang_bundle(), encoding="utf-8"
     )
-    (DIST_ROOT / "playground" / "examples.js").write_text(
+    (dist_root / "playground" / "examples.js").write_text(
         build_examples_js(), encoding="utf-8"
     )
 
@@ -1224,22 +1232,24 @@ def build_site() -> None:
         next_doc = available_docs[idx + 1] if idx + 1 < len(available_docs) else None
 
         page_html = render_doc_page(doc, article_html, headings, prev_doc, next_doc)
-        out_path = DIST_ROOT / doc.out_rel
+        out_path = dist_root / doc.out_rel
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(page_html, encoding="utf-8")
 
         # Add page, headings, and full section content to quick search index
         search_index.extend(extract_search_entries(doc, article_html, headings))
 
-    (DIST_ROOT / "search-index.json").write_text(
+    (dist_root / "search-index.json").write_text(
         json.dumps(search_index, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
 
-    print(
-        f"[build] LustScript 통합 정적 사이트 빌드 완료 -> {DIST_ROOT} "
-        f"(문서 {len(available_docs)}페이지, 검색 항목 {len(search_index)}개)"
-    )
+    if not quiet:
+        print(
+            f"[build] LustScript 통합 정적 사이트 빌드 완료 -> {dist_root} "
+            f"(문서 {len(available_docs)}페이지, 검색 항목 {len(search_index)}개)"
+        )
+    return dist_root
 
 
 if __name__ == "__main__":

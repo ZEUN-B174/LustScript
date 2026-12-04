@@ -4,7 +4,7 @@
 컴퓨터공학의 핵심 개념(렉시컬 스코프, 클로저, 데코레이터, 가상 포인터·힙 메모리, OOP·정적 멤버·인터페이스·접근 제어, 비동기 Promise, 뮤텍스·스레드 풀, 모듈 시스템)을 **LustScript** 어휘와 세계관으로 구현한 단일 파일 재귀 하강(Recursive-Descent) 인터프리터입니다. 왜 이딴걸 만들었는지 궁금하시다면 아니 원래는 걍 심심풀이로 만들려던거였는데 llm이랑 신나서 대화하다가 이지경까지 옴;
 
 - **단일 파일 · 무의존성**: Python 표준 라이브러리만 사용하며 별도 패키지 설치가 필요 없습니다.
-- **완전한 몰입(Full-Immersion)**: 파이썬 내장 메서드의 누수를 차단하고 리스트·딕셔너리·문자열 전용 메서드와 25종의 커스텀 예외를 제공합니다.
+- **완전한 몰입(Full-Immersion)**: 파이썬 내장 메서드의 누수를 차단하고 리스트·딕셔너리·문자열 전용 메서드와 27종 커스텀 예외(`LustRuntimeError` 계열 25종)를 제공합니다.
 - **실용적인 실행 환경**: `.ah` 스크립트 실행, 내장 종합 데모, 중괄호 자동 균형을 지원하는 대화형 REPL을 제공합니다.
 
 ---
@@ -111,7 +111,7 @@ foreplay {
 4. **[객체지향 (Role · 상속 · Contract · 접근 제어)](docs/04-oop.md)** — `dom role`/`role`, `init` 및 자동 생성자, `sub`/`obey`/`master`, `exposed`/`intimate`/`locked` 격리, `contract`/`submits_to`
 5. **[심화 런타임 (`raw` 메모리 · 비동기 · 동시성)](docs/05-advanced-runtime.md)** — 가상 힙과 포인터(`leash`/`yank`/`stretch`/`drain`/`maid`), 비동기 Promise(`crave`/`kneel`/`.then()`/`.on_ruin()`), 멀티스레드(`cuffs`/`partner`/`orgy`)
 6. **[모듈 시스템(`invite`)과 표준 모듈](docs/06-modules-and-stdlib.md)** — 외부 `.ah` 파일 불러오기, 캐싱·순환 참조 감지, `std/pleasure` 및 `std/afterglow` 전체 API
-7. **[에러 · 경고 사전 & CLI/REPL 가이드](docs/07-errors-and-repl.md)** — 25종 예외 계층도와 해결법, 경고 메시지, REPL 사용법, 자주 하는 실수(Gotchas)
+7. **[에러 · 경고 사전 & CLI/REPL 가이드](docs/07-errors-and-repl.md)** — 27종 예외 계층도와 해결법, 경고 메시지, REPL 사용법, 자주 하는 실수(Gotchas)
 
 ---
 
@@ -167,8 +167,10 @@ foreplay {
 │   ├── 06-modules-and-stdlib.md
 │   └── 07-errors-and-repl.md
 ├── lustscript-vscode/   # VS Code 확장 (문법 강조, 스니펫, Velvet Manor 테마, 아이콘)
+├── web/                 # 공식 문서 정적 사이트 빌더 및 Pyodide 웹 플레이그라운드
 ├── tests/
-│   └── test_lustscript.py  # 표준 라이브러리 unittest 종합 회귀 테스트 스위트
+│   ├── test_lustscript.py   # 표준 라이브러리 unittest 종합 회귀 테스트 스위트
+│   └── test_web_runtime.py  # 웹 런타임·정적 사이트 빌드 회귀 테스트
 ├── hello.ah             # 최소 Hello World 예제
 ├── hello_world.ah       # 풀 기능 활용 Hello World 예제
 └── velvet_trial.ah      # 대화형 턴제 게임 예제

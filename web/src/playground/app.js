@@ -10,6 +10,7 @@
   const runBtn = document.getElementById('run-btn');
   const stopBtn = document.getElementById('stop-btn');
   const quietToggle = document.getElementById('quiet-toggle');
+  const saveBtn = document.getElementById('save-btn');
   const shareBtn = document.getElementById('share-btn');
   const fileTabsBar = document.getElementById('file-tabs-bar');
   const editorHost = document.getElementById('editor-host');
@@ -52,6 +53,12 @@
   const globalsSummary = document.getElementById('globals-summary');
   const globalsBody = document.getElementById('globals-body');
   const toastEl = document.getElementById('toast');
+  const mobileViewTabs = Array.from(document.querySelectorAll('.mobile-view-tab'));
+  const mobileOutputBadge = document.getElementById('mobile-output-badge');
+  const splitter = document.getElementById('pg-splitter');
+  const workspaceEl = document.getElementById('pg-workspace');
+  const editorPane = document.getElementById('editor-pane');
+  const outputPane = document.getElementById('output-pane');
 
   // Application State
   const EXAMPLES = window.LUSTSCRIPT_EXAMPLES || {};
@@ -61,6 +68,7 @@
   let suppressEditorChange = false;
   let currentDiagnostics = [];
   let activePanel = 'console';
+  let mobileView = 'editor'; // 'editor' | 'output' | 'split' (active <= 768px)
 
   let worker = null;
   let sab = null;
@@ -138,6 +146,44 @@
     }
     return decodeURIComponent(encoded);
   }
+
+  // Mobile View Switching (<= 768px)
+  function isMobileLayout() {
+    return window.innerWidth <= 768;
+  }
+
+  function syncMobileOutputBadge(hasAlert) {
+    if (!mobileOutputBadge) return;
+    mobileOutputBadge.textContent = String(logCount);
+    if (hasAlert === true) {
+      mobileOutputBadge.classList.add('danger');
+    } else if (hasAlert === false) {
+      mobileOutputBadge.classList.remove('danger');
+    }
+  }
+
+  function setMobileView(view) {
+    mobileView = view;
+    if (workspaceEl) {
+      workspaceEl.dataset.mobileView = view;
+    }
+    mobileViewTabs.forEach((btn) => {
+      const active = btn.dataset.mobileView === view;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    if (view !== 'split') {
+      editorPane.style.flex = '';
+      outputPane.style.flex = '';
+    }
+    if (editor && (view === 'editor' || view === 'split')) {
+      requestAnimationFrame(() => editor.layout());
+    }
+  }
+
+  mobileViewTabs.forEach((btn) => {
+    btn.addEventListener('click', () => setMobileView(btn.dataset.mobileView));
+  });
 
   // Panel Switching
   function setActivePanel(name) {
@@ -249,6 +295,16 @@
       }
     });
     fileTabsBar.appendChild(addBtn);
+
+    if (names.length > 1) {
+      const saveAllBtn = document.createElement('button');
+      saveAllBtn.type = 'button';
+      saveAllBtn.className = 'file-tab-add file-tab-save-all';
+      saveAllBtn.textContent = '↓ 전체 (.zip)';
+      saveAllBtn.title = '워크스페이스의 모든 .ah 파일을 ZIP으로 저장';
+      saveAllBtn.addEventListener('click', saveWorkspaceZip);
+      fileTabsBar.appendChild(saveAllBtn);
+    }
   }
 
   function loadExample(key) {
@@ -270,6 +326,7 @@
     consoleOutput.innerHTML = '';
     logCount = 0;
     consoleCount.textContent = '0';
+    syncMobileOutputBadge(false);
     elapsedLabel.textContent = '';
   }
 
@@ -312,7 +369,12 @@
         jump.type = 'button';
         jump.className = 'jump-line-btn';
         jump.textContent = `L${evt.line} 이동 →`;
-        jump.addEventListener('click', () => editor.highlightErrorLine(evt.line));
+        jump.addEventListener('click', () => {
+          if (isMobileLayout() && mobileView === 'output') {
+            setMobileView('editor');
+          }
+          requestAnimationFrame(() => editor.highlightErrorLine(evt.line));
+        });
         row.appendChild(jump);
       }
       targetContainer.appendChild(row);
@@ -320,6 +382,7 @@
       if (countOutput) {
         logCount++;
         consoleCount.textContent = String(logCount);
+        syncMobileOutputBadge(true);
       }
       return;
     } else if (kind === 'stdin_echo') {
@@ -335,6 +398,7 @@
     if (countOutput) {
       logCount++;
       consoleCount.textContent = String(logCount);
+      syncMobileOutputBadge(kind === 'warning' ? true : undefined);
     }
   }
 
@@ -471,7 +535,9 @@
       dataBuf = null;
       sabBadge.textContent = '사전 stdin 모드';
       sabBadge.style.color = '#ffd166';
-      prestdinBox.open = true;
+      if (!isMobileLayout()) {
+        prestdinBox.open = true;
+      }
     }
 
     worker = new Worker('./worker.js');
@@ -490,6 +556,9 @@
         const target = activeRunMode === 'repl' ? replOutput : consoleOutput;
         appendLogEvent(target, msg.event, activeRunMode === 'console');
       } else if (msg.type === 'stdin_request') {
+        if (isMobileLayout() && mobileView === 'editor') {
+          setMobileView('output');
+        }
         setActivePanel('console');
         stdinPromptLabel.textContent = msg.prompt || 'swallow() 입력 대기 중:';
         stdinBar.classList.add('active');
@@ -588,6 +657,9 @@
       editor.clearErrorHighlight();
     }
     setActivePanel('console');
+    if (isMobileLayout() && mobileView === 'editor') {
+      setMobileView('output');
+    }
     clearConsole();
     isRunning = true;
     activeRunMode = 'console';
@@ -674,6 +746,170 @@
     worker.postMessage({ type: 'repl_reset', debug: !quietToggle.checked });
   });
 
+  // Save File(s) to Local Computer (.ah / .zip)
+  const CRC32_TABLE = (function () {
+    const table = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let j = 0; j < 8; j++) {
+        c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      }
+      table[i] = c >>> 0;
+    }
+    return table;
+  })();
+
+  function crc32(bytes) {
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) {
+      crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function buildZipBlob(fileMap) {
+    const now = new Date();
+    const year = Math.max(1980, now.getFullYear());
+    const dosTime =
+      ((now.getHours() & 0x1f) << 11) |
+      ((now.getMinutes() & 0x3f) << 5) |
+      ((now.getSeconds() >> 1) & 0x1f);
+    const dosDate =
+      (((year - 1980) & 0x7f) << 9) |
+      (((now.getMonth() + 1) & 0x0f) << 5) |
+      (now.getDate() & 0x1f);
+
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+    let entryCount = 0;
+
+    for (const [rawName, content] of Object.entries(fileMap)) {
+      const normalized =
+        rawName
+          .replace(/\\/g, '/')
+          .split('/')
+          .filter((seg) => seg && seg !== '.' && seg !== '..')
+          .join('/') || 'main.ah';
+      const nameBytes = textEncoder.encode(normalized);
+      const dataBytes = textEncoder.encode(String(content ?? ''));
+      const checksum = crc32(dataBytes);
+      const size = dataBytes.length;
+
+      const localHeader = new ArrayBuffer(30);
+      const lv = new DataView(localHeader);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
+      lv.setUint16(8, 0, true);      // STORE (no compression)
+      lv.setUint16(10, dosTime, true);
+      lv.setUint16(12, dosDate, true);
+      lv.setUint32(14, checksum, true);
+      lv.setUint32(18, size, true);
+      lv.setUint32(22, size, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lv.setUint16(28, 0, true);
+
+      const centralHeader = new ArrayBuffer(46);
+      const cv = new DataView(centralHeader);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true); // UTF-8 filename flag
+      cv.setUint16(10, 0, true);     // STORE
+      cv.setUint16(12, dosTime, true);
+      cv.setUint16(14, dosDate, true);
+      cv.setUint32(16, checksum, true);
+      cv.setUint32(20, size, true);
+      cv.setUint32(24, size, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint16(30, 0, true);
+      cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true);
+      cv.setUint16(36, 0, true);
+      cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);
+
+      localParts.push(new Uint8Array(localHeader), nameBytes, dataBytes);
+      centralParts.push(new Uint8Array(centralHeader), nameBytes);
+
+      offset += 30 + nameBytes.length + size;
+      entryCount++;
+    }
+
+    let centralSize = 0;
+    for (const part of centralParts) centralSize += part.length;
+
+    const eocd = new ArrayBuffer(22);
+    const ev = new DataView(eocd);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(4, 0, true);
+    ev.setUint16(6, 0, true);
+    ev.setUint16(8, entryCount, true);
+    ev.setUint16(10, entryCount, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, offset, true);
+    ev.setUint16(20, 0, true);
+
+    return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], {
+      type: 'application/zip',
+    });
+  }
+
+  function sanitizeDownloadName(filename) {
+    const base = String(filename || 'main.ah').split(/[\\/]/).pop() || 'main.ah';
+    let clean = base.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim();
+    if (!clean || clean === '.' || clean === '..') clean = 'main.ah';
+    if (!clean.toLowerCase().endsWith('.ah')) clean += '.ah';
+    return clean;
+  }
+
+  function triggerBlobDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  function saveCurrentFile() {
+    if (editor) files[activeFile] = editor.getValue();
+    const content = files[activeFile] ?? '';
+    const downloadName = sanitizeDownloadName(activeFile);
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    triggerBlobDownload(blob, downloadName);
+    showToast(`'${downloadName}' 파일을 컴퓨터에 저장했습니다.`);
+  }
+
+  function saveWorkspaceZip() {
+    if (editor) files[activeFile] = editor.getValue();
+    const names = Object.keys(files);
+    if (names.length <= 1) {
+      saveCurrentFile();
+      return;
+    }
+    const zipBlob = buildZipBlob(files);
+    const stem = sanitizeDownloadName(activeFile).replace(/\.ah$/i, '') || 'lustscript';
+    const zipName = `${stem}-workspace.zip`;
+    triggerBlobDownload(zipBlob, zipName);
+    showToast(`${names.length}개 파일을 '${zipName}'으로 저장했습니다.`);
+  }
+
+  if (saveBtn) {
+    saveBtn.addEventListener('click', saveCurrentFile);
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      saveCurrentFile();
+    }
+  });
+
   // Share Code via URL Hash
   shareBtn.addEventListener('click', async () => {
     if (editor) files[activeFile] = editor.getValue();
@@ -699,40 +935,63 @@
   // Diagnostics Jump Button
   diagSummary.addEventListener('click', () => {
     if (!currentDiagnostics.length || !editor) return;
-    editor.highlightErrorLine(currentDiagnostics[0].startLineNumber);
+    if (isMobileLayout() && mobileView === 'output') {
+      setMobileView('editor');
+    }
+    requestAnimationFrame(() => editor.highlightErrorLine(currentDiagnostics[0].startLineNumber));
   });
 
-  // Resizable Split Pane
-  const splitter = document.getElementById('pg-splitter');
-  const workspaceEl = document.getElementById('pg-workspace');
-  const editorPane = document.getElementById('editor-pane');
-  const outputPane = document.getElementById('output-pane');
-
+  // Resizable Split Pane (Mouse + Touch via Pointer Events)
   let dragging = false;
-  splitter.addEventListener('mousedown', (e) => {
+  let lastCompactViewport = window.innerWidth <= 900;
+
+  splitter.addEventListener('pointerdown', (e) => {
     dragging = true;
     splitter.classList.add('dragging');
+    if (splitter.setPointerCapture) {
+      try {
+        splitter.setPointerCapture(e.pointerId);
+      } catch (_err) {}
+    }
     e.preventDefault();
   });
-  window.addEventListener('mousemove', (e) => {
+
+  window.addEventListener('pointermove', (e) => {
     if (!dragging) return;
     const rect = workspaceEl.getBoundingClientRect();
     const isVertical = window.innerWidth <= 900;
     if (isVertical) {
+      if (rect.height <= 0) return;
       const pct = Math.min(80, Math.max(20, ((e.clientY - rect.top) / rect.height) * 100));
       editorPane.style.flex = `0 0 ${pct}%`;
       outputPane.style.flex = `1 1 ${100 - pct}%`;
     } else {
+      if (rect.width <= 0) return;
       const pct = Math.min(78, Math.max(24, ((e.clientX - rect.left) / rect.width) * 100));
       editorPane.style.flex = `0 0 ${pct}%`;
       outputPane.style.flex = `1 1 ${100 - pct}%`;
     }
     if (editor) editor.layout();
   });
-  window.addEventListener('mouseup', () => {
+
+  function stopDrag() {
     if (!dragging) return;
     dragging = false;
     splitter.classList.remove('dragging');
+  }
+  window.addEventListener('pointerup', stopDrag);
+  window.addEventListener('pointercancel', stopDrag);
+
+  window.addEventListener('resize', () => {
+    const isCompact = window.innerWidth <= 900;
+    if (isCompact !== lastCompactViewport) {
+      lastCompactViewport = isCompact;
+      editorPane.style.flex = '';
+      outputPane.style.flex = '';
+    }
+    if (editor) {
+      requestAnimationFrame(() => editor.layout());
+    }
   });
 
   // Initialize from URL (?example=... or #code=... or #ws=...)
@@ -788,6 +1047,7 @@
         }
       },
       onRunShortcut: runCurrentWorkspace,
+      onSaveShortcut: saveCurrentFile,
       onCursorChange: (ln, col) => {
         cursorPos.textContent = `Ln ${ln}, Col ${col}`;
       },

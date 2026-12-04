@@ -16,10 +16,13 @@
         <span class="brand-icon" aria-hidden="true">
           <img src="../assets/lustscript-dark.svg" width="18" height="18" alt="" />
         </span>
-        <span>LustScript</span>
+        <span class="brand-name">LustScript</span>
         <span class="brand-badge">v2.2 Web</span>
       </a>
-      <a class="pg-back-link" href="../index.html">← 공식 문서</a>
+      <a class="pg-back-link" href="../index.html" aria-label="공식 문서로 돌아가기">
+        <span class="pg-back-full">← 공식 문서</span>
+        <span class="pg-back-short" aria-hidden="true">← 문서</span>
+      </a>
     </div>
 
     <div class="pg-header-center">
@@ -43,13 +46,30 @@
         <input id="quiet-toggle" type="checkbox" />
         <span>Quiet</span>
       </label>
+      <button id="save-btn" class="btn btn-ghost" type="button" title="현재 파일을 컴퓨터에 저장 (Ctrl+S)">
+        <span aria-hidden="true">💾</span>
+        <span class="pg-btn-label">저장</span>
+      </button>
       <button id="share-btn" class="btn btn-ghost" type="button" title="현재 코드를 URL로 공유">
-        공유 링크
+        <span class="pg-share-full">공유 링크</span>
+        <span class="pg-share-short" aria-hidden="true">공유</span>
       </button>
     </div>
   </header>
 
-  <main class="pg-workspace" id="pg-workspace">
+  <div class="mobile-view-tabs" id="mobile-view-tabs" role="tablist" aria-label="모바일 작업 화면 전환">
+    <button class="mobile-view-tab active" type="button" data-mobile-view="editor" role="tab" aria-selected="true">
+      코드 에디터
+    </button>
+    <button class="mobile-view-tab" type="button" data-mobile-view="output" role="tab" aria-selected="false">
+      콘솔 · REPL <span class="tab-badge" id="mobile-output-badge">0</span>
+    </button>
+    <button class="mobile-view-tab" type="button" data-mobile-view="split" role="tab" aria-selected="false">
+      분할
+    </button>
+  </div>
+
+  <main class="pg-workspace" id="pg-workspace" data-mobile-view="editor">
     <!-- Left: Multi-file Monaco Editor -->
     <section class="pg-editor-pane" id="editor-pane">
       <div class="file-tabs-bar" id="file-tabs-bar"></div>

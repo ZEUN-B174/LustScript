@@ -12,6 +12,7 @@ LustScript.py, 예제 .ah 파일, lustscript-vscode 자산을 통합 빌드해 w
 from __future__ import annotations
 
 import html
+from html.parser import HTMLParser
 import json
 import re
 import shutil
@@ -831,12 +832,15 @@ def render_doc_page(
 
     <div class="header-right">
       <button id="search-trigger" class="search-trigger" type="button" aria-label="문서 검색">
-        <span>🔍</span>
+        <span aria-hidden="true">🔍</span>
         <span class="search-label">문서 검색</span>
         <kbd>Ctrl K</kbd>
       </button>
-      <a class="btn btn-primary" href="{root_prefix}playground/index.html">▶ 플레이그라운드</a>
-      <a class="btn btn-ghost" href="{GITHUB_REPO_URL}" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn btn-primary header-pg-btn" href="{root_prefix}playground/index.html" aria-label="웹 플레이그라운드 열기">
+        <span class="header-pg-full">▶ 플레이그라운드</span>
+        <span class="header-pg-short" aria-hidden="true">▶ IDE</span>
+      </a>
+      <a class="btn btn-ghost header-github-btn" href="{GITHUB_REPO_URL}" target="_blank" rel="noopener">GitHub</a>
     </div>
   </header>
 
@@ -857,6 +861,7 @@ def render_doc_page(
           <li><a class="sidebar-link" href="{root_prefix}playground/index.html?example=hello_world"><span class="sidebar-num">★</span><span>hello_world.ah</span></a></li>
           <li><a class="sidebar-link" href="{root_prefix}playground/index.html?example=velvet_trial"><span class="sidebar-num">🎮</span><span>velvet_trial.ah</span></a></li>
           <li><a class="sidebar-link" href="{root_prefix}playground/index.html?example=multifile"><span class="sidebar-num">⧉</span><span>멀티파일 invite 데모</span></a></li>
+          <li><a class="sidebar-link" href="{GITHUB_REPO_URL}" target="_blank" rel="noopener"><span class="sidebar-num">↗</span><span>GitHub 저장소</span></a></li>
         </ul>
       </div>
     </aside>
@@ -880,10 +885,12 @@ def render_doc_page(
   <div id="search-backdrop" class="search-backdrop" role="dialog" aria-modal="true" aria-label="문서 빠른 검색">
     <div class="search-modal">
       <div class="search-input-wrap">
-        <span>🔍</span>
-        <input id="search-input" class="search-input" type="text" placeholder="키워드, 메서드, 에러명으로 검색... (예: collar, crave, raw)" autocomplete="off" />
-        <kbd style="font-size:.72rem;color:var(--text-muted);padding:2px 6px;border:1px solid var(--border);border-radius:5px;">ESC</kbd>
+        <span aria-hidden="true">🔍</span>
+        <input id="search-input" class="search-input" type="text" placeholder="제목, 본문 내용, 메서드, 에러명으로 검색... (예: collar, 영구 잠금, StickyLeakWarning)" autocomplete="off" />
+        <kbd class="search-esc-kbd">ESC</kbd>
+        <button id="search-close" class="search-close-btn" type="button" aria-label="검색 닫기">✕</button>
       </div>
+      <div id="search-status" class="search-status" aria-live="polite"></div>
       <div id="search-results" class="search-results"></div>
     </div>
   </div>
@@ -1028,6 +1035,146 @@ foreplay {
     )
 
 
+class _SearchSectionExtractor(HTMLParser):
+    """Extracts heading-scoped plain-text sections from rendered article HTML."""
+
+    _BLOCK_TAGS = frozenset(
+        {"p", "li", "tr", "td", "th", "pre", "blockquote", "div", "br", "hr", "ul", "ol", "table"}
+    )
+    _HEADING_TAGS = frozenset({"h1", "h2", "h3", "h4"})
+
+    def __init__(self, doc: DocSpec, headings: List[Dict[str, object]]) -> None:
+        super().__init__(convert_charrefs=True)
+        self.doc = doc
+        self.entries: List[Dict[str, object]] = []
+        self._root_entry: Dict[str, object] = {
+            "title": doc.nav_title,
+            "pageTitle": doc.page_title,
+            "sectionPath": doc.page_title,
+            "url": doc.out_rel,
+            "level": 1,
+            "keywords": " ".join(str(h["title"]) for h in headings[:8]),
+            "content": "",
+        }
+        self._current_entry: Dict[str, object] = self._root_entry
+        self._current_buf: List[str] = []
+        self._heading_level: Optional[int] = None
+        self._heading_id: str = ""
+        self._heading_buf: List[str] = []
+        self._current_h2: str = ""
+        self._current_h3: str = ""
+        self._blockquote_depth: int = 0
+        self._skip_depth: int = 0
+        self.entries.append(self._root_entry)
+
+    def _flush_content(self) -> None:
+        text = re.sub(r"\s+", " ", "".join(self._current_buf)).strip()
+        if text:
+            existing = str(self._current_entry.get("content") or "")
+            self._current_entry["content"] = f"{existing} {text}".strip() if existing else text
+        self._current_buf.clear()
+
+    def handle_starttag(self, tag: str, attrs: List[Tuple[str, Optional[str]]]) -> None:
+        attr_map = dict(attrs)
+        classes = set((attr_map.get("class") or "").split())
+
+        if self._skip_depth > 0:
+            self._skip_depth += 1
+            return
+        if "code-header" in classes or "heading-anchor" in classes:
+            self._skip_depth = 1
+            return
+
+        if tag == "blockquote":
+            self._blockquote_depth += 1
+
+        if tag in self._HEADING_TAGS and self._blockquote_depth == 0:
+            self._flush_content()
+            self._heading_level = int(tag[1])
+            self._heading_id = attr_map.get("id") or ""
+            self._heading_buf.clear()
+            return
+
+        if tag in self._BLOCK_TAGS:
+            self._current_buf.append(" ")
+
+    def handle_endtag(self, tag: str) -> None:
+        if self._skip_depth > 0:
+            self._skip_depth -= 1
+            return
+
+        if tag == "blockquote" and self._blockquote_depth > 0:
+            self._blockquote_depth -= 1
+
+        if self._heading_level is not None and tag == f"h{self._heading_level}":
+            title = re.sub(r"\s+", " ", "".join(self._heading_buf)).strip()
+            level = self._heading_level
+            slug = self._heading_id
+            self._heading_level = None
+            self._heading_id = ""
+            self._heading_buf.clear()
+
+            if level == 1:
+                # Intro text after h1 stays attached to the page-level root entry.
+                self._current_entry = self._root_entry
+            elif title and slug:
+                if level == 2:
+                    self._current_h2 = title
+                    self._current_h3 = ""
+                    section_path = self.doc.nav_title
+                elif level == 3:
+                    self._current_h3 = title
+                    section_path = (
+                        f"{self.doc.nav_title} › {self._current_h2}"
+                        if self._current_h2
+                        else self.doc.nav_title
+                    )
+                else:
+                    parts = [self.doc.nav_title]
+                    if self._current_h2:
+                        parts.append(self._current_h2)
+                    if self._current_h3:
+                        parts.append(self._current_h3)
+                    section_path = " › ".join(parts)
+
+                entry: Dict[str, object] = {
+                    "title": title,
+                    "pageTitle": self.doc.nav_title,
+                    "sectionPath": section_path,
+                    "url": f"{self.doc.out_rel}#{slug}",
+                    "level": level,
+                    "keywords": "",
+                    "content": "",
+                }
+                self.entries.append(entry)
+                self._current_entry = entry
+            return
+
+        if tag in self._BLOCK_TAGS:
+            self._current_buf.append(" ")
+
+    def handle_data(self, data: str) -> None:
+        if self._skip_depth > 0:
+            return
+        if self._heading_level is not None:
+            self._heading_buf.append(data)
+        else:
+            self._current_buf.append(data)
+
+    def finish(self) -> List[Dict[str, object]]:
+        self._flush_content()
+        return self.entries
+
+
+def extract_search_entries(
+    doc: DocSpec, article_html: str, headings: List[Dict[str, object]]
+) -> List[Dict[str, object]]:
+    parser = _SearchSectionExtractor(doc, headings)
+    parser.feed(article_html)
+    parser.close()
+    return parser.finish()
+
+
 def build_site() -> None:
     if DIST_ROOT.exists():
         shutil.rmtree(DIST_ROOT)
@@ -1081,27 +1228,8 @@ def build_site() -> None:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(page_html, encoding="utf-8")
 
-        # Add page & headings to quick search index
-        search_index.append(
-            {
-                "title": doc.nav_title,
-                "pageTitle": doc.page_title,
-                "url": doc.out_rel,
-                "level": 1,
-                "keywords": " ".join(str(h["title"]) for h in headings[:8]),
-            }
-        )
-        for h in headings:
-            if h["level"] in (2, 3):
-                search_index.append(
-                    {
-                        "title": str(h["title"]),
-                        "pageTitle": doc.nav_title,
-                        "url": f'{doc.out_rel}#{h["id"]}',
-                        "level": h["level"],
-                        "keywords": "",
-                    }
-                )
+        # Add page, headings, and full section content to quick search index
+        search_index.extend(extract_search_entries(doc, article_html, headings))
 
     (DIST_ROOT / "search-index.json").write_text(
         json.dumps(search_index, ensure_ascii=False, indent=2),

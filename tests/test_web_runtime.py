@@ -200,6 +200,87 @@ class TestWebBuild(unittest.TestCase):
         search_items = json.loads((dist / "search-index.json").read_text(encoding="utf-8"))
         self.assertGreater(len(search_items), 30)
 
+    def test_search_index_includes_full_body_content_and_valid_anchors(self) -> None:
+        web_build.build_site()
+        dist = web_build.DIST_ROOT
+        search_items = json.loads((dist / "search-index.json").read_text(encoding="utf-8"))
+
+        self.assertGreater(len(search_items), 50)
+        html_cache: dict[str, str] = {}
+
+        for item in search_items:
+            for key in ("title", "pageTitle", "sectionPath", "url", "level", "content"):
+                self.assertIn(key, item)
+            rel_path, sep, frag = item["url"].partition("#")
+            target = dist / rel_path
+            self.assertTrue(target.is_file(), f"Broken search URL target: {item['url']}")
+            if rel_path not in html_cache:
+                html_cache[rel_path] = target.read_text(encoding="utf-8")
+            if sep and frag:
+                self.assertIn(
+                    f'id="{frag}"',
+                    html_cache[rel_path],
+                    f"Missing anchor #{frag} in {rel_path}",
+                )
+            self.assertNotIn("▶ 실행", item["content"])
+
+        def urls_matching_body(term: str) -> list[str]:
+            low = term.lower()
+            return [
+                item["url"]
+                for item in search_items
+                if low in item["content"].lower()
+            ]
+
+        self.assertTrue(
+            any(u.startswith("docs/07-errors-and-repl.html") for u in urls_matching_body("StickyLeakWarning"))
+        )
+        self.assertTrue(
+            any(u.startswith("docs/03-collections-and-strings.html") for u in urls_matching_body("slide_in"))
+        )
+        self.assertTrue(
+            any(u.startswith("docs/06-modules-and-stdlib.html") for u in urls_matching_body("GOLDEN_RATIO"))
+        )
+        self.assertTrue(
+            any(u.startswith("docs/03-collections-and-strings.html") for u in urls_matching_body("영구 잠금"))
+        )
+        self.assertTrue(
+            any(u.startswith("docs/07-errors-and-repl.html") for u in urls_matching_body("TangledBondageError"))
+        )
+
+    def test_playground_file_save_and_mobile_ui_artifacts(self) -> None:
+        web_build.build_site()
+        dist = web_build.DIST_ROOT
+
+        index_html = (dist / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="search-status"', index_html)
+        self.assertIn('id="search-close"', index_html)
+        self.assertIn('class="header-pg-short"', index_html)
+        self.assertIn("GitHub 저장소", index_html)
+
+        velvet_css = (dist / "assets" / "velvet.css").read_text(encoding="utf-8")
+        self.assertIn("overflow-x: clip;", velvet_css)
+        self.assertIn(".search-item-snippet", velvet_css)
+        self.assertIn(".search-mark", velvet_css)
+        self.assertIn("@media (max-width: 640px)", velvet_css)
+        self.assertIn("100dvh", velvet_css)
+
+        pg_html = (dist / "playground" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="save-btn"', pg_html)
+        self.assertIn('id="mobile-view-tabs"', pg_html)
+        self.assertIn('data-mobile-view="editor"', pg_html)
+        self.assertIn('id="mobile-output-badge"', pg_html)
+
+        pg_app_js = (dist / "playground" / "app.js").read_text(encoding="utf-8")
+        for symbol in ("saveCurrentFile", "saveWorkspaceZip", "buildZipBlob", "setMobileView", "pointerdown"):
+            self.assertIn(symbol, pg_app_js)
+
+        pg_css = (dist / "playground" / "playground.css").read_text(encoding="utf-8")
+        self.assertIn(".mobile-view-tabs", pg_css)
+        self.assertIn("@media (max-width: 768px)", pg_css)
+        self.assertIn("@media (max-width: 640px)", pg_css)
+        self.assertIn("touch-action: none;", pg_css)
+
 
 if __name__ == "__main__":
     unittest.main()

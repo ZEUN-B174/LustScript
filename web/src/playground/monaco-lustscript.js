@@ -707,6 +707,7 @@
     const opts = options || {};
     const onDiagnostics = opts.onDiagnostics || function () {};
     const onRunShortcut = opts.onRunShortcut || function () {};
+    const onSaveShortcut = opts.onSaveShortcut || function () {};
     const onCursorChange = opts.onCursorChange || function () {};
     const onChange = opts.onChange || function () {};
 
@@ -716,13 +717,38 @@
       registerLustScriptLanguage(monaco);
       registerLanguageIntelligence(monaco);
 
+      function responsiveOptions(isCompact) {
+        return isCompact
+          ? {
+              fontSize: 13,
+              lineHeight: 20,
+              wordWrap: 'on',
+              lineNumbersMinChars: 3,
+              glyphMargin: false,
+              folding: false,
+              lineDecorationsWidth: 6,
+              padding: { top: 10, bottom: 10 },
+            }
+          : {
+              fontSize: 14,
+              lineHeight: 22,
+              wordWrap: 'off',
+              lineNumbersMinChars: 5,
+              glyphMargin: true,
+              folding: true,
+              lineDecorationsWidth: 10,
+              padding: { top: 14, bottom: 14 },
+            };
+      }
+
+      const compactMq =
+        typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 768px)') : null;
+
       const editor = monaco.editor.create(container, {
         value: opts.value || '',
         language: LANG_ID,
         theme: THEME_ID,
         automaticLayout: true,
-        fontSize: 14,
-        lineHeight: 22,
         fontFamily:
           '"JetBrains Mono", "Cascadia Code", "Fira Code", "D2Coding", ui-monospace, Consolas, monospace',
         fontLigatures: true,
@@ -732,15 +758,31 @@
         bracketPairColorization: { enabled: true },
         tabSize: 4,
         insertSpaces: true,
-        padding: { top: 14, bottom: 14 },
         smoothScrolling: true,
         cursorBlinking: 'smooth',
         cursorSmoothCaretAnimation: 'on',
         quickSuggestions: { other: true, comments: false, strings: false },
+        ...responsiveOptions(Boolean(compactMq && compactMq.matches)),
       });
+
+      if (compactMq) {
+        const onViewportChange = (ev) => {
+          editor.updateOptions(responsiveOptions(ev.matches));
+          editor.layout();
+        };
+        if (typeof compactMq.addEventListener === 'function') {
+          compactMq.addEventListener('change', onViewportChange);
+        } else if (typeof compactMq.addListener === 'function') {
+          compactMq.addListener(onViewportChange);
+        }
+      }
 
       editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
         onRunShortcut();
+      });
+
+      editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+        onSaveShortcut();
       });
 
       let diagTimer = null;
@@ -836,6 +878,9 @@
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
           e.preventDefault();
           onRunShortcut();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+          e.preventDefault();
+          onSaveShortcut();
         } else if (e.key === 'Tab') {
           e.preventDefault();
           const start = ta.selectionStart;

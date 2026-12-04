@@ -18,3 +18,8 @@ syntaxtest.ah
 
 # Static web build output
 web/dist/
+
+# PyInstaller build artifacts
+build/
+dist/
+*.spec

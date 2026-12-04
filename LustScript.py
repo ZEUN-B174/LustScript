@@ -44,9 +44,10 @@ LustScript (.ah) Interpreter v2.2 (Full-Immersion Edition)
   내장 표준 모듈("std/pleasure", "std/afterglow"), 모듈 캐싱 및 순환 참조 감지(CircularInviteError)
 
 사용법:
-  python LustScript.py                # 내장 종합 데모 실행
+  python LustScript.py                # 대화형 REPL 모드 실행
   python LustScript.py script.ah      # .ah 파일 실행
-  python LustScript.py --repl         # 대화형 REPL 모드 실행
+  python LustScript.py --quiet ...    # whisper 디버그 로그 비활성화
+  python LustScript.py --repl         # 대화형 REPL 모드 명시 실행
 """
 
 from __future__ import annotations
@@ -60,7 +61,6 @@ import queue
 import random as py_random
 import sys
 import weakref
-import tempfile
 import threading
 import time
 from dataclasses import dataclass
@@ -6742,226 +6742,8 @@ class Interpreter:
 
 
 # =============================================================================
-# 7. v2.2 Full-Immersion 종합 데모 및 CLI / REPL 실행기
+# 7. CLI 및 대화형 REPL 실행기
 # =============================================================================
-
-DEMO_CODE = r"""
-invite "std/pleasure" as pleasure
-invite "std/afterglow" as glow
-from "std/pleasure" invite PI as CIRCLE_PI, smooth
-
-dom role DomVault {
-    freeuse chastity MANOR_TAG = "Velvet Manor"
-    freeuse touch opened_count = 0
-    locked touch secret = "상위 Dom의 진짜 비밀"
-
-    freeuse exposed position bump_opened(step = 1) {
-        DomVault.opened_count += step
-        climax DomVault.opened_count
-    }
-
-    exposed position read_dom_secret() {
-        climax secret
-    }
-}
-
-role SubVault sub DomVault {
-    locked touch secret = "하위 Sub만의 독립 비밀"
-    exposed position read_sub_secret() {
-        climax secret
-    }
-    exposed position moan_as() {
-        climax m"<SubVault @ {DomVault.MANOR_TAG}>"
-    }
-}
-
-crave position async_double(n) {
-    refractory(40)
-    climax n * 2
-}
-
-position sum_all(base = 0, *nums) {
-    touch total = base
-    caress n in nums {
-        total += n
-    }
-    climax total
-}
-
-foreplay {
-    moan("=== [1] OOP: 상속 간 locked 필드 완전 격리 & freeuse / moan_as ===")
-    touch v = SubVault()
-    DomVault.bump_opened(2)
-    moan("인스턴스 출력(moan_as):", v, "/ freeuse 카운트:", DomVault.opened_count)
-    moan("부모 locked secret:", v.read_dom_secret())
-    moan("자식 locked secret:", v.read_sub_secret())
-    beg {
-        moan(v.secret)
-    } punish (BoundaryViolationError as err) {
-        whimper("외부 locked 접근 차단 ->", err)
-    }
-
-    moan("\n=== [2] Full-Immersion 딕셔너리/리스트/문자열 & caress 순회 ===")
-    touch profile = {"name": "  luna  ", "score": 10, "tags": ["dom", "async"]}
-    profile["score"] harder
-    profile["name"] = profile["name"].undress().scream()
-    profile["tags"].slide_in("velvet", "collar")
-    moan("프로필 딕셔너리:", profile)
-    moan("kinks:", profile.kinks(), "/ 깊이(depth):", profile.depth(), "/ into('score'):", profile.into("score"))
-    moan("muffle:", "velvet secret".muffle("읍"))
-    moan("entangle 병합:", profile.entangle({"active": hard}))
-
-    touch nums = 1 all_the_way 5
-    touch held = nums.hold_back()
-    touch evens_sq = nums.seduce(one_night(x) -> x % 2 == 0).dress_up(one_night(x) -> x ** 2)
-    touch total = nums.melt_into(one_night(acc, x) -> acc + x, 0)
-    moan("원본(1 all_the_way 5):", nums, "/ hold_back():", held, "/ 짝수 제곱:", evens_sq, "/ 합계:", total, "/ 묶기:", evens_sq.lace(" + "))
-    moan("범위 표현식 -> 0 edging 5:", 0 edging 5, "/ 역순 pace -1:", 5 all_the_way 1 pace -1)
-
-    touch range_sum = 0
-    caress n in 1 edging 10 pace 2 {
-        range_sum += n
-    }
-    moan("1 edging 10 pace 2 홀수 합:", range_sum)
-    moan(m"Moan-string 보간 -> {profile['name']} 점수={profile['score']}, 합계={range_sum}, 상태={hard}")
-
-    moan("caress 딕셔너리 순회:")
-    caress k, val in profile.confess(one_night(k, val) -> k != "tags") {
-        moan("  *", k, "=>", val)
-    }
-
-    moan("\n=== [3] 컬렉션 collar, tame/slip_in/banish/cleanse & 타입별 punish ===")
-    touch toybox = ["whip", "silk"].collar("master_key")
-    moan("collar 상태:", toybox.is_collared(), "/ spoil 복제본:", toybox.spoil())
-    beg {
-        toybox.slide_in("candle")
-    } punish (CollarViolationError as err) {
-        whimper("collar 위반 ->", err)
-    }
-    toybox.uncollar("master_key")
-    toybox.slide_in("candle")
-    toybox.slip_in(0, "ribbon")
-    toybox.tame()
-    moan("정렬 후(tame):", toybox)
-    moan("banish('silk'):", toybox.banish("silk"), "/ pull_out:", toybox.pull_out(), "/ 남은 목록:", toybox)
-
-    beg {
-        moan(toybox[99])
-    } punish (TooDeepError as err) {
-        whimper("인덱스 초과 ->", err)
-    }
-    beg {
-        touch empty_box = []
-        empty_box.pull_out()
-    } punish (DryPullOutError as err) {
-        whimper("빈 리스트 추출 ->", err)
-    }
-    beg {
-        moan(profile["forbidden_kink"])
-    } punish (HardLimitError as err) {
-        whimper("없는 키 접근 ->", err)
-    }
-    beg {
-        "  hello  ".strip()
-    } punish (err) {
-        whimper("파이썬 내장 메서드 누수 차단 ->", err)
-    }
-
-    moan("\n=== [4] 표준 모듈 invite / from invite & 비동기 ===")
-    moan("PI 반올림(from invite):", smooth(CIRCLE_PI, 4), "/ restrain(150, 0, 100):", pleasure.restrain(150, 0, 100))
-    moan("현재 시각:", glow.timestamp(), "/ 심야 여부:", glow.is_midnight())
-
-    touch jobs = [async_double(10), async_double(20), async_double(30)]
-    touch results = kneel jobs
-    moan("공용 풀 병렬 비동기 결과:", results)
-
-    touch solo_lock = cuffs()
-    touch shared_log = []
-    touch p_a = partner("Luna", one_night(tag, delay_ms) -> {
-        refractory(delay_ms)
-        solo_lock.tie_up()
-        beg {
-            shared_log.slide_in(tag)
-        } soothe {
-            solo_lock.untie()
-        }
-        climax m"{tag} 완료"
-    }, "Luna", 20)
-    touch p_b = partner(one_night(x) -> x * 3, 14)
-    touch solo_res = kneel [p_a, p_b]
-    moan(m"단일 스레드 partner({p_a.name}/{p_b.name}) 결과:", solo_res, "/ fits Partner:", p_a fits Partner)
-
-    touch pool = orgy(["Aria", "Sera"])
-    touch j1 = pool.dispatch(one_night(x) -> x + 5, 10)
-    touch j2 = pool.dispatch(one_night(x) -> x * 2, 12)
-    touch j1_chained = j1.then(one_night(v) -> m"job1={v}")
-    touch pool_res = kneel pool
-    moan(m"partner 기반 orgy({pool.partners}, {pool.depth()}명) 결과:", pool_res, "/ 체이닝:", kneel j1_chained)
-
-    moan("\n=== [5] raw 메모리 + 포인터 + beg/soothe(finally) 정리 ===")
-    touch hp = 50
-    raw {
-        touch p = leash(hp)
-        yank(p) gentler
-        yank(p) += 1
-        touch h = stretch({"msg": "힙 속 딕셔너리"})
-        beg {
-            moan("포인터 hp:", hp, "/ 힙 데이터:", yank(h))
-        } soothe {
-            drain(h)
-            moan("soothe 블록으로 힙 안전 해제 완료")
-        }
-    }
-
-    moan("\n=== [6] v2.2 신기능: fantasy/scene, taste/fits, 구조 분해, 삼항, 리터럴 ===")
-    touch [head, *tail] = [10, 20, 30, 40]
-    touch {name: guest_name, rank = "S"} = profile
-    touch x, y = 1_000, 0x10
-    x, y = y, x
-    touch verdict = (sum_all(100, *tail) >= 190) ? "완벽" : "아쉬움"
-    moan(m"head={head}, tail={tail}, guest={guest_name}({rank}), swap=({x}, {y}), verdict={verdict}")
-    moan("taste/fits:", taste(v), v fits DomVault, 3.14 fits Number, "a" < "b", +42, "\u2665")
-    fantasy (rank) {
-        scene "S" {
-            moan("fantasy 분기 -> S 등급 라운지 입장")
-        }
-        scene "A", "B" {
-            moan("fantasy 분기 -> 일반 라운지 입장")
-        }
-        rough {
-            moan("fantasy 분기 -> 대기실")
-        }
-    }
-} aftercare
-"""
-
-
-def run_module_file_demo(interp: Interpreter) -> None:
-    """임시 .ah 파일을 만들어 파일 모듈 invite 및 순환 참조 감지를 시연합니다."""
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp_path = Path(tmp)
-        (tmp_path / "helper.ah").write_text(
-            'chastity GREETING = "외부 모듈에서 초대됨"\n'
-            'position fancy(name) { climax GREETING + " -> " + name.scream() }\n',
-            encoding="utf-8",
-        )
-        (tmp_path / "cycle_a.ah").write_text('invite "cycle_b.ah"\n', encoding="utf-8")
-        (tmp_path / "cycle_b.ah").write_text('invite "cycle_a.ah"\n', encoding="utf-8")
-        main_ah = tmp_path / "main.ah"
-        main_ah.write_text(
-            'from "helper" invite fancy\n'
-            'foreplay {\n'
-            '    moan("\\n=== [7] 외부 .ah 파일 모듈 from ... invite & 순환 참조 감지 ===")\n'
-            '    moan(fancy("velvet"))\n'
-            '    beg {\n'
-            '        invite "cycle_a"\n'
-            '    } punish (CircularInviteError as err) {\n'
-            '        whimper("순환 invite 차단 ->", err)\n'
-            '    }\n'
-            '} aftercare\n',
-            encoding="utf-8",
-        )
-        interp.run(main_ah.read_text(encoding="utf-8"), file_path=main_ah)
 
 
 def run_repl(debug: bool = True) -> None:
@@ -7008,36 +6790,25 @@ def _ensure_utf8_stdio() -> None:
 def main() -> None:
     _ensure_utf8_stdio()
     parser = argparse.ArgumentParser(description="LustScript (.ah) v2.2 파이썬 인터프리터")
-    parser.add_argument("file", nargs="?", help="실행할 .ah 소스 파일 경로")
-    parser.add_argument("--repl", action="store_true", help="대화형 REPL 모드 시작")
+    parser.add_argument("file", nargs="?", help="실행할 .ah 소스 파일 경로 (생략 시 REPL 시작)")
+    parser.add_argument("--repl", action="store_true", help="대화형 REPL 모드 시작 (파일 미지정 시 기본 동작)")
     parser.add_argument("--quiet", action="store_true", help="whisper 디버그 로그 비활성화")
     args = parser.parse_args()
 
-    if args.repl:
+    if args.repl or not args.file:
         run_repl(debug=not args.quiet)
         return
 
-    if args.file:
-        path = Path(args.file)
-        try:
-            source = path.read_text(encoding="utf-8-sig")
-        except (OSError, UnicodeDecodeError) as err:
-            print(f"파일을 읽을 수 없습니다: {err}", file=sys.stderr)
-            sys.exit(1)
+    path = Path(args.file)
+    try:
+        source = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as err:
+        print(f"파일을 읽을 수 없습니다: {err}", file=sys.stderr)
+        sys.exit(1)
 
-        interp = Interpreter(debug=not args.quiet)
-        try:
-            interp.run(source, file_path=path)
-        except LustError as err:
-            print(err, file=sys.stderr)
-            sys.exit(1)
-        return
-
-    print("인자가 지정되지 않아 LustScript v2.2 Full-Immersion 종합 데모를 실행합니다.\n")
     interp = Interpreter(debug=not args.quiet)
     try:
-        interp.run(DEMO_CODE)
-        run_module_file_demo(interp)
+        interp.run(source, file_path=path)
     except LustError as err:
         print(err, file=sys.stderr)
         sys.exit(1)

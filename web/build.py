@@ -28,11 +28,6 @@ SRC_ROOT = WEB_ROOT / "src"
 DIST_ROOT = WEB_ROOT / "dist"
 GITHUB_REPO_URL = "https://github.com/ZEUN-B174/LustScript"
 
-# Import DEMO_CODE directly from root LustScript.py (single source of truth)
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
-import LustScript  # noqa: E402
-
 
 @dataclass
 class DocSpec:
@@ -414,6 +409,7 @@ def rewrite_href(href: str, doc: DocSpec) -> str:
         "hello.ah": "hello",
         "hello_world.ah": "hello_world",
         "velvet_trial.ah": "velvet_trial",
+        "demo.ah": "demo",
     }
     clean_name = Path(path_part).name
     if clean_name in example_map and path_part.endswith(".ah"):
@@ -939,7 +935,7 @@ def build_examples_js() -> str:
     hello_code = (REPO_ROOT / "hello.ah").read_text(encoding="utf-8-sig")
     hello_world_code = (REPO_ROOT / "hello_world.ah").read_text(encoding="utf-8-sig")
     velvet_trial_code = (REPO_ROOT / "velvet_trial.ah").read_text(encoding="utf-8-sig")
-    demo_code = LustScript.DEMO_CODE.strip() + "\n"
+    demo_code = (REPO_ROOT / "demo.ah").read_text(encoding="utf-8-sig")
 
     multifile_main = """// 멀티파일 invite / from ... invite 데모
 // 상단의 'atelier.ah' 탭도 클릭해서 함께 수정해 보세요!
@@ -1019,9 +1015,9 @@ foreplay {
             "note": "velvet_trial.ah 대화형 게임을 불러왔습니다. 실행 후 콘솔에서 직접 입력해 보세요!",
         },
         "demo": {
-            "entry": "demo_v22.ah",
-            "files": {"demo_v22.ah": demo_code},
-            "note": "LustScript v2.2 내장 종합 데모를 불러왔습니다.",
+            "entry": "demo.ah",
+            "files": {"demo.ah": demo_code},
+            "note": "demo.ah v2.2 종합 데모를 불러왔습니다.",
         },
         "multifile": {
             "entry": "main.ah",

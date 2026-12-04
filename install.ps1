@@ -207,7 +207,7 @@ try {
     Write-Host ''
     Write-Host 'Try running (open a new terminal if another window does not see it yet):'
     Write-Host '  lustscript --help'
-    Write-Host '  ah --repl'
+    Write-Host '  ah'
     Write-Host '  ah hello.ah'
 } finally {
     if (Test-Path -LiteralPath $tempRoot) {

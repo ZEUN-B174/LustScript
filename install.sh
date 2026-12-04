@@ -260,5 +260,5 @@ fi
 echo ""
 echo "Try running:"
 echo "  lustscript --help"
-echo "  ah --repl"
+echo "  ah"
 echo "  ah hello.ah"

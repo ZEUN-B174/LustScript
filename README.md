@@ -5,7 +5,7 @@
 
 - **단일 파일 · 무의존성**: Python 표준 라이브러리만 사용하며 별도 패키지 설치가 필요 없습니다.
 - **완전한 몰입(Full-Immersion)**: 파이썬 내장 메서드의 누수를 차단하고 리스트·딕셔너리·문자열 전용 메서드와 27종 커스텀 예외(`LustRuntimeError` 계열 25종)를 제공합니다.
-- **실용적인 실행 환경**: `.ah` 스크립트 실행, 내장 종합 데모, 중괄호 자동 균형을 지원하는 대화형 REPL을 제공합니다.
+- **실용적인 실행 환경**: `.ah` 스크립트 실행, 중괄호 자동 균형을 지원하는 대화형 REPL, 그리고 바로 실행 가능한 동봉 `.ah` 예제를 제공합니다.
 
 ---
 
@@ -27,9 +27,9 @@ curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.s
 
 ```bash
 # 전역 설치 후 실행 예시
+ah                        # 대화형 REPL 실행 (또는 lustscript / ah --repl)
 lustscript hello.ah       # 또는 ah hello.ah
 ah --quiet hello_world.ah # whisper 디버그 로그 끄기
-ah --repl                 # 대화형 REPL 실행
 ```
 
 > 특정 버전 설치는 `LUSTSCRIPT_VERSION=v2.2.0` 환경변수를 지정하고, 제거는 `LUSTSCRIPT_UNINSTALL=1`(또는 `.\install.ps1 -Uninstall` / `sh install.sh --uninstall`)을 사용하세요.
@@ -39,17 +39,17 @@ ah --repl                 # 대화형 REPL 실행
 - 요구 사항: Python 3.9 이상 (외부 패키지 불필요)
 
 ```bash
-# 1) 내장 v2.2 종합 데모 실행 (모든 핵심 기능 시연)
+# 1) 대화형 REPL 실행 (인자 생략 시 기본 동작, 종료: exit 또는 quit)
 python LustScript.py
 
-# 2) .ah 스크립트 파일 실행
+# 2) v2.2 종합 데모 실행 (모든 핵심 기능 시연)
+python LustScript.py demo.ah
+
+# 3) .ah 스크립트 파일 실행
 python LustScript.py hello.ah
 
-# 3) whisper 디버그 로그 끄고 실행
+# 4) whisper 디버그 로그 끄고 실행
 python LustScript.py --quiet hello_world.ah
-
-# 4) 대화형 REPL 실행 (종료: exit 또는 quit)
-python LustScript.py --repl
 
 # 5) 전체 자동 회귀 테스트 실행 (표준 라이브러리 unittest)
 python -m unittest discover -s tests -v
@@ -123,6 +123,7 @@ foreplay {
 | --- | --- | --- | --- |
 | [`hello.ah`](hello.ah) | 입문 | 최소 구조의 Hello World | `python LustScript.py hello.ah` |
 | [`hello_world.ah`](hello_world.ah) | 중급 | OOP, `contract`, `@gag`, 비동기 `crave`/`kneel`, `collar`, `raw` 포인터를 총동원한 Hello World | `python LustScript.py hello_world.ah` |
+| [`demo.ah`](demo.ah) | 종합 | v2.2 핵심 기능 종합 데모 (상속·`locked` 격리, `collar`, 표준 모듈, `partner`/`orgy`, `raw` 힙, `fantasy`/`scene`) | `python LustScript.py demo.ah` |
 | [`velvet_trial.ah`](velvet_trial.ah) | 종합 | 대화형 턴제 시뮬레이터 (`swallow` 입력, `orgy`/`cuffs` 결산, 가상 힙 기록, 멀티 엔딩) | `python LustScript.py velvet_trial.ah` |
 
 ---
@@ -173,5 +174,6 @@ foreplay {
 │   └── test_web_runtime.py  # 웹 런타임·정적 사이트 빌드 회귀 테스트
 ├── hello.ah             # 최소 Hello World 예제
 ├── hello_world.ah       # 풀 기능 활용 Hello World 예제
+├── demo.ah              # v2.2 핵심 기능 종합 데모 예제
 └── velvet_trial.ah      # 대화형 턴제 게임 예제
 ```

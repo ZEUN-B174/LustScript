@@ -17,14 +17,15 @@ web/                   # 공식 문서 정적 사이트 빌더 및 Pyodide 웹 �
 tests/                 # 표준 라이브러리 unittest 회귀 테스트 스위트 (test_lustscript.py, test_web_runtime.py)
 hello.ah               # 최소 Hello World
 hello_world.ah         # 풀 기능 Hello World
+demo.ah                # v2.2 핵심 기능 종합 데모
 velvet_trial.ah        # 대화형 턴제 시뮬레이터 (swallow 표준입력 사용)
 ```
 
 ```bash
-python LustScript.py                       # 내장 v2.2 종합 데모 + 외부 모듈 데모 실행
-python LustScript.py <script.ah>           # .ah 파일 실행
+python LustScript.py                       # 대화형 REPL (파일 미지정 시 기본 동작)
+python LustScript.py <script.ah>           # .ah 파일 실행 (예: demo.ah, hello.ah)
 python LustScript.py --quiet <file.ah>     # whisper() 디버그 로그 비활성화
-python LustScript.py --repl                # 대화형 REPL
+python LustScript.py --repl                # 대화형 REPL 명시 실행
 python -m unittest discover -s tests -v    # 전체 회귀 테스트 스위트 실행
 ```
 
@@ -32,7 +33,7 @@ python -m unittest discover -s tests -v    # 전체 회귀 테스트 스위트 �
 - `.ah` 파일을 생성·수정했다면 반드시 `python LustScript.py <파일.ah>`로 직접 실행해 **종료 코드 0** 및 의도치 않은 `[WARNING]`(`NoAftercareWarning`, `StickyLeakWarning`) 미발생을 확인하세요.
 - `LustScript.py`를 수정했다면:
   1. 단일 파일·외부 의존성 0개 원칙과 파이썬 내장 메서드 누수 차단 원칙을 유지하세요.
-  2. `python -m unittest discover -s tests -v`, `python LustScript.py`, `python LustScript.py hello.ah`, `python LustScript.py hello_world.ah`를 모두 실행해 회귀가 없는지 확인하세요.
+  2. `python -m unittest discover -s tests -v`, `python LustScript.py demo.ah`, `python LustScript.py hello.ah`, `python LustScript.py hello_world.ah`를 모두 실행해 회귀가 없는지 확인하세요.
   3. 문법·메서드·예외·표준 모듈이 바뀌면 `README.md`, `docs/`, `AGENTS.md`, `lustscript-vscode/`, `web/`을 함께 동기화하세요.
 
 ---

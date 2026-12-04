@@ -25,9 +25,10 @@ jobs:
       - name: Run unit tests and sample scripts
         run: |
           python -m unittest discover -s tests -v
-          python LustScript.py
+          python LustScript.py demo.ah
           python LustScript.py hello.ah
           python LustScript.py hello_world.ah
+          printf 'moan(40 + 2)\nexit\n' | python LustScript.py
 
   build:
     name: Build (${{ matrix.asset_name }})
@@ -79,8 +80,12 @@ jobs:
           }
           & .\dist\lustscript.exe --quiet hello_world.ah
           if ($LASTEXITCODE -ne 0) { throw "hello_world.ah failed with exit code $LASTEXITCODE" }
-          & .\dist\lustscript.exe | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "Built-in demo failed with exit code $LASTEXITCODE" }
+          & .\dist\lustscript.exe demo.ah | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "demo.ah failed with exit code $LASTEXITCODE" }
+          $replOut = "moan(40 + 2)`nexit`n" | & .\dist\lustscript.exe
+          if ($LASTEXITCODE -ne 0 -or ($replOut -join "`n") -notmatch '42') {
+            throw "Default REPL smoke test failed: $replOut"
+          }
           New-Item -ItemType Directory -Force -Path release-dist | Out-Null
           Copy-Item -Force ".\dist\${{ matrix.binary_name }}" ".\release-dist\${{ matrix.asset_name }}"
 
@@ -96,7 +101,12 @@ jobs:
             exit 1
           fi
           "./dist/${{ matrix.binary_name }}" --quiet hello_world.ah
-          "./dist/${{ matrix.binary_name }}" >/dev/null
+          "./dist/${{ matrix.binary_name }}" demo.ah >/dev/null
+          repl_out="$(printf 'moan(40 + 2)\nexit\n' | "./dist/${{ matrix.binary_name }}")"
+          case "$repl_out" in
+            *42*) ;;
+            *) echo "Default REPL smoke test failed: $repl_out" >&2; exit 1 ;;
+          esac
           mkdir -p release-dist
           cp "./dist/${{ matrix.binary_name }}" "./release-dist/${{ matrix.asset_name }}"
 

@@ -1096,8 +1096,12 @@ class TestReplAndExamples(LustScriptTestCase):
         self.assertEqual(ls.count_brace_balance('moan(m"hi {1 + 2} {{")'), 0)
         self.assertGreater(ls.count_brace_balance('moan(m"hi {1 +'), 0)
 
-    def test_builtin_demo_and_bundled_examples(self) -> None:
-        out, err, interp = self.run_lust(ls.DEMO_CODE)
+    def test_bundled_demo_and_examples(self) -> None:
+        demo_path = ROOT_DIR / "demo.ah"
+        out, err, _ = self.run_lust(
+            demo_path.read_text(encoding="utf-8-sig"),
+            file_path=demo_path,
+        )
         self.assertIn("공용 풀 병렬 비동기 결과: [20, 40, 60]", out)
         self.assertNotIn("[WARNING]", err)
 
@@ -2529,6 +2533,20 @@ class TestV22Features(LustScriptTestCase):
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(proc.stdout.strip(), "exit-now")
+
+        # 파일 인자 없이 실행하면 기본으로 REPL 진입
+        proc_default_repl = subprocess.run(
+            [sys.executable, str(ROOT_DIR / "LustScript.py")],
+            input='touch a = 21\nmoan(a * 2)\nexit\n',
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=5,
+            check=False,
+        )
+        self.assertEqual(proc_default_repl.returncode, 0, proc_default_repl.stderr)
+        self.assertIn("Interactive REPL", proc_default_repl.stdout)
+        self.assertIn("42", proc_default_repl.stdout)
 
         # --quiet --repl 모드에서 whisper 숨김 확인
         proc_repl = subprocess.run(

@@ -56,13 +56,14 @@ LustError
 ### CLI 실행 옵션
 
 ```bash
-python LustScript.py                      # v2.2 내장 종합 데모 + 외부 모듈 데모 실행
-python LustScript.py script.ah            # .ah 파일 실행
+python LustScript.py                      # 대화형 REPL 시작 (기본 동작)
+python LustScript.py script.ah            # .ah 파일 실행 (예: demo.ah)
 python LustScript.py --quiet script.ah    # whisper() 디버그 출력 비활성화
-python LustScript.py --repl               # 대화형 REPL 시작
+python LustScript.py --repl               # 대화형 REPL 명시 시작
 ```
 
-### 대화형 REPL (`--repl`)
+### 대화형 REPL (기본 실행 / `--repl`)
+- 파일 경로 없이 `python LustScript.py`(또는 전역 설치 CLI `lustscript` / `ah`)만 실행하면 바로 대화형 REPL로 진입합니다(`--repl` 옵션으로 명시할 수도 있습니다).
 - 기본 프롬프트는 `ah> `이며, 중괄호 `{`가 열려 있거나 블록 주석 `/*`가 닫히지 않은 경우 자동으로 이어 쓰기 프롬프트 `... `로 전환됩니다.
 - 문자열 리터럴(`"..."`, `'...'`)이나 주석(`//`, `/* ... */`) 안의 `{` / `}`는 블록 균형 계산에서 정확히 무시됩니다.
 - REPL에서는 한 줄씩 입력할 때마다 힙 누수 검사(`StickyLeakWarning`)를 생략하므로 `stretch()` 실험을 편하게 이어갈 수 있습니다.

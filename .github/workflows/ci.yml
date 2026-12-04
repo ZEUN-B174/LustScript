@@ -32,11 +32,12 @@ jobs:
       - name: Run unittest regression suite
         run: python -m unittest discover -s tests -v
 
-      - name: Run demo and bundled examples
+      - name: Run bundled examples and default REPL
         run: |
-          python -c "import subprocess, sys; r = subprocess.run([sys.executable, 'LustScript.py'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0, r.stderr"
+          python -c "import subprocess, sys; r = subprocess.run([sys.executable, 'LustScript.py', 'demo.ah'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0, r.stderr"
           python -c "import subprocess, sys; out = subprocess.check_output([sys.executable, 'LustScript.py', 'hello.ah'], text=True, encoding='utf-8').strip(); assert out == 'Hello, World!', repr(out)"
           python -c "import subprocess, sys; r = subprocess.run([sys.executable, 'LustScript.py', '--quiet', 'hello_world.ah'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0, r.stderr"
+          python -c "import subprocess, sys; r = subprocess.run([sys.executable, 'LustScript.py'], input='moan(40 + 2)\nexit\n', capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0 and '42' in r.stdout, r.stderr"
 
   js-and-web-checks:
     name: VS Code & Web Playground JS Checks

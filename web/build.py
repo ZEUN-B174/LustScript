@@ -425,6 +425,8 @@ def rewrite_href(href: str, doc: DocSpec) -> str:
         return f"{root_prefix}llms.txt"
     if path_part in ("AGENTS.md", "../AGENTS.md"):
         return f"{GITHUB_REPO_URL}/blob/main/AGENTS.md{anchor}"
+    if path_part in ("LICENSE", "../LICENSE"):
+        return f"{GITHUB_REPO_URL}/blob/main/LICENSE{anchor}"
     if path_part.startswith("docs/") and path_part.endswith(".md"):
         stem = Path(path_part).stem
         return f"{root_prefix}docs/{stem}.html{anchor}"

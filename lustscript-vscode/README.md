@@ -37,3 +37,7 @@ code --install-extension lustscript-lang-1.5.0.vsix
 ## 설정
 
 - `lustscript.diagnostics.enable` (기본값 `true`): `.ah` 파일 실시간 정적 진단 및 Quick Fix 활성화 여부
+
+## 라이선스
+
+이 확장은 **MIT License** 하에 배포됩니다. 자세한 내용은 [`LICENSE`](LICENSE) 파일을 참고하세요.

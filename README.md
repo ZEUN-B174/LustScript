@@ -180,6 +180,7 @@ curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/docs/AGEN
 ```text
 .
 ├── LustScript.py        # 단일 파일 인터프리터 (렉서, 파서, 실행기, 표준 모듈, REPL)
+├── LICENSE              # MIT 라이선스
 ├── install.ps1          # Windows 전역 설치·제거 스크립트 (lustscript / ah)
 ├── install.sh           # macOS / Linux 전역 설치·제거 스크립트 (lustscript / ah)
 ├── .github/workflows/   # GitHub Pages 배포 및 멀티 플랫폼 자동 릴리즈 워크플로우
@@ -204,3 +205,9 @@ curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/docs/AGEN
 ├── demo.ah              # v2.3 핵심 기능 종합 데모 예제
 └── velvet_trial.ah      # 대화형 턴제 게임 예제
 ```
+
+---
+
+## 라이선스
+
+이 프로젝트는 **MIT License** 하에 배포됩니다. 자세한 내용은 [`LICENSE`](LICENSE) 파일을 참고하세요.

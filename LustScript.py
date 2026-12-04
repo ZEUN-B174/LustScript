@@ -1,6 +1,6 @@
 r"""
-LustScript (.ah) Interpreter v2.2 (Full-Immersion Edition)
-==========================================================
+LustScript (.ah) Interpreter v2.3.0 (Full-Immersion Edition)
+============================================================
 컴퓨터공학의 핵심 개념과 심화 문법을 LustScript 어휘와 세계관으로 완벽 구현한
 단일 파일 재귀 하강(Recursive-Descent) 인터프리터입니다.
 
@@ -44,10 +44,16 @@ LustScript (.ah) Interpreter v2.2 (Full-Immersion Edition)
   내장 표준 모듈("std/pleasure", "std/afterglow"), 모듈 캐싱 및 순환 참조 감지(CircularInviteError)
 
 사용법:
-  python LustScript.py                # 대화형 REPL 모드 실행
-  python LustScript.py script.ah      # .ah 파일 실행
-  python LustScript.py --quiet ...    # whisper 디버그 로그 비활성화
-  python LustScript.py --repl         # 대화형 REPL 모드 명시 실행
+  python LustScript.py                      # 대화형 REPL 모드 실행
+  python LustScript.py script.ah            # .ah 파일 실행
+  python LustScript.py -c "moan(1 + 2)"     # 한 줄 코드 즉시 실행
+  python LustScript.py -                    # 표준 입력(stdin)에서 코드 실행
+  python LustScript.py -i script.ah         # 실행 후 상태를 유지한 채 REPL 진입
+  python LustScript.py --check script.ah    # 실행 없이 문법(렉싱·파싱)만 검사
+  python LustScript.py -q script.ah         # whisper 디버그 로그 비활성화 (--quiet)
+  python LustScript.py --repl               # 대화형 REPL 모드 명시 실행
+  python LustScript.py -V                   # 버전 정보 출력 (--version)
+  python LustScript.py -h                   # 도움말 출력 (--help)
 """
 
 from __future__ import annotations
@@ -66,6 +72,11 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
+
+LUSTSCRIPT_VERSION = "v2.3.0"
+LUSTSCRIPT_SERIES = "v2.3"
+LUSTSCRIPT_EDITION = "Full-Immersion Edition"
+__version__ = LUSTSCRIPT_VERSION
 
 
 # =============================================================================
@@ -6746,11 +6757,41 @@ class Interpreter:
 # =============================================================================
 
 
-def run_repl(debug: bool = True) -> None:
+REPL_HELP_TEXT = """\
+LustScript (.ah) REPL 도움말
+----------------------------
+REPL 명령어:
+  help            이 도움말 표시
+  exit, quit      REPL 종료 (Ctrl+C / Ctrl+D 가능)
+
+자주 쓰는 문법 요약:
+  touch x = 10            변수 선언      chastity C = 3.14       상수 선언
+  hard / soft / dry       불리언 / Null  m"값: {x}"              문자열 보간
+  moan(x)                 표준 출력      whisper(x) / whimper(x) 디버그 / 에러 출력
+  tease (cond) { ... }    조건문         rough tease / rough     else if / else
+  caress x in 1 all_the_way 5 { ... }    반복문 (범위: edging / all_the_way / pace)
+  position f(a) { climax a * 2 }         함수 정의 / 반환
+  invite "std/pleasure" as p             표준 모듈 불러오기 (std/pleasure, std/afterglow)
+
+팁: 중괄호 { ... } 나 블록 주석 /* ... */ 이 열려 있으면 자동으로 여러 줄 입력(... )으로 이어집니다.
+CLI 실행 옵션은 터미널에서 --help 를 참고하세요."""
+
+
+def check_syntax(source: str) -> Program:
+    """코드를 실행하지 않고 렉싱과 파싱만 수행해 문법 오류를 검증합니다."""
+    try:
+        tokens = Lexer(source).tokenize()
+        return Parser(tokens).parse()
+    except RecursionError:
+        raise OverstimulatedError("호출 또는 표현식 중첩 깊이가 한도를 초과했습니다.") from None
+
+
+def run_repl(debug: bool = True, interp: Optional[Interpreter] = None) -> None:
     """문자열/주석을 무시하는 정확한 중괄호 카운터가 적용된 대화형 REPL."""
-    interp = Interpreter(debug=debug)
-    print("LustScript (.ah) v2.2 Full-Immersion Interactive REPL")
-    print("종료하려면 'exit' 또는 'quit'을 입력하세요.\n")
+    if interp is None:
+        interp = Interpreter(debug=debug)
+    print(f"LustScript (.ah) {LUSTSCRIPT_VERSION} ({LUSTSCRIPT_EDITION}) Interactive REPL")
+    print("도움말은 'help', 종료하려면 'exit' 또는 'quit'을 입력하세요.\n")
 
     buffer: List[str] = []
 
@@ -6761,6 +6802,10 @@ def run_repl(debug: bool = True) -> None:
         except (EOFError, KeyboardInterrupt):
             print("\nREPL을 종료합니다.")
             break
+
+        if not buffer and line.strip() == "help":
+            print(REPL_HELP_TEXT)
+            continue
 
         if not buffer and line.strip() in ("exit", "quit"):
             print("뒤처리 완료. REPL을 종료합니다.")
@@ -6787,31 +6832,145 @@ def _ensure_utf8_stdio() -> None:
                 pass
 
 
-def main() -> None:
-    _ensure_utf8_stdio()
-    parser = argparse.ArgumentParser(description="LustScript (.ah) v2.2 파이썬 인터프리터")
-    parser.add_argument("file", nargs="?", help="실행할 .ah 소스 파일 경로 (생략 시 REPL 시작)")
-    parser.add_argument("--repl", action="store_true", help="대화형 REPL 모드 시작 (파일 미지정 시 기본 동작)")
-    parser.add_argument("--quiet", action="store_true", help="whisper 디버그 로그 비활성화")
-    args = parser.parse_args()
+def _read_source_from_stdin() -> str:
+    source = sys.stdin.read()
+    if source.startswith("\ufeff"):
+        return source[1:]
+    return source
 
-    if args.repl or not args.file:
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        add_help=False,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description=(
+            f"LustScript (.ah) {LUSTSCRIPT_VERSION} ({LUSTSCRIPT_EDITION}) — "
+            "단일 파일 인터프리터"
+        ),
+        epilog=(
+            "실행 예시:\n"
+            "  %(prog)s                        대화형 REPL 시작 (기본 동작)\n"
+            "  %(prog)s hello.ah               .ah 스크립트 파일 실행\n"
+            '  %(prog)s -c "moan(1 + 2)"       한 줄 코드 즉시 실행\n'
+            "  %(prog)s -                      표준 입력(stdin)에서 코드 실행\n"
+            "  %(prog)s -i hello.ah            파일 실행 후 상태를 유지한 채 REPL 진입\n"
+            "  %(prog)s -q hello_world.ah      whisper() 디버그 로그 비활성화\n"
+            "  %(prog)s --check demo.ah        실행 없이 문법(렉싱·파싱)만 검사\n"
+            "  %(prog)s -V                     버전 정보 출력"
+        ),
+    )
+    parser.add_argument(
+        "file",
+        nargs="?",
+        help="실행할 .ah 소스 파일 경로 ('-' 지정 시 표준 입력에서 실행, 생략 시 REPL 시작)",
+    )
+    parser.add_argument(
+        "-h",
+        "--help",
+        action="help",
+        default=argparse.SUPPRESS,
+        help="이 도움말 메시지를 표시하고 종료",
+    )
+    parser.add_argument(
+        "-V",
+        "--version",
+        action="version",
+        version=f"LustScript {LUSTSCRIPT_VERSION} ({LUSTSCRIPT_EDITION})",
+        help="버전 정보를 출력하고 종료",
+    )
+    parser.add_argument(
+        "-c",
+        "--eval",
+        dest="command",
+        metavar="CODE",
+        help="문자열로 전달된 LustScript 코드를 즉시 실행",
+    )
+    parser.add_argument(
+        "-i",
+        "--inspect",
+        action="store_true",
+        help="스크립트 또는 -c 코드 실행 후 현재 상태를 유지한 채 REPL 진입",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="코드를 실행하지 않고 문법(렉싱·파싱)만 검사",
+    )
+    parser.add_argument(
+        "-q",
+        "--quiet",
+        action="store_true",
+        help="whisper() 디버그 로그 비활성화",
+    )
+    parser.add_argument(
+        "--repl",
+        action="store_true",
+        help="대화형 REPL 모드 명시 시작 (파일 미지정 시 기본 동작)",
+    )
+    return parser
+
+
+def main(argv: Optional[List[str]] = None) -> None:
+    _ensure_utf8_stdio()
+    parser = build_arg_parser()
+    args = parser.parse_args(argv)
+
+    if args.command is not None and args.file is not None:
+        parser.error("-c/--eval 옵션과 파일 경로는 함께 지정할 수 없습니다.")
+
+    if args.repl and (args.command is not None or args.file is not None):
+        parser.error(
+            "--repl 옵션은 파일 경로 또는 -c/--eval과 함께 사용할 수 없습니다. "
+            "실행 후 REPL로 이어가려면 -i/--inspect를 사용하세요."
+        )
+
+    if args.check:
+        if args.repl or args.inspect:
+            parser.error("--check 옵션은 --repl 또는 -i/--inspect 옵션과 함께 사용할 수 없습니다.")
+        if args.command is None and args.file is None:
+            parser.error(
+                "--check 옵션에는 검사할 파일 경로, -c/--eval 코드, 또는 '-' (표준 입력)가 필요합니다."
+            )
+
+    if args.command is None and args.file is None:
         run_repl(debug=not args.quiet)
         return
 
-    path = Path(args.file)
-    try:
-        source = path.read_text(encoding="utf-8-sig")
-    except (OSError, UnicodeDecodeError) as err:
-        print(f"파일을 읽을 수 없습니다: {err}", file=sys.stderr)
-        sys.exit(1)
+    file_path: Optional[Path] = None
+    if args.command is not None:
+        source = args.command
+    elif args.file == "-":
+        try:
+            source = _read_source_from_stdin()
+        except (OSError, UnicodeDecodeError) as err:
+            print(f"표준 입력을 읽을 수 없습니다: {err}", file=sys.stderr)
+            sys.exit(1)
+    else:
+        file_path = Path(args.file)
+        try:
+            source = file_path.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeDecodeError) as err:
+            print(f"파일을 읽을 수 없습니다: {err}", file=sys.stderr)
+            sys.exit(1)
+
+    if args.check:
+        try:
+            check_syntax(source)
+        except LustError as err:
+            print(err, file=sys.stderr)
+            sys.exit(1)
+        return
 
     interp = Interpreter(debug=not args.quiet)
     try:
-        interp.run(source, file_path=path)
+        interp.run(source, check_leaks=not args.inspect, file_path=file_path)
     except LustError as err:
         print(err, file=sys.stderr)
-        sys.exit(1)
+        if not args.inspect:
+            sys.exit(1)
+
+    if args.inspect:
+        run_repl(debug=not args.quiet, interp=interp)
 
 
 if __name__ == "__main__":

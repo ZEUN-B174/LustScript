@@ -1,6 +1,6 @@
 # LustScript (.ah) VS Code Extension (v1.5.0)
 
-LustScript v2.2 (Full-Immersion Edition) 전용 VS Code 확장 패키지입니다. 외부 의존성(`node_modules`) 없이 순수 JavaScript로 동작합니다.
+LustScript v2.3 (Full-Immersion Edition) 전용 VS Code 확장 패키지입니다. 외부 의존성(`node_modules`) 없이 순수 JavaScript로 동작합니다.
 
 ## 제공 기능
 

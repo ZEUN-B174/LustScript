@@ -1,4 +1,4 @@
-# LustScript (`.ah`) v2.2 — Full-Immersion Edition
+# LustScript (`.ah`) v2.3 — Full-Immersion Edition
 공식 홈페이지: https://zeun-b174.github.io/LustScript/
 
 컴퓨터공학의 핵심 개념(렉시컬 스코프, 클로저, 데코레이터, 가상 포인터·힙 메모리, OOP·정적 멤버·인터페이스·접근 제어, 비동기 Promise, 뮤텍스·스레드 풀, 모듈 시스템)을 **LustScript** 어휘와 세계관으로 구현한 단일 파일 재귀 하강(Recursive-Descent) 인터프리터입니다. 왜 이딴걸 만들었는지 궁금하시다면 아니 원래는 걍 심심풀이로 만들려던거였는데 llm이랑 신나서 대화하다가 이지경까지 옴;
@@ -27,29 +27,39 @@ curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.s
 
 ```bash
 # 전역 설치 후 실행 예시
-ah                        # 대화형 REPL 실행 (또는 lustscript / ah --repl)
-lustscript hello.ah       # 또는 ah hello.ah
-ah --quiet hello_world.ah # whisper 디버그 로그 끄기
+ah                          # 대화형 REPL 실행 (또는 lustscript / ah --repl)
+lustscript hello.ah         # 또는 ah hello.ah
+ah -c 'moan(1 + 2)'         # 한 줄 코드 즉시 실행 (--eval)
+ah -q hello_world.ah        # whisper 디버그 로그 끄기 (--quiet)
+ah -i hello.ah              # 실행 후 상태를 유지한 채 REPL 진입 (--inspect)
+ah --check demo.ah          # 실행 없이 문법(렉싱·파싱)만 검사
+ah -V                       # 버전 정보 출력 (--version)
+ah -h                       # 도움말 출력 (--help)
 ```
 
-> 특정 버전 설치는 `LUSTSCRIPT_VERSION=v2.2.0` 환경변수를 지정하고, 제거는 `LUSTSCRIPT_UNINSTALL=1`(또는 `.\install.ps1 -Uninstall` / `sh install.sh --uninstall`)을 사용하세요.
+> 특정 버전 설치는 `LUSTSCRIPT_VERSION=v2.3.0` 환경변수를 지정하고, 제거는 `LUSTSCRIPT_UNINSTALL=1`(또는 `.\install.ps1 -Uninstall` / `sh install.sh --uninstall`)을 사용하세요.
 
 ### 방법 2) Python으로 직접 실행
 
 - 요구 사항: Python 3.9 이상 (외부 패키지 불필요)
 
 ```bash
-# 1) 대화형 REPL 실행 (인자 생략 시 기본 동작, 종료: exit 또는 quit)
+# 1) 대화형 REPL 실행 (인자 생략 시 기본 동작, 도움말: help, 종료: exit 또는 quit)
 python LustScript.py
 
-# 2) v2.2 종합 데모 실행 (모든 핵심 기능 시연)
+# 2) v2.3 종합 데모 실행 (모든 핵심 기능 시연)
 python LustScript.py demo.ah
 
-# 3) .ah 스크립트 파일 실행
+# 3) .ah 스크립트 파일 / 한 줄 코드 / 표준 입력 실행
 python LustScript.py hello.ah
+python LustScript.py -c "moan(1 + 2)"
+echo 'moan("from stdin")' | python LustScript.py -
 
-# 4) whisper 디버그 로그 끄고 실행
-python LustScript.py --quiet hello_world.ah
+# 4) whisper 디버그 로그 끄기 / 문법 검사 / 버전·도움말 확인
+python LustScript.py -q hello_world.ah
+python LustScript.py --check demo.ah
+python LustScript.py -V
+python LustScript.py -h
 
 # 5) 전체 자동 회귀 테스트 실행 (표준 라이브러리 unittest)
 python -m unittest discover -s tests -v
@@ -123,7 +133,7 @@ foreplay {
 | --- | --- | --- | --- |
 | [`hello.ah`](hello.ah) | 입문 | 최소 구조의 Hello World | `python LustScript.py hello.ah` |
 | [`hello_world.ah`](hello_world.ah) | 중급 | OOP, `contract`, `@gag`, 비동기 `crave`/`kneel`, `collar`, `raw` 포인터를 총동원한 Hello World | `python LustScript.py hello_world.ah` |
-| [`demo.ah`](demo.ah) | 종합 | v2.2 핵심 기능 종합 데모 (상속·`locked` 격리, `collar`, 표준 모듈, `partner`/`orgy`, `raw` 힙, `fantasy`/`scene`) | `python LustScript.py demo.ah` |
+| [`demo.ah`](demo.ah) | 종합 | v2.3 핵심 기능 종합 데모 (상속·`locked` 격리, `collar`, 표준 모듈, `partner`/`orgy`, `raw` 힙, `fantasy`/`scene`) | `python LustScript.py demo.ah` |
 | [`velvet_trial.ah`](velvet_trial.ah) | 종합 | 대화형 턴제 시뮬레이터 (`swallow` 입력, `orgy`/`cuffs` 결산, 가상 힙 기록, 멀티 엔딩) | `python LustScript.py velvet_trial.ah` |
 
 ---
@@ -132,7 +142,7 @@ foreplay {
 
 저장소의 [`lustscript-vscode/`](lustscript-vscode/) 폴더에 **LustScript (`.ah`) 공식 VS Code 확장(`v1.5.0`)**이 포함되어 있습니다. 외부 패키지(`node_modules`) 없이 폴더 복사만으로 바로 동작합니다.
 
-- **문법 하이라이팅**: LustScript v2.2 예약어(51개), 내장 함수(12개), 전용 메서드, 데코레이터(`@gag`, `@blindfold`), 주석(`//`, `/* */`), 확장 숫자/유니코드 이스케이프 지원
+- **문법 하이라이팅**: LustScript v2.3 예약어(51개), 내장 함수(12개), 전용 메서드, 데코레이터(`@gag`, `@blindfold`), 주석(`//`, `/* */`), 확장 숫자/유니코드 이스케이프 지원
 - **스마트 자동완성 · 호버 설명 · 인자 힌트**: 마우스 호버 시 한글 문서/시그니처 표시(`init`/`moan_as`/`master.init` 포함), 경량 타입 추론 및 `invite` 모듈 별칭 인식으로 `.` 뒤 정확한 메서드 추천, 괄호 입력 시 매개변수 및 자동 생성자 힌트 팝업
 - **실시간 진단 & Quick Fix**: 파이썬/JS 메서드(`.append()`, `.split()`, `len()` 등) 오용 감지 + 원클릭 자동 치환, `aftercare` 누락·`raw` 외부 호출·`climax` 뒤 도달 불가 코드·`chastity` 위반·`role` 내 미선언 `self.필드` 대입 사전 경고
 - **정의로 이동 (`F12`) & 아웃라인 (`Ctrl+Shift+O`)**: 파일 내 심볼 및 `invite` 로컬 `.ah` 모듈 탐색 지원
@@ -174,6 +184,6 @@ foreplay {
 │   └── test_web_runtime.py  # 웹 런타임·정적 사이트 빌드 회귀 테스트
 ├── hello.ah             # 최소 Hello World 예제
 ├── hello_world.ah       # 풀 기능 활용 Hello World 예제
-├── demo.ah              # v2.2 핵심 기능 종합 데모 예제
+├── demo.ah              # v2.3 핵심 기능 종합 데모 예제
 └── velvet_trial.ah      # 대화형 턴제 게임 예제
 ```

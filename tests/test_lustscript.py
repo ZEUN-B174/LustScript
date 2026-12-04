@@ -1,4 +1,4 @@
-"""LustScript (.ah) v2.2 표준 라이브러리(unittest) 기반 종합 회귀 테스트 스위트."""
+"""LustScript (.ah) v2.3 표준 라이브러리(unittest) 기반 종합 회귀 테스트 스위트."""
 
 from __future__ import annotations
 
@@ -2601,6 +2601,130 @@ class TestV22Features(LustScriptTestCase):
         while any(t.is_alive() for t in threads) and time.monotonic() < deadline:
             time.sleep(0.02)
         self.assertFalse(any(t.is_alive() for t in threads))
+
+    def test_cli_version_help_eval_stdin_inspect_check_and_repl_help(self) -> None:
+        cli_script = str(ROOT_DIR / "LustScript.py")
+
+        def run_cli(*cli_args: str, stdin_text: Optional[str] = None) -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                [sys.executable, cli_script, *cli_args],
+                input=stdin_text,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=5,
+                check=False,
+            )
+
+        # 버전 상수 및 -V / --version
+        self.assertEqual(ls.LUSTSCRIPT_VERSION, "v2.3.0")
+        self.assertEqual(ls.__version__, "v2.3.0")
+        for flag in ("-V", "--version"):
+            proc = run_cli(flag)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout.strip(), "LustScript v2.3.0 (Full-Immersion Edition)")
+
+        # -h / --help 한글 도움말 및 예시
+        for flag in ("-h", "--help"):
+            proc = run_cli(flag)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("--version", proc.stdout)
+            self.assertIn("--eval", proc.stdout)
+            self.assertIn("--inspect", proc.stdout)
+            self.assertIn("--check", proc.stdout)
+            self.assertIn("실행 예시:", proc.stdout)
+
+        # -c / --eval 및 -q 단축 플래그, 빈 문자열 처리
+        proc_eval = run_cli("-c", 'whisper("dbg"); moan(20 + 22)')
+        self.assertEqual(proc_eval.returncode, 0, proc_eval.stderr)
+        self.assertIn("[whisper] dbg", proc_eval.stdout)
+        self.assertIn("42", proc_eval.stdout)
+
+        proc_quiet_eval = run_cli("-q", "--eval", 'whisper("hidden"); moan("ok")')
+        self.assertEqual(proc_quiet_eval.returncode, 0, proc_quiet_eval.stderr)
+        self.assertNotIn("hidden", proc_quiet_eval.stdout)
+        self.assertEqual(proc_quiet_eval.stdout.strip(), "ok")
+
+        proc_empty_eval = run_cli("-c", "")
+        self.assertEqual(proc_empty_eval.returncode, 0, proc_empty_eval.stderr)
+        self.assertEqual(proc_empty_eval.stdout, "")
+
+        # '-' 표준 입력 실행 (선행 UTF-8 BOM 포함 허용)
+        proc_stdin = run_cli("-", stdin_text='\ufeffforeplay { moan("from-stdin") } aftercare\n')
+        self.assertEqual(proc_stdin.returncode, 0, proc_stdin.stderr)
+        self.assertEqual(proc_stdin.stdout.strip(), "from-stdin")
+
+        # --check: 실행 없이 문법만 검사 (부작용/런타임 예외 미발생)
+        proc_check_ok = run_cli("--check", "-c", 'foreplay { moan("NO_RUN"); spank "boom" } aftercare')
+        self.assertEqual(proc_check_ok.returncode, 0, proc_check_ok.stderr)
+        self.assertEqual(proc_check_ok.stdout, "")
+        self.assertEqual(proc_check_ok.stderr, "")
+
+        proc_check_stdin = run_cli("--check", "-", stdin_text="touch x = 1 + 2\n")
+        self.assertEqual(proc_check_stdin.returncode, 0, proc_check_stdin.stderr)
+        self.assertEqual(proc_check_stdin.stdout, "")
+
+        proc_check_err = run_cli("--check", "-c", "touch raw = 1")
+        self.assertEqual(proc_check_err.returncode, 1)
+        self.assertIn("LustSyntaxError", proc_check_err.stderr)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ok_file = Path(tmp) / "ok.ah"
+            ok_file.write_text(
+                "touch base = 10\nposition triple(n) { climax n * 3 }\nmoan(triple(base))\n",
+                encoding="utf-8",
+            )
+            bad_file = Path(tmp) / "bad.ah"
+            bad_file.write_text("foreplay {\n    moan(1)\n", encoding="utf-8")
+
+            proc_check_file_ok = run_cli("--check", str(ok_file))
+            self.assertEqual(proc_check_file_ok.returncode, 0, proc_check_file_ok.stderr)
+            self.assertEqual(proc_check_file_ok.stdout, "")
+
+            proc_check_file_bad = run_cli("--check", str(bad_file))
+            self.assertEqual(proc_check_file_bad.returncode, 1)
+            self.assertIn("LustSyntaxError", proc_check_file_bad.stderr)
+
+            # -i / --inspect: 파일 실행 후 변수·함수 유지한 채 REPL 진입
+            proc_inspect_file = run_cli(
+                "-i",
+                str(ok_file),
+                stdin_text="moan(triple(base + 4))\nexit\n",
+            )
+            self.assertEqual(proc_inspect_file.returncode, 0, proc_inspect_file.stderr)
+            self.assertIn("30", proc_inspect_file.stdout)
+            self.assertIn("Interactive REPL", proc_inspect_file.stdout)
+            self.assertIn("42", proc_inspect_file.stdout)
+
+        # -i -c: 초기 코드에서 런타임 오류가 나도 상태 유지하며 REPL 진입
+        proc_inspect_err = run_cli(
+            "--inspect",
+            "-c",
+            'touch kept = 7; spank "fail-early"',
+            stdin_text="moan(kept * 6)\nexit\n",
+        )
+        self.assertEqual(proc_inspect_err.returncode, 0)
+        self.assertIn("SpankError", proc_inspect_err.stderr)
+        self.assertIn("42", proc_inspect_err.stdout)
+
+        # REPL 내부 help 명령어 확인
+        proc_repl_help = run_cli(stdin_text="help\ntouch z = 9\nmoan(z)\nexit\n")
+        self.assertEqual(proc_repl_help.returncode, 0, proc_repl_help.stderr)
+        self.assertIn("LustScript (.ah) REPL 도움말", proc_repl_help.stdout)
+        self.assertIn("exit, quit", proc_repl_help.stdout)
+        self.assertIn("9", proc_repl_help.stdout)
+
+        # 상호 배타 옵션 조합 거부 (exit code 2)
+        for bad_args in (
+            ("-c", "moan(1)", str(ROOT_DIR / "hello.ah")),
+            ("--repl", str(ROOT_DIR / "hello.ah")),
+            ("--repl", "-c", "moan(1)"),
+            ("--check",),
+            ("--check", "--repl"),
+            ("--check", "-i", "-c", "moan(1)"),
+        ):
+            proc_bad = run_cli(*bad_args)
+            self.assertEqual(proc_bad.returncode, 2, f"expected exit 2 for {bad_args}, got {proc_bad.returncode}")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # AGENTS.md — LustScript (`.ah`) AI 에이전트 작업 가이드
 
-이 저장소는 단일 파일 파이썬 인터프리터 `LustScript.py`로 실행되는 커스텀 언어 **LustScript (`.ah`) v2.2 Full-Immersion Edition** 프로젝트입니다.
+이 저장소는 단일 파일 파이썬 인터프리터 `LustScript.py`로 실행되는 커스텀 언어 **LustScript (`.ah`) v2.3 Full-Immersion Edition** 프로젝트입니다.
 `.ah` 스크립트를 작성하거나 `LustScript.py`를 수정할 때, **파이썬/JS 문법을 섞어 쓰지 말고 반드시 아래 규칙을 준수**하세요.
 
 ---
@@ -17,15 +17,21 @@ web/                   # 공식 문서 정적 사이트 빌더 및 Pyodide 웹 �
 tests/                 # 표준 라이브러리 unittest 회귀 테스트 스위트 (test_lustscript.py, test_web_runtime.py)
 hello.ah               # 최소 Hello World
 hello_world.ah         # 풀 기능 Hello World
-demo.ah                # v2.2 핵심 기능 종합 데모
+demo.ah                # v2.3 핵심 기능 종합 데모
 velvet_trial.ah        # 대화형 턴제 시뮬레이터 (swallow 표준입력 사용)
 ```
 
 ```bash
 python LustScript.py                       # 대화형 REPL (파일 미지정 시 기본 동작)
 python LustScript.py <script.ah>           # .ah 파일 실행 (예: demo.ah, hello.ah)
-python LustScript.py --quiet <file.ah>     # whisper() 디버그 로그 비활성화
+python LustScript.py -c "moan(1 + 2)"      # 한 줄 코드 즉시 실행 (--eval)
+python LustScript.py -                     # 표준 입력(stdin)에서 코드 실행
+python LustScript.py -i <script.ah>        # 실행 후 상태 유지한 채 REPL 진입 (--inspect)
+python LustScript.py --check <script.ah>   # 실행 없이 문법(렉싱·파싱)만 검사
+python LustScript.py -q <file.ah>          # whisper() 디버그 로그 비활성화 (--quiet)
 python LustScript.py --repl                # 대화형 REPL 명시 실행
+python LustScript.py -V                    # 버전 정보 출력 (--version)
+python LustScript.py -h                    # 도움말 출력 (--help)
 python -m unittest discover -s tests -v    # 전체 회귀 테스트 스위트 실행
 ```
 

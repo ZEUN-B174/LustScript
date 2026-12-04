@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * LustScript (.ah) v2.2 Full-Immersion Edition — Language Knowledge Base
+ * LustScript (.ah) v2.3 Full-Immersion Edition — Language Knowledge Base
  * Used by Hover, Completion, SignatureHelp, and Diagnostics (zero external deps).
  */
 
@@ -1419,7 +1419,7 @@ const STDLIB = {
 };
 
 /**
- * Python / JavaScript methods blocked in LustScript v2.2 Full-Immersion Edition.
+ * Python / JavaScript methods blocked in LustScript v2.3 Full-Immersion Edition.
  * `byType` allows context-aware Quick Fix suggestions when receiver type is inferred.
  */
 const FORBIDDEN_METHODS = {

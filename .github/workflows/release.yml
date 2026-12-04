@@ -25,6 +25,8 @@ jobs:
       - name: Run unit tests and sample scripts
         run: |
           python -m unittest discover -s tests -v
+          python LustScript.py -V
+          python LustScript.py --check demo.ah
           python LustScript.py demo.ah
           python LustScript.py hello.ah
           python LustScript.py hello_world.ah
@@ -74,6 +76,16 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $ver = & .\dist\lustscript.exe --version
+          if ($LASTEXITCODE -ne 0 -or ($ver -join "`n") -notmatch 'v\d+\.\d+\.\d+') {
+            throw "Unexpected --version output: $ver"
+          }
+          $evalOut = & .\dist\lustscript.exe -c "moan(40 + 2)"
+          if ($LASTEXITCODE -ne 0 -or ($evalOut -join "`n").Trim() -ne '42') {
+            throw "Unexpected -c output: $evalOut"
+          }
+          & .\dist\lustscript.exe --check demo.ah
+          if ($LASTEXITCODE -ne 0) { throw "--check demo.ah failed with exit code $LASTEXITCODE" }
           $out = & .\dist\lustscript.exe hello.ah
           if ($LASTEXITCODE -ne 0 -or ($out -join "`n").Trim() -ne 'Hello, World!') {
             throw "Unexpected hello.ah output: $out"
@@ -95,6 +107,17 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x "./dist/${{ matrix.binary_name }}"
+          ver="$("./dist/${{ matrix.binary_name }}" --version)"
+          case "$ver" in
+            *v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "Unexpected --version output: $ver" >&2; exit 1 ;;
+          esac
+          eval_out="$("./dist/${{ matrix.binary_name }}" -c "moan(40 + 2)")"
+          if [ "$eval_out" != "42" ]; then
+            echo "Unexpected -c output: $eval_out" >&2
+            exit 1
+          fi
+          "./dist/${{ matrix.binary_name }}" --check demo.ah
           out="$("./dist/${{ matrix.binary_name }}" hello.ah)"
           if [ "$out" != "Hello, World!" ]; then
             echo "Unexpected hello.ah output: $out" >&2

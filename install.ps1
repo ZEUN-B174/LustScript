@@ -12,7 +12,7 @@
     irm https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.ps1 | iex
 
 .EXAMPLE
-    $env:LUSTSCRIPT_VERSION = "v2.2.0"
+    $env:LUSTSCRIPT_VERSION = "v2.3.0"
     irm https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.ps1 | iex
 
 .EXAMPLE
@@ -206,6 +206,7 @@ try {
     Write-Host "  Alias  : $destAlias"
     Write-Host ''
     Write-Host 'Try running (open a new terminal if another window does not see it yet):'
+    Write-Host '  lustscript --version'
     Write-Host '  lustscript --help'
     Write-Host '  ah'
     Write-Host '  ah hello.ah'

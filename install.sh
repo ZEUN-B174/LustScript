@@ -3,7 +3,7 @@
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.sh | LUSTSCRIPT_VERSION=v2.2.0 sh
+#   curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.sh | LUSTSCRIPT_VERSION=v2.3.0 sh
 #   sh install.sh --from-local ./dist/lustscript
 #   sh install.sh --uninstall
 
@@ -259,6 +259,7 @@ if [ -n "$PROFILE_UPDATED" ]; then
 fi
 echo ""
 echo "Try running:"
+echo "  lustscript --version"
 echo "  lustscript --help"
 echo "  ah"
 echo "  ah hello.ah"

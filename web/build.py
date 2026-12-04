@@ -47,7 +47,7 @@ DOC_SPECS: List[DocSpec] = [
         out_rel="index.html",
         nav_num="00",
         nav_title="소개 & 치트시트",
-        page_title="LustScript (.ah) v2.2 — 공식 문서 & 웹 인터프리터",
+        page_title="LustScript (.ah) v2.3 — 공식 문서 & 웹 인터프리터",
         is_home=True,
     ),
     DocSpec(
@@ -766,7 +766,7 @@ def render_doc_page(
         hero_html = f"""
         <section class="hero-banner">
           <div class="hero-eyebrow">Velvet Manor Edition · Python 무의존성 + 브라우저 Pyodide WASM</div>
-          <h1 class="hero-title">LustScript (.ah) v2.2</h1>
+          <h1 class="hero-title">LustScript (.ah) v2.3</h1>
           <p class="hero-desc">
             단일 파일 파이썬 인터프리터와 브라우저 내장 웹 IDE를 한곳에서 만나보세요.
             문서의 모든 예제 코드 블록에서 <strong>▶ 실행</strong> 버튼을 누르면 즉시 웹 플레이그라운드에서 실행됩니다.
@@ -824,7 +824,7 @@ def render_doc_page(
           <img src="{root_prefix}assets/lustscript-dark.svg" width="18" height="18" alt="" />
         </span>
         <span>LustScript</span>
-        <span class="brand-badge">v2.2</span>
+        <span class="brand-badge">v2.3</span>
       </a>
       <nav class="nav-links" aria-label="주요 메뉴">
         <a class="nav-link{" active" if doc.is_home else ""}" href="{root_prefix}index.html">홈</a>
@@ -1017,7 +1017,7 @@ foreplay {
         "demo": {
             "entry": "demo.ah",
             "files": {"demo.ah": demo_code},
-            "note": "demo.ah v2.2 종합 데모를 불러왔습니다.",
+            "note": "demo.ah v2.3 종합 데모를 불러왔습니다.",
         },
         "multifile": {
             "entry": "main.ah",

@@ -58,16 +58,34 @@ LustError
 ```bash
 python LustScript.py                      # 대화형 REPL 시작 (기본 동작)
 python LustScript.py script.ah            # .ah 파일 실행 (예: demo.ah)
-python LustScript.py --quiet script.ah    # whisper() 디버그 출력 비활성화
+python LustScript.py -c "moan(1 + 2)"     # 한 줄 코드 즉시 실행 (--eval)
+python LustScript.py -                    # 표준 입력(stdin)에서 코드 실행
+python LustScript.py -i script.ah         # 실행 후 상태를 유지한 채 REPL 진입 (--inspect)
+python LustScript.py --check script.ah    # 실행 없이 문법(렉싱·파싱)만 검사
+python LustScript.py -q script.ah         # whisper() 디버그 출력 비활성화 (--quiet)
 python LustScript.py --repl               # 대화형 REPL 명시 시작
+python LustScript.py -V                   # 버전 정보 출력 (--version)
+python LustScript.py -h                   # 도움말 출력 (--help)
 ```
 
-### 대화형 REPL (기본 실행 / `--repl`)
+| 옵션 | 설명 |
+| --- | --- |
+| `file` | 실행할 `.ah` 소스 파일 경로 (`-` 지정 시 `stdin`에서 코드 실행, 생략 시 REPL 시작) |
+| `-h`, `--help` | CLI 사용법·옵션·실행 예시 도움말 출력 후 종료 |
+| `-V`, `--version` | 버전 정보(`LustScript v2.3.0 (Full-Immersion Edition)`) 출력 후 종료 |
+| `-c CODE`, `--eval CODE` | 파일 없이 문자열로 전달된 코드를 즉시 실행 |
+| `-i`, `--inspect` | 파일 또는 `-c` 코드 실행이 끝난 뒤 변수·함수·`role` 상태를 유지한 채 REPL 진입 (초기 실행 중 런타임 오류가 나도 REPL 진입) |
+| `--check` | 코드를 실행하지 않고 렉싱·파싱만 수행해 문법 오류 검사 (정상 `0`, 오류 `1`) |
+| `-q`, `--quiet` | `whisper()` 디버그 로그 비활성화 |
+| `--repl` | 대화형 REPL 모드 명시 시작 (파일/`-c`와 동시 지정 불가, 실행 후 진입은 `-i` 사용) |
+
+### 대화형 REPL (기본 실행 / `--repl` / `-i`)
 - 파일 경로 없이 `python LustScript.py`(또는 전역 설치 CLI `lustscript` / `ah`)만 실행하면 바로 대화형 REPL로 진입합니다(`--repl` 옵션으로 명시할 수도 있습니다).
+- `-i` / `--inspect`와 파일 또는 `-c` 코드를 함께 주면 초기 코드를 실행한 뒤 그 인터프리터 상태를 그대로 이어받아 REPL에서 바로 디버깅·실험할 수 있습니다.
 - 기본 프롬프트는 `ah> `이며, 중괄호 `{`가 열려 있거나 블록 주석 `/*`가 닫히지 않은 경우 자동으로 이어 쓰기 프롬프트 `... `로 전환됩니다.
 - 문자열 리터럴(`"..."`, `'...'`)이나 주석(`//`, `/* ... */`) 안의 `{` / `}`는 블록 균형 계산에서 정확히 무시됩니다.
 - REPL에서는 한 줄씩 입력할 때마다 힙 누수 검사(`StickyLeakWarning`)를 생략하므로 `stretch()` 실험을 편하게 이어갈 수 있습니다.
-- 종료하려면 빈 입력 상태에서 `exit` 또는 `quit`(또는 `Ctrl+C` / `Ctrl+D`)을 입력합니다.
+- 빈 입력 상태에서 `help`를 입력하면 REPL 명령어와 자주 쓰는 문법 요약을 확인할 수 있으며, 종료하려면 `exit` 또는 `quit`(또는 `Ctrl+C` / `Ctrl+D`)을 입력합니다.
 
 ```text
 ah> touch x = 10

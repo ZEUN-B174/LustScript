@@ -1,4 +1,4 @@
-// LustScript (.ah) v2.2 Full-Immersion 종합 데모
+// LustScript (.ah) v2.3 Full-Immersion 종합 데모
 // 실행: python LustScript.py demo.ah
 
 invite "std/pleasure" as pleasure
@@ -168,7 +168,7 @@ foreplay {
         }
     }
 
-    moan("\n=== [6] v2.2 신기능: fantasy/scene, taste/fits, 구조 분해, 삼항, 리터럴 ===")
+    moan("\n=== [6] 확장 문법: fantasy/scene, taste/fits, 구조 분해, 삼항, 리터럴 ===")
     touch [head, *tail] = [10, 20, 30, 40]
     touch {name: guest_name, rank = "S"} = profile
     touch x, y = 1_000, 0x10

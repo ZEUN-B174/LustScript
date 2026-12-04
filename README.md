@@ -159,6 +159,22 @@ foreplay {
 
 ---
 
+## AI 코딩 에이전트용 가이드 (사용자 프로젝트)
+
+전역 CLI(`ah` / `lustscript`)만 설치해 별도 디렉터리에서 `.ah` 스크립트를 작성할 때, [`docs/AGENTS-users.md`](docs/AGENTS-users.md)(또는 공식 사이트 [`llms.txt`](https://zeun-b174.github.io/LustScript/llms.txt))를 프로젝트 루트의 `AGENTS.md`(또는 `CLAUDE.md`)로 저장해 두면 AI 에이전트가 파이썬/JS 문법을 섞지 않고 LustScript v2.3 문법과 `ah` CLI 기준으로 바로 작업·검증할 수 있습니다.
+
+```powershell
+# Windows (PowerShell) — 현재 프로젝트 폴더에 AGENTS.md 저장
+irm https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/docs/AGENTS-users.md -OutFile AGENTS.md
+```
+
+```sh
+# macOS / Linux — 현재 프로젝트 폴더에 AGENTS.md 저장
+curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/docs/AGENTS-users.md -o AGENTS.md
+```
+
+---
+
 ## 프로젝트 구조
 
 ```text
@@ -168,7 +184,7 @@ foreplay {
 ├── install.sh           # macOS / Linux 전역 설치·제거 스크립트 (lustscript / ah)
 ├── .github/workflows/   # GitHub Pages 배포 및 멀티 플랫폼 자동 릴리즈 워크플로우
 ├── README.md            # 프로젝트 소개 및 1페이지 치트시트
-├── AGENTS.md            # AI 코딩 에이전트용 압축 문법·규칙 가이드
+├── AGENTS.md            # AI 코딩 에이전트용 압축 규칙서 (인터프리터 개발·유지보수용)
 ├── docs/                # 주제별 상세 문법 가이드
 │   ├── 01-basics.md
 │   ├── 02-control-and-functions.md
@@ -176,7 +192,8 @@ foreplay {
 │   ├── 04-oop.md
 │   ├── 05-advanced-runtime.md
 │   ├── 06-modules-and-stdlib.md
-│   └── 07-errors-and-repl.md
+│   ├── 07-errors-and-repl.md
+│   └── AGENTS-users.md  # 사용자 .ah 프로젝트용 AI 에이전트 가이드 (전역 CLI 기준)
 ├── lustscript-vscode/   # VS Code 확장 (문법 강조, 스니펫, Velvet Manor 테마, 아이콘)
 ├── web/                 # 공식 문서 정적 사이트 빌더 및 Pyodide 웹 플레이그라운드
 ├── tests/

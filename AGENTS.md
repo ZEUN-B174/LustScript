@@ -9,12 +9,14 @@
 
 ```text
 LustScript.py          # 단일 파일 인터프리터 (표준 라이브러리 전용, 외부 의존성 없음)
-AGENTS.md              # AI 에이전트용 압축 규칙서 (본 파일)
+AGENTS.md              # AI 에이전트용 압축 규칙서 (본 파일 — 인터프리터 개발·유지보수용)
 README.md              # 사람용 프로젝트 소개 및 치트시트
 docs/01~07-*.md        # 주제별 상세 문법 레퍼런스
+docs/AGENTS-users.md   # 사용자 .ah 프로젝트용 AI 에이전트 가이드 (전역 CLI ah/lustscript 기준)
 lustscript-vscode/     # VS Code 확장 (문법 강조, 스니펫, Velvet Manor 테마, 아이콘)
 web/                   # 공식 문서 정적 사이트 빌더 및 Pyodide 웹 플레이그라운드
 tests/                 # 표준 라이브러리 unittest 회귀 테스트 스위트 (test_lustscript.py, test_web_runtime.py)
+install.ps1 / .sh      # GitHub Releases 단일 실행 파일(lustscript / ah) 전역 설치·제거 스크립트
 hello.ah               # 최소 Hello World
 hello_world.ah         # 풀 기능 Hello World
 demo.ah                # v2.3 핵심 기능 종합 데모
@@ -35,12 +37,17 @@ python LustScript.py -h                    # 도움말 출력 (--help)
 python -m unittest discover -s tests -v    # 전체 회귀 테스트 스위트 실행
 ```
 
+### 전역 실행 파일 (`lustscript` / `ah`)
+- `install.ps1`(Windows PowerShell) / `install.sh`(macOS·Linux)로 GitHub Releases의 단일 실행 파일(Python 불필요, SHA-256 검증)을 전역 설치하면 어느 폴더에서나 `lustscript` 또는 짧은 별칭 `ah`로 위와 동일한 CLI 옵션을 사용할 수 있습니다(예: `ah`, `lustscript hello.ah`, `ah -c "moan(1 + 2)"`, `ah --check demo.ah`).
+- 특정 버전 설치는 `LUSTSCRIPT_VERSION=v2.3.0`, 제거는 `LUSTSCRIPT_UNINSTALL=1`(`.\install.ps1 -Uninstall` / `sh install.sh --uninstall`)을 사용합니다.
+- 이 저장소에서 `LustScript.py` 수정 사항을 검증할 때는 전역 바이너리가 아니라 반드시 로컬 `python LustScript.py`로 실행하세요.
+
 ### 필수 검증 규칙
 - `.ah` 파일을 생성·수정했다면 반드시 `python LustScript.py <파일.ah>`로 직접 실행해 **종료 코드 0** 및 의도치 않은 `[WARNING]`(`NoAftercareWarning`, `StickyLeakWarning`) 미발생을 확인하세요.
 - `LustScript.py`를 수정했다면:
   1. 단일 파일·외부 의존성 0개 원칙과 파이썬 내장 메서드 누수 차단 원칙을 유지하세요.
   2. `python -m unittest discover -s tests -v`, `python LustScript.py demo.ah`, `python LustScript.py hello.ah`, `python LustScript.py hello_world.ah`를 모두 실행해 회귀가 없는지 확인하세요.
-  3. 문법·메서드·예외·표준 모듈이 바뀌면 `README.md`, `docs/`, `AGENTS.md`, `lustscript-vscode/`, `web/`을 함께 동기화하세요.
+  3. 문법·메서드·예외·표준 모듈이 바뀌면 `README.md`, `docs/`(`docs/AGENTS-users.md` 포함), `AGENTS.md`, `lustscript-vscode/`, `web/`을 함께 동기화하세요.
 
 ---
 

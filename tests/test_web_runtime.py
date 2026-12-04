@@ -278,6 +278,7 @@ class TestWebBuild(unittest.TestCase):
             expected = [
                 dist / ".nojekyll",
                 dist / "index.html",
+                dist / "llms.txt",
                 dist / "search-index.json",
                 dist / "assets" / "velvet.css",
                 dist / "assets" / "docs.js",
@@ -314,6 +315,12 @@ class TestWebBuild(unittest.TestCase):
             index_html = (dist / "index.html").read_text(encoding="utf-8")
             self.assertIn("<code>`안녕 ${x}`</code>", index_html)
             self.assertIn("><code>hello.ah</code></a>", index_html)
+            self.assertIn('href="./llms.txt"', index_html)
+
+            llms_txt = (dist / "llms.txt").read_text(encoding="utf-8")
+            self.assertIn("ah <script.ah>", llms_txt)
+            self.assertIn("ah --check <script.ah>", llms_txt)
+            self.assertNotIn("python LustScript.py", llms_txt)
 
             for html_file in dist.rglob("*.html"):
                 content = html_file.read_text(encoding="utf-8")

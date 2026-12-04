@@ -421,6 +421,10 @@ def rewrite_href(href: str, doc: DocSpec) -> str:
         return f"{root_prefix}docs/vscode-extension.html{anchor}"
     if path_part in ("lustscript-vscode/", "lustscript-vscode"):
         return f"{GITHUB_REPO_URL}/tree/main/lustscript-vscode"
+    if path_part in ("docs/AGENTS-users.md", "AGENTS-users.md", "../docs/AGENTS-users.md"):
+        return f"{root_prefix}llms.txt"
+    if path_part in ("AGENTS.md", "../AGENTS.md"):
+        return f"{GITHUB_REPO_URL}/blob/main/AGENTS.md{anchor}"
     if path_part.startswith("docs/") and path_part.endswith(".md"):
         stem = Path(path_part).stem
         return f"{root_prefix}docs/{stem}.html{anchor}"
@@ -1189,6 +1193,11 @@ def build_site(out_dir: Optional[Path] = None, *, quiet: bool = False) -> Path:
 
     # Ensure GitHub Pages serves dotfiles / raw files without Jekyll interference
     (dist_root / ".nojekyll").write_text("", encoding="utf-8")
+
+    # Publish user-facing AI agent guide at /llms.txt
+    user_agents_md = REPO_ROOT / "docs" / "AGENTS-users.md"
+    if user_agents_md.is_file():
+        shutil.copy2(user_agents_md, dist_root / "llms.txt")
 
     # Copy shared assets
     shutil.copy2(SRC_ROOT / "styles" / "velvet.css", dist_root / "assets" / "velvet.css")

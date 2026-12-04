@@ -433,6 +433,7 @@ class TestWebBuild(unittest.TestCase):
                     [node_bin, str(REPO_ROOT / "tests" / "test_js_analyzer.js")],
                     capture_output=True,
                     text=True,
+                    encoding="utf-8",
                     timeout=15,
                     check=False,
                 )

@@ -6,6 +6,9 @@ on:
       - main
   pull_request:
 
+env:
+  PYTHONUTF8: "1"
+
 jobs:
   python-tests:
     name: Python Tests (${{ matrix.os }})
@@ -30,16 +33,10 @@ jobs:
         run: python -m unittest discover -s tests -v
 
       - name: Run demo and bundled examples
-        shell: bash
         run: |
-          set -euo pipefail
-          python LustScript.py >/dev/null
-          out="$(python LustScript.py hello.ah)"
-          if [ "$out" != "Hello, World!" ]; then
-            echo "Unexpected hello.ah output: $out" >&2
-            exit 1
-          fi
-          python LustScript.py --quiet hello_world.ah >/dev/null
+          python -c "import subprocess, sys; r = subprocess.run([sys.executable, 'LustScript.py'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0, r.stderr"
+          python -c "import subprocess, sys; out = subprocess.check_output([sys.executable, 'LustScript.py', 'hello.ah'], text=True, encoding='utf-8').strip(); assert out == 'Hello, World!', repr(out)"
+          python -c "import subprocess, sys; r = subprocess.run([sys.executable, 'LustScript.py', '--quiet', 'hello_world.ah'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0, r.stderr"
 
   js-and-web-checks:
     name: VS Code & Web Playground JS Checks

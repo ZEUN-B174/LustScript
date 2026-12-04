@@ -11,7 +11,12 @@ const analyzer = require(path.join(REPO_ROOT, 'lustscript-vscode', 'analyzer.js'
 
 // 1. Language spec counts & metadata sync
 assert.strictEqual(Object.keys(lang.KEYWORDS).length, 51, 'Expected 51 keywords');
-assert.strictEqual(Object.keys(lang.BUILTINS).length, 12, 'Expected 12 builtins');
+assert.strictEqual(
+  Object.keys(lang.BUILTINS).length,
+  14,
+  'Expected 14 builtin entries (12 global builtins + leash/yank keyword operators)'
+);
+assert.ok(lang.BUILTINS.leash && lang.BUILTINS.yank, 'Expected leash/yank signature entries in BUILTINS');
 assert.strictEqual(Object.keys(lang.FITS_TYPES).length, 15, 'Expected 15 fits types');
 assert.strictEqual(Object.keys(lang.ERROR_TYPES).length, 27, 'Expected 27 error types');
 assert.strictEqual(

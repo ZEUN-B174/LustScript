@@ -6996,7 +6996,17 @@ def run_repl(debug: bool = True) -> None:
                 print(f"[에러] {err}", file=sys.stderr)
 
 
+def _ensure_utf8_stdio() -> None:
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8")
+            except Exception:
+                pass
+
+
 def main() -> None:
+    _ensure_utf8_stdio()
     parser = argparse.ArgumentParser(description="LustScript (.ah) v2.2 파이썬 인터프리터")
     parser.add_argument("file", nargs="?", help="실행할 .ah 소스 파일 경로")
     parser.add_argument("--repl", action="store_true", help="대화형 REPL 모드 시작")

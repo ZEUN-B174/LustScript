@@ -1253,4 +1253,10 @@ def build_site(out_dir: Optional[Path] = None, *, quiet: bool = False) -> Path:
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            try:
+                _stream.reconfigure(encoding="utf-8")
+            except Exception:
+                pass
     build_site()

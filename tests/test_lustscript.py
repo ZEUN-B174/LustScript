@@ -2523,6 +2523,7 @@ class TestV22Features(LustScriptTestCase):
                 [sys.executable, str(ROOT_DIR / "LustScript.py"), str(script)],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
                 timeout=4,
                 check=False,
             )
@@ -2535,6 +2536,7 @@ class TestV22Features(LustScriptTestCase):
             input='whisper("hidden")\nmoan("shown")\nexit\n',
             capture_output=True,
             text=True,
+            encoding="utf-8",
             timeout=5,
             check=False,
         )

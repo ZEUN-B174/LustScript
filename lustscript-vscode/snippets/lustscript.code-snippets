@@ -242,5 +242,16 @@
       "}"
     ],
     "description": "Define custom string formatting hook (moan_as)"
+  },
+  "Partner Single Thread": {
+    "prefix": "partner",
+    "body": [
+      "touch ${1:p} = partner(\"${2:worker}\", one_night(${3:arg}) -> {",
+      "\t$0",
+      "\tclimax ${4:arg}",
+      "}, ${5:10})",
+      "touch ${6:res} = ${1:p}.finish()"
+    ],
+    "description": "Spawn a single partner thread and await its result"
   }
 }

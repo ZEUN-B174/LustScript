@@ -83,18 +83,18 @@ python -m unittest discover -s tests -v    # 전체 회귀 테스트 스위트 �
 - **함수 / 람다 / 데코레이터**:
   - `position fn(a, b = 10, *rest,) { climax a + b }` (기본값은 호출 시점 평가, `*rest`는 `LustList`, 중복 매개변수명 정적 차단, 호출 시 스프레드 `fn(*arr)` 및 후행 쉼표 지원, 기본 반환 `dry`, 호출 깊이 150 초과 시 `OverstimulatedError`)
   - `one_night(x = 0, *rest) -> expr` / `one_night(x) -> { ... }` / `one_night(x) -> {"k": x}` (렉시컬 클로저 지원)
-  - `@gag` (`moan` 음소거, 하위 호출·`crave`·`orgy`에 전파; `whimper`/`whisper`는 유지), `@blindfold` (탈출하는 `LustRuntimeError`를 `BlindfoldedError`로 은폐); 미지원 데코레이터는 `LustSyntaxError`
+  - `@gag` (`moan` 음소거, 하위 호출·`crave`·`partner`·`orgy`에 전파; `whimper`/`whisper`는 유지), `@blindfold` (탈출하는 `LustRuntimeError`를 `BlindfoldedError`로 은폐); 미지원 데코레이터는 `LustSyntaxError`
 - **예외 처리**: `beg { ... } [punish (ErrType1, ErrType2 as err) { ... }...] [punish (err) { ... }] [soothe { ... }]` (`punish`·`soothe` 중 하나 이상 필수; 다중 타입별 `punish` 지원, `err`는 문자열, `soothe`는 `finally` 정리 블록으로 바깥 탈출용 `climax`/`safeword`/`deeper` 금지), `spank expr` (`SpankError` 발생)
 
 ---
 
 ## 4. 내장 함수 및 전용 메서드 전체 목록
 
-### 전역 내장 함수 (11개, 모두 `chastity`)
+### 전역 내장 함수 (12개, 모두 `chastity`)
 - `moan(*args)` (stdout), `whimper(*args)` (stderr `[whimper]`), `whisper(*args)` (stdout `[whisper]`, `--quiet` 시 숨김)
-- `swallow(prompt="")` (stdin → String), `refractory(ms)` (sleep ms), `taste(x)` (런타임 타입명 문자열 반환: `"Number"`, `"String"`, `"Bool"`, `"Dry"`, `"List"`, `"Dict"`, role 이름 등)
+- `swallow(prompt="")` (stdin → String), `refractory(ms)` (sleep ms), `taste(x)` (런타임 타입명 문자열 반환: `"Number"`, `"String"`, `"Bool"`, `"Dry"`, `"List"`, `"Dict"`, `"Partner"`, `"Cuffs"`, `"Orgy"`, role 이름 등)
 - `stretch(val=dry)` (`raw` 전용 힙 할당), `drain(heap_ptr)` (`raw` 전용 힙 해제), `maid()` (잔여 힙 일괄 회수, `raw` 밖 가능)
-- `cuffs()` (뮤텍스 생성), `orgy(workers=2)` (스레드 풀 생성)
+- `cuffs()` (뮤텍스 생성), `partner([name,] fn, *args)` (단일 스레드 생성·즉시 실행), `orgy(partners=2)` (파트너 스레드 풀 생성 — 정수 또는 이름 리스트)
 
 ### List 메서드 (21개)
 - 변이(잠금 검사): `slide_in(*items) -> len`, `slip_in(idx, item) -> len`, `pull_out([idx]) -> val`, `banish(item) -> val`, `cleanse() -> self`, `tame(key_fn=dry, reverse=soft) -> self`, `flip() -> self`
@@ -121,12 +121,13 @@ python -m unittest discover -s tests -v    # 전체 회귀 테스트 스위트 �
 - `obey`: 상위 `dom`에 오버라이드 가능한(비-`locked`) 메서드가 없으면 `DisobedienceError`. 부모 호출은 `master.method(...)`.
 - `contract Name { [exposed] [crave] position m(a, b) }`: `role` 선언 시 즉시 검증(존재, `exposed`, 인자 수 호환, `crave` 여부 양방향 일치) → 위반 시 `ContractBreachError`.
 
-### `raw` 메모리 · `crave`/`kneel` 비동기 · `cuffs`/`orgy` 동시성
+### `raw` 메모리 · `crave`/`kneel` 비동기 · `cuffs`/`partner`/`orgy` 동시성
 - `raw { touch p = leash(x); yank(p) = 1; touch h = stretch(v); drain(h) }` — `raw` 여부는 동적 스코프 판정(`leash(Role.static_f)`도 지원). Use-After-Free / Double Free / 잘못된 포인터는 `BarebackSegfault`.
 - `crave position fn(...) { ... }` 호출 시 `LustPromise` 반환 (`.status`는 `"aching"`/`"satisfied"`/`"ruined"`, `.is_aching()`, `.is_satisfied()`, `.is_ruined()`, `.then(cb)`, `.on_ruin(cb)`).
-- `kneel p` (단일 대기) / `kneel [p1, p2]` (리스트에 `LustPromise`가 있으면 각 Promise를 대기해 치환하고 일반 요소는 유지한 `LustList` 반환).
+- `kneel x` (단일 `LustPromise`/`LustPartner`/`LustOrgy` 대기) / `kneel [x1, x2]` (리스트에 `LustPromise`·`LustPartner`·`LustOrgy`가 있으면 각 요소를 대기해 치환하고 일반 요소는 유지한 `LustList` 반환).
 - `cuffs()`: `.tie_up(timeout=2.0)`, `.untie()` (셀프 데드락·타임아웃·비소유자 해제는 `TangledBondageError`).
-- `orgy(n)`: `.dispatch(fn, *args)`, `.finish() -> LustList` (`finish()` 후 재호출 시 `LustRuntimeError`).
+- `partner([name,] fn, *args)`: 단일 데몬 스레드 즉시 실행(`LustPartner`, 타입 `"Partner"`, `p.name`, `p.status`는 `"active"`/`"satisfied"`/`"ruined"`, `.is_active()`, `.is_satisfied()`, `.is_ruined()`, `.finish(timeout=dry)` — 타임아웃·자기대기 시 `TangledBondageError`, `kneel p`도 지원).
+- `orgy(partners=2)`: 여러 `partner` 스레드가 큐 작업을 분담하는 스레드 풀(`orgy(n)` 또는 `orgy(["Luna", "Aria"])`, `pool.partners`, `.depth()`, `.dispatch(fn, *args) -> LustPromise`, `.finish(timeout=dry) -> LustList`, `kneel pool` 지원; 타임아웃·자기대기 시 `TangledBondageError`, 완료 후 재호출 시 `LustRuntimeError`).
 
 ### 모듈 시스템 (`invite` / `from ... invite`) & 표준 모듈
 - `invite "path" [as alias]`: `as` 생략 시 기본 모듈명(파일 스템)으로 `chastity` 바인딩.

@@ -493,17 +493,18 @@ function inferMethodReturnType(baseType, methodName, docInfo) {
     }
     return null;
   }
+  const selfPreserving = new Set(['collar', 'uncollar', 'spoil', 'peel', 'cleanse', 'tame', 'flip']);
   if (baseType && METHODS_BY_TYPE[baseType]) {
     const m = METHODS_BY_TYPE[baseType].find((x) => x.label === methodName);
-    if (m && m.returnType) return m.returnType;
+    if (m) return m.returnType || (selfPreserving.has(methodName) ? baseType : null);
   }
   // Methods with unique well-known return types even when base is unknown
-  const selfPreserving = new Set(['collar', 'uncollar', 'spoil', 'peel', 'cleanse', 'tame', 'flip']);
   if (selfPreserving.has(methodName) && baseType) return baseType;
 
+  const ambiguous = new Set(['finish']);
   for (const typeName of Object.keys(METHODS_BY_TYPE)) {
     const m = METHODS_BY_TYPE[typeName].find((x) => x.label === methodName);
-    if (m && m.returnType && !selfPreserving.has(methodName)) {
+    if (m && m.returnType && !selfPreserving.has(methodName) && !ambiguous.has(methodName)) {
       return m.returnType;
     }
   }

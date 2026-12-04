@@ -80,6 +80,76 @@ class TestWebRuntime(unittest.TestCase):
         self.assertEqual(moans, ["hard Orgy", "[12, 21]"])
         self.assertTrue(any(e["kind"] == "whimper" for e in events))
 
+    def test_partner_single_thread_emscripten_mode(self) -> None:
+        code = (
+            "@gag\n"
+            "position launch_quiet() {\n"
+            '    touch gp = partner("Quiet", one_night() -> {\n'
+            '        moan("hidden")\n'
+            '        climax "ok"\n'
+            "    })\n"
+            "    climax gp.finish()\n"
+            "}\n"
+            "foreplay {\n"
+            '    touch p1 = partner("Luna", one_night(a, b) -> a + b, 19, 23)\n'
+            "    touch p2 = partner(one_night(x) -> x * 2, 11)\n"
+            "    moan(p1.name, p2.name, p1 fits Partner, taste(p1), taste(partner), p1.is_active())\n"
+            '    touch res = kneel [p1, p2, "raw"]\n'
+            "    moan(res, p1.status, p1.is_satisfied(), p1.finish(), launch_quiet())\n"
+            '    touch bad = partner("Boom", one_night() -> { spank "err" })\n'
+            "    touch caught = soft\n"
+            "    beg { bad.finish() } punish (SpankError as e) { caught = hard }\n"
+            "    touch self_p = dry\n"
+            '    self_p = partner("Loop", one_night() -> { climax self_p.finish() })\n'
+            "    touch self_dl = soft\n"
+            "    beg { self_p.finish() } punish (TangledBondageError as e) { self_dl = hard }\n"
+            "    moan(caught, bad.is_ruined(), self_dl)\n"
+            "} aftercare\n"
+        )
+        res, events = self._run_code({"main.ah": code})
+        self.assertTrue(res["ok"], res.get("fullError"))
+        moans = [e["text"] for e in events if e["kind"] == "moan"]
+        self.assertEqual(
+            moans,
+            [
+                "Luna partner-1 hard Partner Position hard",
+                "[42, 22, raw] satisfied hard 42 ok",
+                "hard hard hard",
+            ],
+        )
+
+    def test_orgy_partner_pool_single_thread_emscripten_mode(self) -> None:
+        code = (
+            "foreplay {\n"
+            '    touch pool = orgy(["Luna", "Aria"])\n'
+            "    touch runs = 0\n"
+            "    touch j1 = pool.dispatch(one_night(x) -> {\n"
+            "        runs harder\n"
+            "        climax x + 10\n"
+            "    }, 5)\n"
+            "    touch j2 = pool.dispatch(one_night(x) -> x * 2, 11)\n"
+            "    touch ch = j1.then(one_night(v) -> v * 10)\n"
+            "    touch first = kneel j1\n"
+            "    touch all_res = kneel pool\n"
+            "    moan(pool.partners, pool.depth(), j1 fits Promise, first, runs, all_res, kneel ch)\n"
+            '    touch bad_pool = orgy(["Loop"])\n'
+            "    bad_pool.dispatch(one_night() -> { climax bad_pool.finish() })\n"
+            "    touch self_dl = soft\n"
+            "    beg { bad_pool.finish() } punish (TangledBondageError as e) { self_dl = hard }\n"
+            "    moan(self_dl)\n"
+            "} aftercare\n"
+        )
+        res, events = self._run_code({"main.ah": code})
+        self.assertTrue(res["ok"], res.get("fullError"))
+        moans = [e["text"] for e in events if e["kind"] == "moan"]
+        self.assertEqual(
+            moans,
+            [
+                "[Luna, Aria] 2 hard 15 1 [15, 22] 150",
+                "hard",
+            ],
+        )
+
     def test_heap_leak_warning_and_inspector(self) -> None:
         code = (
             "foreplay {\n"

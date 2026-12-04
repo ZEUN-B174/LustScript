@@ -5,7 +5,7 @@ LustScript.py 원본을 수정하지 않고 브라우저(Emscripten/Pyodide) 환
 100% 호환 실행하기 위한 경량 어댑터 모듈입니다.
 
 주요 역할:
-- Emscripten 싱글스레드 환경에서 crave/kneel(LustPromise) 및 orgy(LustOrgy) 호환 실행
+- Emscripten 싱글스레드 환경에서 crave/kneel(LustPromise), partner(LustPartner), orgy(LustOrgy) 호환 실행
 - moan / whisper / whimper / warning / maid / error 이벤트를 구조화된 dict로 스트리밍
 - SharedArrayBuffer/Atomics 기반 동기 swallow(prompt) 및 refractory(ms) 브리지 연동
 - 멀티파일 가상 워크스페이스(/workspace) 마운트로 상대 경로 invite 지원
@@ -36,42 +36,167 @@ class _NoOpExecutor:
         return None
 
 
+class WebLustPartner(LustScript.LustPartner):
+    """싱글스레드 WASM 환경용 LustPartner 호환 래퍼 (LustPartner 상속으로 isinstance/fits 완벽 호환)."""
+
+    def __init__(self, raw_args: tuple[Any, ...], interpreter: LustScript.Interpreter) -> None:
+        name, fn, call_args = LustScript.LustPartner._parse_init_args(raw_args, interpreter)
+        self._name = name
+        self._interpreter = interpreter
+        self._fn = fn
+        self._call_args = call_args
+        self._parent_gag = interpreter._get_gag_depth()
+        self._status: str = "active"
+        self._value: Any = None
+        self._error: Optional[BaseException] = None
+        self._executed: bool = False
+        self._running_inline: bool = False
+        self._thread = None  # type: ignore[assignment]
+        self._thread_id = None
+
+    @property
+    def status(self) -> str:
+        return self._status
+
+    def finish(self, timeout: Any = None, *, _line: Optional[int] = None) -> Any:
+        LustScript.LustPartner._validate_timeout(timeout, _line)
+        if self._running_inline:
+            raise LustScript.TangledBondageError(
+                f"partner '{self._name}'이(가) 자기 자신의 종료를 기다리려다 스스로 얽혔습니다 (Self-Deadlock).",
+                _line,
+            )
+        if not self._executed:
+            snap = self._interpreter._snapshot_tls()
+            next_depth = snap[3] + 1
+            if next_depth > self._interpreter.MAX_CALL_DEPTH:
+                self._error = LustScript.OverstimulatedError(
+                    f"호출 깊이가 너무 깊어 한도({self._interpreter.MAX_CALL_DEPTH}회)를 초과했습니다.",
+                    _line,
+                )
+                self._status = "ruined"
+                self._executed = True
+            else:
+                self._running_inline = True
+                try:
+                    self._interpreter._reset_tls(gag_depth=self._parent_gag, call_depth=next_depth)
+                    res = self._interpreter.call_function(self._fn, self._call_args, _line)
+                    self._value = res
+                    self._status = "satisfied"
+                except LustScript.LustRuntimeError as exc:
+                    self._error = exc
+                    self._status = "ruined"
+                except Exception as exc:
+                    self._error = LustScript.LustRuntimeError(
+                        f"partner '{self._name}' 실행 중 오류: {exc}", _line
+                    )
+                    self._status = "ruined"
+                finally:
+                    self._executed = True
+                    self._running_inline = False
+                    self._interpreter._restore_tls(snap)
+        if self._status == "satisfied":
+            return self._value
+        if isinstance(self._error, LustScript.LustRuntimeError):
+            raise self._error
+        raise LustScript.LustRuntimeError(
+            f"partner '{self._name}' 실행 중 오류: {self._error}", _line
+        )
+
+
 class WebLustOrgy(LustScript.LustOrgy):
     """싱글스레드 WASM 환경용 LustOrgy 호환 래퍼 (LustOrgy 상속으로 isinstance/fits 완벽 호환)."""
 
-    def __init__(self, workers: Any, interpreter: LustScript.Interpreter) -> None:
-        if not LustScript._is_int(workers) or workers < 1:
-            raise LustScript.LustTypeError("orgy(n)의 파트너 수는 1 이상의 정수여야 합니다.")
-        self._workers = workers
-        self._tasks: List[tuple[Any, List[Any], int]] = []
+    def __init__(self, partners: Any, interpreter: LustScript.Interpreter) -> None:
+        self._partner_names = LustScript.LustOrgy._parse_partners(partners, interpreter)
         self._interpreter = interpreter
+        self._promises: List[LustScript.LustPromise] = []
         self._finished = False
+        self._running_inline = False
 
-    def dispatch(self, fn: Any, *args: Any) -> None:
+    def _is_worker_thread(self) -> bool:
+        return self._running_inline
+
+    def _should_run_inline(self) -> bool:
+        return True
+
+    def dispatch(self, fn: Any, *args: Any) -> LustScript.LustPromise:
         if self._finished:
             raise LustScript.LustRuntimeError(
                 "이미 finish()로 종료된 orgy 풀에는 작업을 추가할 수 없습니다."
             )
-        if not isinstance(fn, (LustScript.LustFunction, LustScript.BoundMethod, LustScript.StaticMethodRef)):
+        if not isinstance(
+            fn,
+            (
+                LustScript.LustFunction,
+                LustScript.BoundMethod,
+                LustScript.StaticMethodRef,
+                LustScript.LustBuiltin,
+            ),
+        ):
             raise LustScript.LustTypeError(
                 "orgy.dispatch()에는 position, one_night 또는 role 메서드를 넘겨야 합니다."
             )
         parent_gag = self._interpreter._get_gag_depth()
-        self._tasks.append((fn, list(args), parent_gag))
+        arg_list = list(args)
+        promise = LustScript.LustPromise(
+            name=f"orgy:{LustScript.LustOrgy._task_label(fn)}",
+            interpreter=self._interpreter,
+        )
 
-    def finish(self) -> LustScript.LustList:
+        def runner(base_call_depth: int = 0) -> None:
+            next_depth = base_call_depth + 1
+            if next_depth > self._interpreter.MAX_CALL_DEPTH:
+                promise._ruin(
+                    LustScript.OverstimulatedError(
+                        f"호출 깊이가 너무 깊어 한도({self._interpreter.MAX_CALL_DEPTH}회)를 초과했습니다."
+                    )
+                )
+                return
+            prev_running = self._running_inline
+            self._running_inline = True
+            self._interpreter._reset_tls(gag_depth=parent_gag, call_depth=next_depth)
+            try:
+                res = self._interpreter.call_function(fn, arg_list, None)
+                promise._satisfy(res)
+            except LustScript.LustRuntimeError as exc:
+                promise._ruin(exc)
+            except Exception as exc:
+                promise._ruin(LustScript.RuinedPromiseError(f"orgy 작업 실행 중 오류: {exc}"))
+            finally:
+                if not promise._event.is_set():
+                    promise._ruin(LustScript.RuinedPromiseError("orgy 작업이 비정상 종료되었습니다."))
+                self._running_inline = prev_running
+                self._interpreter._reset_tls()
+
+        promise._bind_orgy_task(runner, self)
+        if isinstance(self._interpreter, WebInterpreter):
+            self._interpreter._tracked_promises.append(promise)
+        self._promises.append(promise)
+        return promise
+
+    def finish(self, timeout: Any = None, *, _line: Optional[int] = None) -> LustScript.LustList:
+        LustScript.LustOrgy._validate_timeout(timeout, _line)
+        if self._running_inline:
+            raise LustScript.TangledBondageError(
+                "orgy 풀의 partner가 자기 자신이 속한 orgy의 finish()를 기다리려다 스스로 얽혔습니다 (Self-Deadlock).",
+                _line,
+            )
         if self._finished:
-            raise LustScript.LustRuntimeError("이미 finish()로 종료된 orgy 풀입니다.")
-        self._finished = True
-        results = LustScript.LustList()
-        snap = self._interpreter._snapshot_tls()
+            raise LustScript.LustRuntimeError("이미 finish()로 종료된 orgy 풀입니다.", _line)
+        idx = 0
         try:
-            for fn, arg_list, parent_gag in self._tasks:
-                self._interpreter._reset_tls(gag_depth=parent_gag)
-                results.append(self._interpreter.call_function(fn, arg_list, None))
+            while idx < len(self._promises):
+                p = self._promises[idx]
+                idx += 1
+                if not p._event.is_set():
+                    p._try_run_inline()
+            final_promises = list(self._promises)
         finally:
-            self._tasks.clear()
-            self._interpreter._restore_tls(snap)
+            self._finished = True
+            self._promises.clear()
+        results = LustScript.LustList()
+        for p in final_promises:
+            results.append(p.await_result(_line))
         return results
 
 
@@ -168,20 +293,26 @@ class WebInterpreter(LustScript.Interpreter):
             else:
                 time.sleep(secs)
 
-        def web_orgy(workers: Any = 2) -> LustScript.LustOrgy:
+        def web_partner(*args: Any) -> LustScript.LustPartner:
             if self._single_thread:
-                return WebLustOrgy(workers, self)
-            return LustScript.LustOrgy(workers, self)
+                return WebLustPartner(args, self)
+            return LustScript.LustPartner(args, self)
+
+        def web_orgy(partners: Any = 2) -> LustScript.LustOrgy:
+            if self._single_thread:
+                return WebLustOrgy(partners, self)
+            return LustScript.LustOrgy(partners, self)
 
         overrides = {
             "whimper": web_whimper,
             "swallow": web_swallow,
             "refractory": web_refractory,
+            "partner": web_partner,
             "orgy": web_orgy,
         }
         for name, fn in overrides.items():
             if name in self.builtins_env.cells:
-                self.builtins_env.cells[name].value = fn
+                self.builtins_env.cells[name].value = LustScript.LustBuiltin(name, fn)
 
     def get_inspector_state(self) -> Dict[str, Any]:
         """현재 가상 힙, Promise 상태, 최상위 변수 스냅샷을 JSON 직렬화 가능한 형태로 반환합니다."""

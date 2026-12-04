@@ -158,10 +158,10 @@
       selfVars: ['self', 'master'],
       ioBuiltins: ['moan', 'whimper', 'whisper', 'swallow', 'refractory', 'taste'],
       memoryBuiltins: ['leash', 'yank', 'stretch', 'drain', 'maid'],
-      concurrencyBuiltins: ['cuffs', 'orgy'],
+      concurrencyBuiltins: ['cuffs', 'partner', 'orgy'],
       types: [
         'String', 'Number', 'Bool', 'Dry', 'List', 'Dict',
-        'Position', 'Role', 'Contract', 'Promise', 'Module', 'Pointer', 'Cuffs', 'Orgy',
+        'Position', 'Role', 'Contract', 'Promise', 'Module', 'Pointer', 'Cuffs', 'Partner', 'Orgy',
       ],
       magicMethods: ['init', 'moan_as'],
       knownMethods: [
@@ -171,7 +171,7 @@
         'unfasten', 'claim', 'kinks', 'desires', 'pairs', 'into', 'peek',
         'entangle', 'confess', 'scream', 'purr', 'undress', 'tear', 'swap',
         'hides', 'leads_with', 'trails_with', 'muffle', 'pant',
-        'is_aching', 'is_satisfied', 'is_ruined', 'then', 'on_ruin',
+        'is_aching', 'is_active', 'is_satisfied', 'is_ruined', 'then', 'on_ruin',
         'tie_up', 'untie', 'dispatch', 'finish',
       ],
       tokenizer: {

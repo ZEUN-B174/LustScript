@@ -352,7 +352,7 @@
           }
         },
         {
-          "match": "\\b(fits)\\s+(String|Number|Bool|Dry|List|Dict|Position|Role|Contract|Promise|Module|Pointer|Cuffs|Orgy)\\b",
+          "match": "\\b(fits)\\s+(String|Number|Bool|Dry|List|Dict|Position|Role|Contract|Promise|Module|Pointer|Cuffs|Partner|Orgy)\\b",
           "captures": {
             "1": {
               "name": "keyword.operator.word.lustscript"
@@ -400,7 +400,7 @@
         },
         {
           "name": "support.type.primitive.lustscript",
-          "match": "\\b(String|Number|Bool|Dry|List|Dict|Position|Role|Contract|Promise|Module|Pointer|Cuffs|Orgy)\\b"
+          "match": "\\b(String|Number|Bool|Dry|List|Dict|Position|Role|Contract|Promise|Module|Pointer|Cuffs|Partner|Orgy)\\b"
         }
       ]
     },
@@ -424,7 +424,7 @@
         },
         {
           "name": "support.function.concurrency.lustscript",
-          "match": "(?<!\\.)\\b(cuffs|orgy)\\b"
+          "match": "(?<!\\.)\\b(cuffs|partner|orgy)\\b"
         }
       ]
     },
@@ -444,7 +444,7 @@
         },
         {
           "name": "support.function.method.runtime.lustscript",
-          "match": "(?<=\\.)(tie_up|untie|dispatch|finish|then|on_ruin|is_aching|is_satisfied|is_ruined)(?=\\s*\\()"
+          "match": "(?<=\\.)(tie_up|untie|dispatch|finish|then|on_ruin|is_aching|is_active|is_satisfied|is_ruined)(?=\\s*\\()"
         },
         {
           "name": "support.function.method.stdlib.lustscript",
@@ -452,7 +452,7 @@
         },
         {
           "name": "support.variable.property.lustscript",
-          "match": "(?<=\\.)(status|PI|E|GOLDEN_RATIO)\\b"
+          "match": "(?<=\\.)(status|partners|PI|E|GOLDEN_RATIO)\\b"
         }
       ]
     },

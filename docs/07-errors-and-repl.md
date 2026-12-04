@@ -27,7 +27,7 @@ LustError
     ├── IgnoredSafewordException # thrust 루프 100,000회 초과
     ├── BarebackSegfault         # 잘못된 포인터, Use-After-Free, Double Free
     ├── RawRequiredError         # raw { ... } 바깥에서 leash/yank/stretch/drain 호출
-    ├── TangledBondageError      # cuffs 셀프 데드락, 타임아웃, 비정상 untie
+    ├── TangledBondageError      # cuffs 셀프 데드락·타임아웃·비정상 untie, partner/orgy finish() 타임아웃·자기대기
     ├── SpankError               # 사용자가 spank 키워드로 직접 발생시킨 예외
     ├── BoundaryViolationError   # locked / intimate 접근 제어 위반
     ├── ContractBreachError      # contract 필수 메서드 미구현·비공개·시그니처/crave 불일치

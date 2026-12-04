@@ -1761,6 +1761,335 @@ class TestV22Features(LustScriptTestCase):
                 file_path=main_file,
             )
 
+    def test_partner_single_thread_lifecycle_and_kneel(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            role Counter {
+                exposed touch base = 10
+                exposed position add(x) { climax self.base + x }
+                freeuse exposed position mul(a, b) { climax a * b }
+            }
+
+            crave position async_tag(v) {
+                refractory(10)
+                climax m"async:{v}"
+            }
+
+            @gag
+            position quiet_launcher() {
+                touch gp = partner("Silent", one_night() -> {
+                    moan("should-be-gagged")
+                    climax "gagged-ok"
+                })
+                climax gp.finish()
+            }
+
+            foreplay {
+                touch c = Counter(5)
+                touch p1 = partner(one_night(x) -> x + 1, 41)
+                touch p2 = partner("Luna", c.add, 7)
+                touch p3 = partner("Static", Counter.mul, 6, 7)
+                touch p4 = partner("Quick", one_night() -> "done")
+
+                touch r1 = p1.finish()
+                touch r1_again = p1.finish()
+                touch r4 = kneel p4
+                touch mixed = kneel [p2, p3, "plain", async_tag(9)]
+                touch gagged = quiet_launcher()
+
+                moan(p1.name, p2.name, taste(p1), p1 fits Partner, partner fits Position)
+                moan(r1, r1_again, r4, p1.status, p1.is_active(), p1.is_satisfied(), p1.is_ruined())
+                moan(mixed, gagged)
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        lines = out.strip().splitlines()
+        self.assertEqual(lines[0], "partner-1 Luna Partner hard hard")
+        self.assertEqual(lines[1], "42 42 done satisfied soft hard soft")
+        self.assertEqual(lines[2], "[12, 42, plain, async:9] gagged-ok")
+
+    def test_partner_timeout_errors_and_cuffs_integration(self) -> None:
+        # 타임아웃 후 백그라운드 유지 + 재대기 성공 + 상주 루프 + cuffs 소유자 이름 표시
+        out, err, _ = self.run_lust(
+            """
+            foreplay {
+                touch gate = cuffs()
+                gate.tie_up()
+                touch slow = partner("Slow", one_night() -> {
+                    gate.tie_up(2.0)
+                    gate.untie()
+                    climax "released"
+                })
+
+                touch timed_out = soft
+                beg {
+                    slow.finish(0.02)
+                } punish (TangledBondageError as e) {
+                    timed_out = hard
+                }
+                touch still_active = slow.is_active()
+                gate.untie()
+                touch final_val = slow.finish(2.0)
+
+                // 이름 있는 partner가 잡은 cuffs의 타임아웃 & 무단 untie 메시지 확인
+                touch hold = cuffs()
+                touch release = cuffs()
+                touch hold_acquired = soft
+                release.tie_up()
+                touch holder = partner("Mistress", one_night() -> {
+                    hold.tie_up()
+                    hold_acquired = hard
+                    release.tie_up(2.0)
+                    release.untie()
+                    hold.untie()
+                    climax "unlocked"
+                })
+                thrust (not hold_acquired) {
+                    refractory(5)
+                }
+                touch timeout_msg = ""
+                touch untie_msg = ""
+                beg {
+                    hold.tie_up(0.03)
+                } punish (TangledBondageError as e) {
+                    timeout_msg = e
+                }
+                beg {
+                    hold.untie()
+                } punish (TangledBondageError as e) {
+                    untie_msg = e
+                }
+                release.untie()
+                touch holder_res = holder.finish()
+
+                // 공유 플래그로 제어하는 상주 백그라운드 스레드
+                touch running = hard
+                touch ticks = 0
+                touch tlock = cuffs()
+                touch bg = partner("Heartbeat", one_night() -> {
+                    thrust (running) {
+                        tlock.tie_up()
+                        ticks harder
+                        tlock.untie()
+                        refractory(5)
+                    }
+                    climax ticks
+                })
+                refractory(30)
+                running = soft
+                touch bg_ticks = bg.finish()
+
+                moan(timed_out, still_active, final_val, holder_res)
+                moan(timeout_msg.hides("Mistress"), untie_msg.hides("Mistress"), bg_ticks >= 1)
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        lines = out.strip().splitlines()
+        self.assertEqual(lines[0], "hard hard released unlocked")
+        self.assertEqual(lines[1], "hard hard hard")
+
+        # 예외 전파 + ruined 상태 + 멱등 재발생 + @blindfold
+        out2, _, _ = self.run_lust(
+            """
+            @blindfold
+            position hidden_fail() {
+                spank "secret"
+            }
+            foreplay {
+                touch bad = partner("Bad", one_night() -> { spank "boom" })
+                touch first_err = ""
+                touch second_err = ""
+                beg { bad.finish() } punish (SpankError as e) { first_err = e }
+                beg { bad.finish() } punish (SpankError as e) { second_err = e }
+
+                touch bf = partner(hidden_fail)
+                touch got_bf = soft
+                beg { kneel bf } punish (BlindfoldedError as e) { got_bf = hard }
+
+                moan(bad.status, bad.is_ruined(), first_err == second_err, got_bf)
+            } aftercare
+            """
+        )
+        self.assertEqual(out2.strip(), "ruined hard hard hard")
+
+        # 자기 자신 대기(Self-Deadlock) -> TangledBondageError
+        self.assertLustRaises(
+            ls.TangledBondageError,
+            """
+            foreplay {
+                touch gate = cuffs()
+                gate.tie_up()
+                touch me = dry
+                me = partner("Self", one_night() -> {
+                    gate.tie_up(2.0)
+                    gate.untie()
+                    climax me.finish()
+                })
+                gate.untie()
+                me.finish()
+            } aftercare
+            """,
+        )
+
+        # 인자/타임아웃 검증 및 파이썬 메서드 누수 차단 + chastity 보호
+        for bad_code in [
+            "foreplay { partner() } aftercare",
+            'foreplay { partner("") } aftercare',
+            'foreplay { partner("   ", one_night() -> 1) } aftercare',
+            'foreplay { partner("only_name") } aftercare',
+            "foreplay { partner(123) } aftercare",
+            "foreplay { touch p = partner(one_night() -> 1); p.finish(-1) } aftercare",
+            "foreplay { touch p = partner(one_night() -> 1); p.finish(hard) } aftercare",
+            'foreplay { touch p = partner(one_night() -> 1); p.finish("1") } aftercare',
+        ]:
+            with self.subTest(bad_code=bad_code):
+                self.assertLustRaises(ls.LustTypeError, bad_code)
+
+        for leak_attr in ["join()", "start()", "is_alive()"]:
+            with self.subTest(leak_attr=leak_attr):
+                self.assertLustRaises(
+                    ls.LustRuntimeError,
+                    f"foreplay {{ touch p = partner(one_night() -> 1); p.finish(); p.{leak_attr} }} aftercare",
+                )
+
+        self.assertLustRaises(
+            ls.ChastityViolationError,
+            "foreplay { partner = 1 } aftercare",
+        )
+
+    def test_orgy_partner_pool_names_promises_and_timeout(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            foreplay {
+                touch pool = orgy(["Luna", "Aria"])
+                touch roster_copy = pool.partners
+                roster_copy.slide_in("Intruder")
+                touch exec_count = 0
+                touch cnt_lock = cuffs()
+
+                touch j1 = pool.dispatch(one_night(x) -> {
+                    cnt_lock.tie_up()
+                    exec_count harder
+                    cnt_lock.untie()
+                    climax x + 10
+                }, 5)
+                touch j2 = pool.dispatch(one_night(x) -> x * 3, 7)
+                touch chained = j1.then(one_night(v) -> m"val={v}")
+
+                touch j1_val = kneel j1
+                touch pool_res = kneel pool
+                touch p_default = orgy()
+                touch p_default_len = p_default.depth()
+                touch p_default_res = p_default.finish()
+
+                // orgy(1) 내부에서 같은 풀에 중첩 dispatch + kneel 해도 데드락 없음
+                touch solo_pool = orgy(["Solo"])
+                solo_pool.dispatch(one_night() -> {
+                    touch sub_job = solo_pool.dispatch(one_night(n) -> n * 10, 4)
+                    climax (kneel sub_job) + 2
+                })
+                touch nested_res = kneel solo_pool
+
+                // kneel [poolA, poolB] 리스트 병렬 대기
+                touch pA = orgy(["A"])
+                touch pB = orgy(["B"])
+                pA.dispatch(one_night() -> 1)
+                pB.dispatch(one_night() -> 2)
+                touch multi_pools = kneel [pA, pB]
+
+                moan(pool.partners, pool.depth(), j1 fits Promise, taste(j1))
+                moan(j1_val, exec_count, pool_res, kneel chained)
+                moan(p_default_len, p_default_res, nested_res, multi_pools)
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        lines = out.strip().splitlines()
+        self.assertEqual(lines[0], "[Luna, Aria] 2 hard Promise")
+        self.assertEqual(lines[1], "15 1 [15, 21] val=15")
+        self.assertEqual(lines[2], "2 [] [42, 40] [[1], [2]]")
+
+        # 이름 있는 orgy 파트너의 cuffs 소유자 표시 + finish(timeout) 재대기 + on_ruin 복구
+        out2, err2, _ = self.run_lust(
+            """
+            foreplay {
+                touch hold = cuffs()
+                touch release = cuffs()
+                touch acquired = soft
+                release.tie_up()
+
+                touch pool = orgy(["Mistress"])
+                pool.dispatch(one_night() -> {
+                    hold.tie_up()
+                    acquired = hard
+                    release.tie_up(2.0)
+                    release.untie()
+                    hold.untie()
+                    climax "done"
+                })
+                thrust (not acquired) {
+                    refractory(5)
+                }
+
+                touch timeout_msg = ""
+                touch untie_msg = ""
+                touch finish_to = soft
+                beg { hold.tie_up(0.03) } punish (TangledBondageError as e) { timeout_msg = e }
+                beg { hold.untie() } punish (TangledBondageError as e) { untie_msg = e }
+                beg { pool.finish(0.02) } punish (TangledBondageError as e) { finish_to = hard }
+
+                release.untie()
+                touch done_res = pool.finish(2.0)
+
+                touch fail_pool = orgy(["Risky"])
+                touch bad_job = fail_pool.dispatch(one_night() -> { spank "oops" })
+                touch recovered = kneel bad_job.on_ruin(one_night(e) -> "saved")
+                touch saw_spank = soft
+                beg { fail_pool.finish() } punish (SpankError as e) { saw_spank = hard }
+
+                moan(timeout_msg.hides("Mistress"), untie_msg.hides("Mistress"), finish_to, done_res)
+                moan(recovered, saw_spank)
+            } aftercare
+            """
+        )
+        self.assertEqual(err2, "")
+        lines2 = out2.strip().splitlines()
+        self.assertEqual(lines2[0], "hard hard hard [done]")
+        self.assertEqual(lines2[1], "saved hard")
+
+        # 풀 내부 파트너가 자기 풀의 finish()를 기다리면 Self-Deadlock -> TangledBondageError
+        self.assertLustRaises(
+            ls.TangledBondageError,
+            """
+            foreplay {
+                touch pool = orgy(["SelfOrgy"])
+                pool.dispatch(one_night() -> {
+                    climax pool.finish()
+                })
+                pool.finish()
+            } aftercare
+            """,
+        )
+
+        # 잘못된 orgy(partners) 및 finish(timeout) 인자 검증
+        for bad_code in [
+            "foreplay { orgy(0) } aftercare",
+            "foreplay { orgy(-2) } aftercare",
+            "foreplay { orgy(hard) } aftercare",
+            "foreplay { orgy([]) } aftercare",
+            'foreplay { orgy([""]) } aftercare',
+            'foreplay { orgy(["   "]) } aftercare',
+            "foreplay { orgy([123]) } aftercare",
+            'foreplay { orgy("Luna") } aftercare',
+            "foreplay { touch p = orgy(1); p.finish(-1) } aftercare",
+            "foreplay { touch p = orgy(1); p.finish(hard) } aftercare",
+            'foreplay { touch p = orgy(1); p.finish("1") } aftercare',
+        ]:
+            with self.subTest(bad_code=bad_code):
+                self.assertLustRaises(ls.LustTypeError, bad_code)
+
 
 if __name__ == "__main__":
     unittest.main()

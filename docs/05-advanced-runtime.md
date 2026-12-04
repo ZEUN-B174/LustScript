@@ -1,6 +1,6 @@
 # 05. 심화 런타임 (`raw` 메모리 · 비동기 · 동시성)
 
-가상 저수준 메모리와 포인터(`raw`), 공용 스레드 풀 기반 비동기 Promise(`crave` / `kneel`), 그리고 뮤텍스·워커 풀 동시성(`cuffs` / `orgy`)을 다룹니다.
+가상 저수준 메모리와 포인터(`raw`), 공용 스레드 풀 기반 비동기 Promise(`crave` / `kneel`), 그리고 뮤텍스·단일 스레드·워커 풀 동시성(`cuffs` / `partner` / `orgy`)을 다룹니다.
 
 ---
 
@@ -73,12 +73,12 @@ Promise는 세 가지 상태 중 하나를 가집니다: `"aching"`(대기 중) 
 | `p.on_ruin(callback)` | 실패 시 에러 문자열을 `callback(err_str)`로 받아 복구하는 새 `LustPromise` 반환 |
 
 ### `kneel` 대기 규칙
-- **단일 Promise**: `kneel p` → 완료될 때까지 대기 후 결과 반환 (실패 시 원본 `LustRuntimeError` 또는 `RuinedPromiseError` 재발생)
-- **리스트 병렬 대기**: `kneel [p1, p2, ...]` → 리스트에 `LustPromise`가 하나 이상 포함되어 있으면 각 Promise 요소는 대기해 결과값으로 치환하고, 일반 값 요소는 그대로 유지한 결과 리스트를 반환합니다(JS `Promise.all`과 동일).
-- **일반 값**: Promise가 아닌 값이나 Promise가 없는 리스트에 `kneel`을 쓰면 그대로 반환
-- **중첩 `kneel` 데드락 방지**: 비동기 스레드 풀 워커 내부에서 아직 시작되지 않은 Promise를 `kneel`할 때는 호출자 TLS를 보존한 채 인라인 실행하여 스레드 기아 데드락을 방지합니다.
+- **단일 Promise / Partner / Orgy**: `kneel x` → `LustPromise`, `LustPartner`, 또는 `LustOrgy`가 완료될 때까지 대기 후 결과 반환 (실패 시 원본 `LustRuntimeError` 또는 `RuinedPromiseError` 재발생)
+- **리스트 병렬 대기**: `kneel [x1, x2, ...]` → 리스트에 `LustPromise`·`LustPartner`·`LustOrgy`가 하나 이상 포함되어 있으면 각 비동기/스레드 요소는 대기해 결과값으로 치환하고, 일반 값 요소는 그대로 유지한 결과 리스트를 반환합니다(JS `Promise.all`과 동일).
+- **일반 값**: Promise/Partner/Orgy가 아닌 값이나 해당 요소가 없는 리스트에 `kneel`을 쓰면 그대로 반환
+- **중첩 `kneel` 데드락 방지**: 비동기 스레드 풀 워커나 같은 `orgy` 파트너 스레드 내부에서 아직 시작되지 않은 Promise를 `kneel`할 때는 호출자 TLS를 보존한 채 인라인 실행하여 스레드 기아 데드락을 방지합니다.
 
-> `@gag` 음소거 상태는 호출 스레드에서 비동기 작업(`crave`), `.then()`/`.on_ruin()` 콜백, 그리고 `orgy.dispatch()` 워커로 자동 전파됩니다. `@blindfold` 역시 `crave` 함수에서 발생한 예외를 `BlindfoldedError`로 은폐합니다.
+> `@gag` 음소거 상태는 호출 스레드에서 비동기 작업(`crave`), `.then()`/`.on_ruin()` 콜백, `partner()` 단일 스레드, 그리고 `orgy.dispatch()` 워커로 자동 전파됩니다. `@blindfold` 역시 `crave`/`partner` 함수에서 발생한 예외를 `BlindfoldedError`로 은폐합니다.
 
 ```lustscript
 crave position fetch_word(word, delay_ms) {
@@ -105,52 +105,107 @@ foreplay {
 
 ---
 
-## 3. 멀티스레드 동시성: `cuffs` (뮤텍스) & `orgy` (스레드 풀)
+## 3. 멀티스레드 동시성: `cuffs` (뮤텍스) · `partner` (단일 스레드) · `orgy` (스레드 풀)
 
-직접 워커 스레드 풀을 만들어 병렬 작업을 돌리고 뮤텍스로 공유 상태를 보호할 수 있습니다.
+독립적인 단일 스레드(`partner`)를 직접 띄우거나, 여러 파트너 워커가 모인 스레드 풀(`orgy`)을 만들어 병렬 작업을 돌리고 뮤텍스(`cuffs`)로 공유 상태를 보호할 수 있습니다.
 
 ### `cuffs()` — 데드락 감지 뮤텍스
 | 메서드 | 설명 |
 | --- | --- |
-| `lock.tie_up(timeout=2.0)` | 락 획득. `timeout`은 0 이상의 유한한 숫자(불리언 불가, 기본 2.0초). 이미 본인이 잡은 락을 또 잡으려 하면 **Self-Deadlock**, 타임아웃 초과 시 **데드락 타임아웃**으로 `TangledBondageError` 발생 |
-| `lock.untie()` | 락 해제. 잠겨 있지 않거나 다른 스레드가 소유한 락을 풀려 하면 `TangledBondageError` 발생 |
+| `lock.tie_up(timeout=2.0)` | 락 획득. `timeout`은 0 이상의 유한한 숫자(불리언 불가, 기본 2.0초). 이미 본인이 잡은 락을 또 잡으려 하면 **Self-Deadlock**, 타임아웃 초과 시 **데드락 타임아웃**으로 `TangledBondageError` 발생 (소유자가 `partner` 스레드면 이름도 메시지에 표시) |
+| `lock.untie()` | 락 해제. 잠겨 있지 않거나 다른 스레드(`partner`)가 소유한 락을 풀려 하면 `TangledBondageError` 발생 |
 
 > `lock.tie_up()` 직후 `beg { ... } soothe { lock.untie() }`로 감싸면 예외나 조기 `climax` 시에도 데드락 없이 안전하게 락이 해제됩니다.
 
-### `orgy(workers=2)` — 워커 스레드 풀
-`workers`는 1 이상의 정수여야 합니다(기본값 `2`).
+### `partner([name,] fn, *args)` — 단일 워커 스레드
+호출 즉시 전용 데몬 스레드(`Partner`)를 시작합니다. 첫 인자로 비어 있지 않은 문자열을 넘기면 스레드 이름으로 지정되고, 생략하면 `"partner-1"`, `"partner-2"`처럼 자동 부여됩니다.
 
-| 메서드 | 설명 |
+| 속성 / 메서드 | 설명 |
 | --- | --- |
-| `pool.dispatch(fn, *args)` | `position`, `one_night`, 또는 `role` 메서드를 워커 풀에 제출 |
-| `pool.finish()` | 제출된 모든 작업이 끝날 때까지 대기하고 풀을 종료한 뒤, **각 작업의 반환값 리스트**를 제출 순서대로 반환 |
+| `p.name` | 스레드 이름 문자열 (읽기 전용) |
+| `p.status` | 현재 상태 문자열 (`"active"`, `"satisfied"`, `"ruined"`) |
+| `p.is_active()` | 스레드가 아직 실행 중인지 여부 (`Bool`) |
+| `p.is_satisfied()` | 예외 없이 정상 완료되었는지 여부 (`Bool`) |
+| `p.is_ruined()` | 예외로 종료되었는지 여부 (`Bool`) |
+| `p.finish(timeout=dry)` | 스레드 종료를 기다려 반환값 반환(멱등적). `timeout`은 0 이상의 유한한 숫자 또는 무제한 `dry`. 타임아웃 초과 또는 자기 자신 대기(Self-Deadlock) 시 `TangledBondageError`, 스레드 내부 예외는 호출측으로 재발생 |
 
-> `pool.finish()`는 내부 `ThreadPoolExecutor`를 종료(shutdown)하므로, 완료된 풀에 다시 `dispatch()`하지 말고 새 `orgy()`를 생성하세요.
+> `kneel p` 및 `kneel [p1, p2]`로도 `partner` 스레드의 완료를 대기하고 결과를 수집할 수 있습니다. 브라우저(Pyodide WASM) 싱글스레드 환경에서는 `finish()` / `kneel` 시점에 인라인으로 호환 실행됩니다.
 
 ```lustscript
 foreplay {
     touch lock = cuffs()
-    touch pool = orgy(3)
+    touch log = []
+
+    touch p1 = partner("Luna", one_night(tag, delay_ms) -> {
+        refractory(delay_ms)
+        lock.tie_up()
+        beg {
+            log.slide_in(tag)
+        } soothe {
+            lock.untie()
+        }
+        climax m"{tag} 완료"
+    }, "Luna", 50)
+
+    touch p2 = partner(one_night(x) -> x * 3, 14)
+
+    // 타임아웃 체크 후 재대기 가능
+    beg {
+        p1.finish(0.01)
+    } punish (TangledBondageError as err) {
+        whisper("아직 실행 중:", p1.name, p1.is_active())
+    }
+
+    touch results = kneel [p1, p2]
+    moan("결과:", results, "/ 상태:", p1.status, "/ fits:", p1 fits Partner)
+} aftercare
+```
+
+### `orgy(partners=2)` — 파트너 스레드 풀
+여러 `partner` 스레드가 공용 작업 큐를 분담해 병렬 처리하는 스레드 풀입니다.
+- `orgy(n)` (`n >= 1` 정수, 기본값 `2`): 자동 명명된 `partner` 스레드 `n`명 배치
+- `orgy(["Luna", "Aria", ...])` (비어 있지 않은 문자열 리스트): 지정한 이름의 `partner` 스레드들로 풀 구성 (각 파트너가 `cuffs`를 점유할 때도 실제 파트너 이름이 에러에 표시됨)
+
+| 속성 / 메서드 | 설명 |
+| --- | --- |
+| `pool.partners` | 풀에 참여 중인 `partner` 스레드 이름 목록(`List`, 읽기 전용) |
+| `pool.depth()` | 풀의 `partner` 스레드 수(`Number`) |
+| `pool.dispatch(fn, *args)` | `position`, `one_night`, 또는 `role` 메서드를 작업 큐에 제출하고 해당 작업의 **`LustPromise`** 반환 (개별 `.status`, `.then()`, `.on_ruin()`, `kneel job` 가능) |
+| `pool.finish(timeout=dry)` | 제출된 모든 작업이 끝날 때까지 대기하고 파트너 스레드들을 종료한 뒤, **각 작업의 반환값 리스트**를 제출 순서대로 반환. `timeout` 초과(풀은 종료되지 않아 재대기 가능) 또는 풀 내부 파트너의 자기대기(Self-Deadlock) 시 `TangledBondageError` 발생 |
+
+> `kneel pool`로도 `pool.finish()`와 동일하게 모든 작업을 대기할 수 있습니다. `pool.finish()`가 정상 완료되어 풀이 종료된 뒤에는 다시 `dispatch()`나 `finish()`를 호출할 수 없으므로 새 `orgy()`를 생성하세요.
+
+```lustscript
+foreplay {
+    touch lock = cuffs()
+    touch pool = orgy(["Luna", "Aria"])
     touch total = 0
 
-    pool.dispatch(one_night(bonus) -> {
+    touch job_a = pool.dispatch(one_night(bonus) -> {
         refractory(40)
         lock.tie_up()
-        total = total + bonus
-        lock.untie()
+        beg {
+            total = total + bonus
+        } soothe {
+            lock.untie()
+        }
         climax "A 완료"
     }, 30)
 
     pool.dispatch(one_night(bonus) -> {
         refractory(20)
         lock.tie_up()
-        total = total + bonus
-        lock.untie()
+        beg {
+            total = total + bonus
+        } soothe {
+            lock.untie()
+        }
         climax "B 완료"
     }, 70)
 
-    touch reports = pool.finish()
-    moan("보고서:", reports, "/ 합계:", total)    // [A 완료, B 완료] / 합계: 100
+    touch note = job_a.then(one_night(msg) -> m"체이닝 -> {msg}")
+    touch reports = kneel pool
+    moan("파트너:", pool.partners, "/ 인원:", pool.depth(), "/ 보고서:", reports, "/ 합계:", total, "/", kneel note)
 } aftercare
 ```
 

@@ -172,8 +172,8 @@ foreplay {
 | `List` | 리스트 → 얕은 복제, 딕셔너리 → 키 리스트, 문자열 → 문자 리스트 |
 
 ### 런타임 타입 확인: `taste(x)` / `x fits Target`
-- **`taste(x)`**: 값의 런타임 타입명을 문자열(`"Number"`, `"String"`, `"Bool"`, `"Dry"`, `"List"`, `"Dict"`, `"Position"`, `"Role"`, `"Contract"`, `"Promise"`, `"Module"`, `"Pointer"`, `"Cuffs"`, `"Orgy"`, 또는 `role` 이름)로 반환합니다.
-- **`x fits Target`**: 값이 지정한 내장 타입(`Number`, `String`, `Bool`, `Dry`/`dry`, `List`, `Dict`, `Position`, `Role`, `Contract`, `Promise`, `Module`, `Pointer`, `Cuffs`, `Orgy`), `role`(상속 계층 포함), 또는 `contract`(이행 여부)에 부합하는지 `Bool`로 반환합니다.
+- **`taste(x)`**: 값의 런타임 타입명을 문자열(`"Number"`, `"String"`, `"Bool"`, `"Dry"`, `"List"`, `"Dict"`, `"Position"`, `"Role"`, `"Contract"`, `"Promise"`, `"Module"`, `"Pointer"`, `"Cuffs"`, `"Partner"`, `"Orgy"`, 또는 `role` 이름)로 반환합니다.
+- **`x fits Target`**: 값이 지정한 내장 타입(`Number`, `String`, `Bool`, `Dry`/`dry`, `List`, `Dict`, `Position`, `Role`, `Contract`, `Promise`, `Module`, `Pointer`, `Cuffs`, `Partner`, `Orgy`), `role`(상속 계층 포함), 또는 `contract`(이행 여부)에 부합하는지 `Bool`로 반환합니다.
 
 ```lustscript
 foreplay {
@@ -212,7 +212,7 @@ foreplay {
 
 ## 8. 입출력 및 기본 내장 함수
 
-모든 내장 함수(총 11개)는 전역 스코프에 `chastity`(상수)로 등록되어 있어 덮어쓸 수 없습니다.
+모든 내장 함수(총 12개)는 전역 스코프에 `chastity`(상수)로 등록되어 있어 덮어쓸 수 없습니다.
 
 | 함수 | 출력 대상 / 반환값 | 설명 |
 | --- | --- | --- |

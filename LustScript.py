@@ -33,7 +33,7 @@ LustScript (.ah) Interpreter v2.2 (Full-Immersion Edition)
 - 입출력/유틸: moan, whimper, whisper, swallow, refractory(ms), taste(x)
 - 가상 raw 메모리: raw { ... }, leash(var), yank(ptr), stretch(val), drain(ptr), maid()
   (해제된 메모리 접근 시 BarebackSegfault, 미해제 종료 시 StickyLeakWarning)
-- 동시성/동기화: cuffs (tie_up / untie, 데드락 시 TangledBondageError), orgy (스레드 풀)
+- 동시성/동기화: cuffs (tie_up / untie, 데드락 시 TangledBondageError), partner (단일 스레드), orgy (워커 파트너 스레드 풀)
 - 객체지향/상속: dom role / role / sub, contract / submits_to, obey, master, self,
   freeuse (정적 필드·메서드), position moan_as() (문자열화 훅),
   접근 제어자 exposed / intimate / locked (상속 간 locked 필드·메서드 완전 격리 지원,
@@ -55,6 +55,7 @@ import argparse
 import concurrent.futures
 import datetime
 import math as py_math
+import queue
 import random as py_random
 import sys
 import tempfile
@@ -148,7 +149,7 @@ class RawRequiredError(LustRuntimeError):
 
 
 class TangledBondageError(LustRuntimeError):
-    """cuffs 락의 데드락, 타임아웃 또는 잘못된 해제 시 발생."""
+    """cuffs 락 또는 partner/orgy의 데드락, 타임아웃, 잘못된 해제 시 발생."""
 
 
 class SpankError(LustRuntimeError):
@@ -2912,12 +2913,26 @@ class VirtualHeap:
             return count
 
 
+def _current_partner_label() -> Optional[str]:
+    tname = threading.current_thread().name
+    if tname.startswith("lust-partner:"):
+        return tname[len("lust-partner:"):]
+    return None
+
+
 class LustCuffs:
     """데드락/타임아웃 감지가 가능한 뮤텍스(cuffs)."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._owner: Optional[int] = None
+        self._owner_name: Optional[str] = None
+
+    def _owner_desc(self) -> str:
+        owner_name = self._owner_name
+        if owner_name:
+            return f"다른 partner('{owner_name}')"
+        return "다른 partner"
 
     def tie_up(self, timeout: Any = 2.0) -> None:
         if not _is_number(timeout) or timeout < 0 or not py_math.isfinite(timeout):
@@ -2929,63 +2944,347 @@ class LustCuffs:
             )
         if not self._lock.acquire(timeout=timeout):
             raise TangledBondageError(
-                "다른 partner가 수갑(cuffs)을 풀어주지 않아 데드락 타임아웃이 발생했습니다."
+                f"{self._owner_desc()}가 수갑(cuffs)을 풀어주지 않아 데드락 타임아웃이 발생했습니다."
             )
         self._owner = tid
+        self._owner_name = _current_partner_label()
 
     def untie(self) -> None:
         tid = threading.get_ident()
-        if self._owner is None:
+        owner = self._owner
+        if owner is None:
             raise TangledBondageError("묶여 있지도 않은 수갑(cuffs)을 풀려고 했습니다.")
-        if self._owner != tid:
-            raise TangledBondageError("다른 partner가 채운 수갑을 무단으로 풀 수 없습니다.")
+        if owner != tid:
+            raise TangledBondageError(
+                f"{self._owner_desc()}가 채운 수갑을 무단으로 풀 수 없습니다."
+            )
         self._owner = None
+        self._owner_name = None
         self._lock.release()
 
 
-class LustOrgy:
-    """스레드 풀(orgy) 래퍼."""
+class LustPartner:
+    """단일 워커 스레드(partner) 래퍼."""
 
-    def __init__(self, workers: Any, interpreter: Interpreter) -> None:
-        if not _is_int(workers) or workers < 1:
-            raise LustTypeError("orgy(n)의 파트너 수는 1 이상의 정수여야 합니다.")
-        self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=workers)
-        self._futures: List[concurrent.futures.Future[Any]] = []
+    @staticmethod
+    def _parse_init_args(
+        raw_args: Tuple[Any, ...], interpreter: Interpreter
+    ) -> Tuple[str, Any, List[Any]]:
+        if not raw_args:
+            raise LustTypeError(
+                "partner()에는 실행할 함수(position, one_night 또는 role 메서드)가 필요합니다."
+            )
+        custom_name: Optional[str] = None
+        if isinstance(raw_args[0], str):
+            custom_name = raw_args[0]
+            if not custom_name.strip():
+                raise LustTypeError("partner()의 이름은 비어 있지 않은 문자열이어야 합니다.")
+            if len(raw_args) < 2:
+                raise LustTypeError(
+                    "partner(name, fn, *args)에는 이름 뒤에 실행할 함수를 넘겨야 합니다."
+                )
+            fn = raw_args[1]
+            call_args = list(raw_args[2:])
+        else:
+            fn = raw_args[0]
+            call_args = list(raw_args[1:])
+        if not isinstance(fn, (LustFunction, BoundMethod, StaticMethodRef, LustBuiltin)):
+            raise LustTypeError(
+                "partner()에는 position, one_night 또는 role 메서드를 넘겨야 합니다."
+            )
+        name = custom_name if custom_name is not None else interpreter._next_partner_name()
+        return name, fn, call_args
+
+    @staticmethod
+    def _validate_timeout(timeout: Any, line: Optional[int] = None) -> Optional[float]:
+        if timeout is None:
+            return None
+        if not _is_number(timeout) or timeout < 0 or not py_math.isfinite(timeout):
+            raise LustTypeError(
+                "partner.finish(timeout)에는 0 이상의 유한한 숫자 또는 dry가 필요합니다.",
+                line,
+            )
+        return float(timeout)
+
+    def __init__(self, raw_args: Tuple[Any, ...], interpreter: Interpreter) -> None:
+        name, fn, call_args = self._parse_init_args(raw_args, interpreter)
+        self._name = name
         self._interpreter = interpreter
-        self._finished = False
+        self._lock = threading.Lock()
+        self._done = threading.Event()
+        self._status: str = "active"
+        self._value: Any = None
+        self._error: Optional[BaseException] = None
+        self._thread_id: Optional[int] = None
 
-    def dispatch(self, fn: Any, *args: Any) -> None:
-        if self._finished:
-            raise LustRuntimeError("이미 finish()로 종료된 orgy 풀에는 작업을 추가할 수 없습니다.")
-        if not isinstance(fn, (LustFunction, BoundMethod, StaticMethodRef)):
+        parent_gag = interpreter._get_gag_depth()
+
+        def runner() -> None:
+            with self._lock:
+                self._thread_id = threading.get_ident()
+            self._interpreter._reset_tls(gag_depth=parent_gag)
+            try:
+                res = self._interpreter.call_function(fn, call_args, None)
+                with self._lock:
+                    self._value = res
+                    self._status = "satisfied"
+            except LustRuntimeError as exc:
+                with self._lock:
+                    self._error = exc
+                    self._status = "ruined"
+            except Exception as exc:
+                with self._lock:
+                    self._error = LustRuntimeError(f"partner '{self._name}' 실행 중 오류: {exc}")
+                    self._status = "ruined"
+            finally:
+                with self._lock:
+                    if self._status == "active":
+                        self._status = "ruined"
+                self._interpreter._reset_tls()
+                self._done.set()
+
+        self._thread = threading.Thread(
+            target=runner,
+            name=f"lust-partner:{self._name}",
+            daemon=True,
+        )
+        self._thread.start()
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @property
+    def status(self) -> str:
+        with self._lock:
+            return self._status
+
+    def is_active(self) -> bool:
+        return self.status == "active"
+
+    def is_satisfied(self) -> bool:
+        return self.status == "satisfied"
+
+    def is_ruined(self) -> bool:
+        return self.status == "ruined"
+
+    def finish(self, timeout: Any = None, *, _line: Optional[int] = None) -> Any:
+        wait_secs = self._validate_timeout(timeout, _line)
+        tid = threading.get_ident()
+        with self._lock:
+            own_tid = self._thread_id
+        if tid == own_tid or (self._thread is not None and tid == self._thread.ident):
+            raise TangledBondageError(
+                f"partner '{self._name}'이(가) 자기 자신의 종료를 기다리려다 스스로 얽혔습니다 (Self-Deadlock).",
+                _line,
+            )
+        if not self._done.wait(timeout=wait_secs):
+            raise TangledBondageError(
+                f"partner '{self._name}'이(가) 제한 시간({timeout}초) 내에 끝나지 않아 타임아웃이 발생했습니다.",
+                _line,
+            )
+        if self._thread is not None:
+            self._thread.join()
+        with self._lock:
+            status = self._status
+            val = self._value
+            err = self._error
+        if status == "satisfied":
+            return val
+        if isinstance(err, LustRuntimeError):
+            raise err
+        raise LustRuntimeError(f"partner '{self._name}' 실행 중 오류: {err}", _line)
+
+    def __repr__(self) -> str:
+        return f"<Partner {self._name} ({self.status})>"
+
+
+class LustOrgy:
+    """여러 partner 스레드가 큐 작업을 분담하는 스레드 풀(orgy) 래퍼."""
+
+    @staticmethod
+    def _parse_partners(partners: Any, interpreter: Interpreter) -> List[str]:
+        if _is_int(partners):
+            if partners < 1:
+                raise LustTypeError("orgy(partners)의 파트너 수는 1 이상의 정수여야 합니다.")
+            return [interpreter._next_partner_name() for _ in range(partners)]
+        if isinstance(partners, list):
+            if not partners:
+                raise LustTypeError("orgy(partners)에는 최소 1명 이상의 파트너가 필요합니다.")
+            names: List[str] = []
+            for item in partners:
+                if not isinstance(item, str) or not item.strip():
+                    raise LustTypeError(
+                        "orgy(partners)의 파트너 이름은 모두 비어 있지 않은 문자열이어야 합니다."
+                    )
+                names.append(item)
+            return names
+        raise LustTypeError(
+            "orgy(partners)에는 1 이상의 정수 또는 파트너 이름 문자열 리스트가 필요합니다."
+        )
+
+    @staticmethod
+    def _validate_timeout(timeout: Any, line: Optional[int] = None) -> Optional[float]:
+        if timeout is None:
+            return None
+        if not _is_number(timeout) or timeout < 0 or not py_math.isfinite(timeout):
+            raise LustTypeError(
+                "orgy.finish(timeout)에는 0 이상의 유한한 숫자 또는 dry가 필요합니다.",
+                line,
+            )
+        return float(timeout)
+
+    @staticmethod
+    def _task_label(fn: Any) -> str:
+        if isinstance(fn, LustFunction):
+            return fn.name
+        if isinstance(fn, BoundMethod):
+            return f"{fn.instance.role.name}.{fn.method.fn.name}"
+        if isinstance(fn, StaticMethodRef):
+            return f"{fn.owner_role.name}.{fn.method.fn.name}"
+        return getattr(fn, "name", "task")
+
+    def __init__(self, partners: Any, interpreter: Interpreter) -> None:
+        self._partner_names: List[str] = self._parse_partners(partners, interpreter)
+        self._interpreter = interpreter
+        self._lock = threading.Lock()
+        self._queue: queue.Queue[Optional[LustPromise]] = queue.Queue()
+        self._promises: List[LustPromise] = []
+        self._worker_tids: set[int] = set()
+        self._finished = False
+        self._threads: List[threading.Thread] = []
+        for pname in self._partner_names:
+            t = threading.Thread(
+                target=self._worker_loop,
+                name=f"lust-partner:{pname}",
+                daemon=True,
+            )
+            self._threads.append(t)
+            t.start()
+
+    def _worker_loop(self) -> None:
+        tid = threading.get_ident()
+        with self._lock:
+            self._worker_tids.add(tid)
+        try:
+            while True:
+                promise = self._queue.get()
+                if promise is None:
+                    return
+                promise._run_from_pool()
+        finally:
+            with self._lock:
+                self._worker_tids.discard(tid)
+
+    def _is_worker_thread(self) -> bool:
+        tid = threading.get_ident()
+        with self._lock:
+            return tid in self._worker_tids
+
+    def _should_run_inline(self) -> bool:
+        return self._is_worker_thread()
+
+    @property
+    def partners(self) -> LustList:
+        return LustList(self._partner_names)
+
+    def depth(self) -> int:
+        return len(self._partner_names)
+
+    def dispatch(self, fn: Any, *args: Any) -> LustPromise:
+        if not isinstance(fn, (LustFunction, BoundMethod, StaticMethodRef, LustBuiltin)):
             raise LustTypeError(
                 "orgy.dispatch()에는 position, one_night 또는 role 메서드를 넘겨야 합니다."
             )
         parent_gag = self._interpreter._get_gag_depth()
         arg_list = list(args)
+        promise = LustPromise(name=f"orgy:{self._task_label(fn)}", interpreter=self._interpreter)
 
-        def runner() -> Any:
-            self._interpreter._reset_tls(gag_depth=parent_gag)
+        def runner(base_call_depth: int = 0) -> None:
+            next_depth = base_call_depth + (1 if base_call_depth > 0 else 0)
+            if next_depth > self._interpreter.MAX_CALL_DEPTH:
+                promise._ruin(
+                    OverstimulatedError(
+                        f"호출 깊이가 너무 깊어 한도({self._interpreter.MAX_CALL_DEPTH}회)를 초과했습니다."
+                    )
+                )
+                return
+            self._interpreter._reset_tls(gag_depth=parent_gag, call_depth=next_depth)
             try:
-                return self._interpreter.call_function(fn, arg_list, None)
+                res = self._interpreter.call_function(fn, arg_list, None)
+                promise._satisfy(res)
+            except LustRuntimeError as exc:
+                promise._ruin(exc)
+            except Exception as exc:
+                promise._ruin(RuinedPromiseError(f"orgy 작업 실행 중 오류: {exc}"))
             finally:
+                if not promise._event.is_set():
+                    promise._ruin(RuinedPromiseError("orgy 작업이 비정상 종료되었습니다."))
                 self._interpreter._reset_tls()
 
-        future = self._executor.submit(runner)
-        self._futures.append(future)
+        promise._bind_orgy_task(runner, self)
+        with self._lock:
+            if self._finished:
+                raise LustRuntimeError(
+                    "이미 finish()로 종료된 orgy 풀에는 작업을 추가할 수 없습니다."
+                )
+            self._promises.append(promise)
+        self._queue.put(promise)
+        return promise
 
-    def finish(self) -> LustList:
-        if self._finished:
-            raise LustRuntimeError("이미 finish()로 종료된 orgy 풀입니다.")
-        self._finished = True
+    def finish(self, timeout: Any = None, *, _line: Optional[int] = None) -> LustList:
+        wait_secs = self._validate_timeout(timeout, _line)
+        if self._is_worker_thread():
+            raise TangledBondageError(
+                "orgy 풀의 partner가 자기 자신이 속한 orgy의 finish()를 기다리려다 스스로 얽혔습니다 (Self-Deadlock).",
+                _line,
+            )
+        deadline = None if wait_secs is None else (time.monotonic() + wait_secs)
+        while True:
+            with self._lock:
+                if self._finished:
+                    raise LustRuntimeError("이미 finish()로 종료된 orgy 풀입니다.", _line)
+                snapshot = list(self._promises)
+            for p in snapshot:
+                if deadline is None:
+                    p._event.wait()
+                else:
+                    rem = deadline - time.monotonic()
+                    if rem <= 0 and not p._event.is_set():
+                        raise TangledBondageError(
+                            f"orgy 풀이 제한 시간({timeout}초) 내에 모든 작업을 끝내지 못해 타임아웃이 발생했습니다.",
+                            _line,
+                        )
+                    if not p._event.wait(timeout=max(0.0, rem)):
+                        raise TangledBondageError(
+                            f"orgy 풀이 제한 시간({timeout}초) 내에 모든 작업을 끝내지 못해 타임아웃이 발생했습니다.",
+                            _line,
+                        )
+            with self._lock:
+                if self._finished:
+                    raise LustRuntimeError("이미 finish()로 종료된 orgy 풀입니다.", _line)
+                if len(self._promises) == len(snapshot):
+                    self._finished = True
+                    final_promises = list(self._promises)
+                    self._promises.clear()
+                    break
+
+        for _ in self._threads:
+            self._queue.put(None)
+        for t in self._threads:
+            t.join()
+
         results = LustList()
-        try:
-            for fut in self._futures:
-                results.append(fut.result())
-        finally:
-            self._futures.clear()
-            self._executor.shutdown(wait=True)
+        for p in final_promises:
+            results.append(p.await_result(_line))
         return results
+
+    def __repr__(self) -> str:
+        count = len(self._partner_names)
+        preview = ", ".join(self._partner_names[:5])
+        if count > 5:
+            preview += ", ..."
+        return f"<Orgy ({count} partners: {preview})>"
 
 
 def _format_param_spec(p: ParamSpec) -> str:
@@ -3026,10 +3325,15 @@ class LustPromise:
         self._started: bool = False
         self._task: Optional[Callable[[int], None]] = None
         self._future: Optional[concurrent.futures.Future[Any]] = None
+        self._owner_orgy: Optional[LustOrgy] = None
 
     def _schedule(self, runner: Callable[[int], None]) -> None:
         self._task = runner
         self._future = self._interpreter._submit_async(self._run_from_pool)
+
+    def _bind_orgy_task(self, runner: Callable[[int], None], owner_orgy: LustOrgy) -> None:
+        self._task = runner
+        self._owner_orgy = owner_orgy
 
     def _run_from_pool(self) -> None:
         with self._lock:
@@ -3090,8 +3394,12 @@ class LustPromise:
             self._event.set()
 
     def await_result(self, line: Optional[int] = None) -> Any:
-        if not self._event.is_set() and self._interpreter._in_async_pool_thread():
-            self._try_run_inline()
+        if not self._event.is_set():
+            if self._owner_orgy is not None:
+                if self._owner_orgy._should_run_inline():
+                    self._try_run_inline()
+            elif self._interpreter._in_async_pool_thread():
+                self._try_run_inline()
         self._event.wait()
         with self._lock:
             if self._status == "satisfied":
@@ -3674,6 +3982,8 @@ def lust_type_name(value: Any) -> str:
         return "Pointer"
     if isinstance(value, LustCuffs):
         return "Cuffs"
+    if isinstance(value, LustPartner):
+        return "Partner"
     if isinstance(value, LustOrgy):
         return "Orgy"
     return type(value).__name__
@@ -3693,6 +4003,7 @@ BUILTIN_TYPE_CHECKS: Dict[str, Callable[[Any], bool]] = {
     "Module": lambda v: isinstance(v, LustModule),
     "Pointer": lambda v: isinstance(v, (VarPointer, HeapPointer)),
     "Cuffs": lambda v: isinstance(v, LustCuffs),
+    "Partner": lambda v: isinstance(v, LustPartner),
     "Orgy": lambda v: isinstance(v, LustOrgy),
 }
 
@@ -3783,6 +4094,8 @@ class Interpreter:
         )
         self._io_lock = threading.Lock()
         self._module_lock = threading.RLock()
+        self._partner_lock = threading.Lock()
+        self._partner_seq = 0
         self._tls = threading.local()
         self._async_pool = concurrent.futures.ThreadPoolExecutor(
             max_workers=async_workers, thread_name_prefix="lust-async"
@@ -3823,6 +4136,11 @@ class Interpreter:
         self._tls.raw_depth = raw
         self._tls.class_stack = cls_stack
         self._tls.call_depth = call_depth
+
+    def _next_partner_name(self) -> str:
+        with self._partner_lock:
+            self._partner_seq += 1
+            return f"partner-{self._partner_seq}"
 
     def _in_async_pool_thread(self) -> bool:
         return threading.current_thread().name.startswith("lust-async")
@@ -3908,8 +4226,11 @@ class Interpreter:
         def builtin_cuffs() -> LustCuffs:
             return LustCuffs()
 
-        def builtin_orgy(workers: Any = 2) -> LustOrgy:
-            return LustOrgy(workers, self)
+        def builtin_partner(*args: Any) -> LustPartner:
+            return LustPartner(args, self)
+
+        def builtin_orgy(partners: Any = 2) -> LustOrgy:
+            return LustOrgy(partners, self)
 
         def builtin_taste(val: Any) -> str:
             return lust_type_name(val)
@@ -3924,6 +4245,7 @@ class Interpreter:
             "drain": builtin_drain,
             "maid": builtin_maid,
             "cuffs": builtin_cuffs,
+            "partner": builtin_partner,
             "orgy": builtin_orgy,
             "taste": builtin_taste,
         }
@@ -5329,8 +5651,18 @@ class Interpreter:
                 )
             if isinstance(obj, LustCuffs) and expr.attr in ("tie_up", "untie"):
                 return LustBuiltin(f"cuffs.{expr.attr}", getattr(obj, expr.attr))
-            if isinstance(obj, LustOrgy) and expr.attr in ("dispatch", "finish"):
-                return LustBuiltin(f"orgy.{expr.attr}", getattr(obj, expr.attr))
+            if isinstance(obj, LustPartner):
+                if expr.attr == "name":
+                    return obj.name
+                if expr.attr == "status":
+                    return obj.status
+                if expr.attr in ("is_active", "is_satisfied", "is_ruined", "finish"):
+                    return LustBuiltin(f"partner.{expr.attr}", getattr(obj, expr.attr))
+            if isinstance(obj, LustOrgy):
+                if expr.attr == "partners":
+                    return obj.partners
+                if expr.attr in ("dispatch", "finish", "depth"):
+                    return LustBuiltin(f"orgy.{expr.attr}", getattr(obj, expr.attr))
             if isinstance(obj, LustPromise):
                 if expr.attr == "status":
                     return obj.status
@@ -5344,9 +5676,17 @@ class Interpreter:
             val = self.eval_expr(expr.expr, env)
             if isinstance(val, LustPromise):
                 return val.await_result(expr.line)
-            if isinstance(val, list) and any(isinstance(item, LustPromise) for item in val):
+            if isinstance(val, (LustPartner, LustOrgy)):
+                return val.finish(_line=expr.line)
+            if isinstance(val, list) and any(
+                isinstance(item, (LustPromise, LustPartner, LustOrgy)) for item in val
+            ):
                 return LustList(
-                    item.await_result(expr.line) if isinstance(item, LustPromise) else item
+                    item.await_result(expr.line)
+                    if isinstance(item, LustPromise)
+                    else item.finish(_line=expr.line)
+                    if isinstance(item, (LustPartner, LustOrgy))
+                    else item
                     for item in val
                 )
             return val
@@ -6064,6 +6404,29 @@ foreplay {
     touch jobs = [async_double(10), async_double(20), async_double(30)]
     touch results = kneel jobs
     moan("공용 풀 병렬 비동기 결과:", results)
+
+    touch solo_lock = cuffs()
+    touch shared_log = []
+    touch p_a = partner("Luna", one_night(tag, delay_ms) -> {
+        refractory(delay_ms)
+        solo_lock.tie_up()
+        beg {
+            shared_log.slide_in(tag)
+        } soothe {
+            solo_lock.untie()
+        }
+        climax m"{tag} 완료"
+    }, "Luna", 20)
+    touch p_b = partner(one_night(x) -> x * 3, 14)
+    touch solo_res = kneel [p_a, p_b]
+    moan(m"단일 스레드 partner({p_a.name}/{p_b.name}) 결과:", solo_res, "/ fits Partner:", p_a fits Partner)
+
+    touch pool = orgy(["Aria", "Sera"])
+    touch j1 = pool.dispatch(one_night(x) -> x + 5, 10)
+    touch j2 = pool.dispatch(one_night(x) -> x * 2, 12)
+    touch j1_chained = j1.then(one_night(v) -> m"job1={v}")
+    touch pool_res = kneel pool
+    moan(m"partner 기반 orgy({pool.partners}, {pool.depth()}명) 결과:", pool_res, "/ 체이닝:", kneel j1_chained)
 
     moan("\n=== [5] raw 메모리 + 포인터 + beg/soothe(finally) 정리 ===")
     touch hp = 50

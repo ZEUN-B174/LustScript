@@ -214,7 +214,7 @@ foreplay {
 
 | 데코레이터 | 동작 |
 | --- | --- |
-| `@gag` | 함수 실행 중 발생하는 모든 `moan()` 출력을 **강제 음소거**합니다. 내부에서 호출한 하위 함수, `crave` 비동기 작업, `orgy` 워커에도 전파됩니다. (`whimper`, `whisper`는 차단되지 않음) |
+| `@gag` | 함수 실행 중 발생하는 모든 `moan()` 출력을 **강제 음소거**합니다. 내부에서 호출한 하위 함수, `crave` 비동기 작업, `partner` 스레드, `orgy` 워커에도 전파됩니다. (`whimper`, `whisper`는 차단되지 않음) |
 | `@blindfold` | 함수 밖으로 탈출하는 모든 `LustRuntimeError`를 가로채어 에러 위치와 원인을 숨긴 **`BlindfoldedError`**(`??? (blindfolded: ...)`)로 바꿉니다. |
 
 ```lustscript

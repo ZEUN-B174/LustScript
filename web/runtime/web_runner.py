@@ -19,6 +19,7 @@ import json
 import math as py_math
 import shutil
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
@@ -51,6 +52,7 @@ class WebLustPartner(LustScript.LustPartner):
         self._error: Optional[BaseException] = None
         self._executed: bool = False
         self._running_inline: bool = False
+        self._done = threading.Event()
         self._thread = None  # type: ignore[assignment]
         self._thread_id = None
 
@@ -68,9 +70,9 @@ class WebLustPartner(LustScript.LustPartner):
         if not self._executed:
             snap = self._interpreter._snapshot_tls()
             next_depth = snap[3] + 1
-            if next_depth > self._interpreter.MAX_CALL_DEPTH:
+            if self._interpreter.max_call_depth > 0 and next_depth > self._interpreter.max_call_depth:
                 self._error = LustScript.OverstimulatedError(
-                    f"호출 깊이가 너무 깊어 한도({self._interpreter.MAX_CALL_DEPTH}회)를 초과했습니다.",
+                    f"호출 깊이가 너무 깊어 한도({self._interpreter.max_call_depth}회)를 초과했습니다.",
                     _line,
                 )
                 self._status = "ruined"
@@ -93,6 +95,7 @@ class WebLustPartner(LustScript.LustPartner):
                 finally:
                     self._executed = True
                     self._running_inline = False
+                    self._done.set()
                     self._interpreter._restore_tls(snap)
         if self._status == "satisfied":
             return self._value
@@ -145,10 +148,10 @@ class WebLustOrgy(LustScript.LustOrgy):
 
         def runner(base_call_depth: int = 0) -> None:
             next_depth = base_call_depth + 1
-            if next_depth > self._interpreter.MAX_CALL_DEPTH:
+            if self._interpreter.max_call_depth > 0 and next_depth > self._interpreter.max_call_depth:
                 promise._ruin(
                     LustScript.OverstimulatedError(
-                        f"호출 깊이가 너무 깊어 한도({self._interpreter.MAX_CALL_DEPTH}회)를 초과했습니다."
+                        f"호출 깊이가 너무 깊어 한도({self._interpreter.max_call_depth}회)를 초과했습니다."
                     )
                 )
                 return
@@ -243,6 +246,9 @@ class WebInterpreter(LustScript.Interpreter):
         if self._single_thread:
             return True
         return super()._in_async_pool_thread()
+
+    def _is_single_thread(self) -> bool:
+        return self._single_thread or super()._is_single_thread()
 
     def _track_promise(self, promise: LustScript.LustPromise) -> None:
         if promise not in self._tracked_promises:
@@ -439,21 +445,23 @@ class WebRuntime:
         result: Dict[str, Any] = {"ok": True}
         try:
             interp.run(source, check_leaks=True, file_path=entry_path)
+            if interp.exit_code is not None:
+                result["exitCode"] = interp.exit_code
         except RecursionError:
             err = LustScript.OverstimulatedError("호출 또는 표현식 중첩 깊이가 한도를 초과했습니다.")
             result = {
                 "ok": False,
                 "needsMore": False,
-                "errorType": err.__class__.__name__,
+                "errorType": err.kind,
                 "line": err.line,
                 "message": err.raw_message,
                 "fullError": str(err),
             }
-            self.emit_fn({"kind": "error", "errorType": err.__class__.__name__, "line": err.line, "message": err.raw_message, "text": str(err)})
+            self.emit_fn({"kind": "error", "errorType": err.kind, "line": err.line, "message": err.raw_message, "text": str(err)})
         except LustScript.LustError as err:
             result = {
                 "ok": False,
-                "errorType": err.__class__.__name__,
+                "errorType": err.kind,
                 "line": err.line,
                 "message": err.raw_message,
                 "fullError": str(err),
@@ -461,7 +469,7 @@ class WebRuntime:
             self.emit_fn(
                 {
                     "kind": "error",
-                    "errorType": err.__class__.__name__,
+                    "errorType": err.kind,
                     "line": err.line,
                     "message": err.raw_message,
                     "text": str(err),
@@ -556,6 +564,7 @@ class WebRuntime:
         result: Dict[str, Any] = {"ok": True, "needsMore": False}
         entry_anchor = self.workspace_root / "__repl__.ah"
         interp._file_stack.append(entry_anchor)
+        interp._get_frame_stack().append(LustScript._ExecFrame("<repl>", "__repl__.ah", None))
         try:
             tokens = LustScript.Lexer(code).tokenize()
             program = LustScript.Parser(tokens).parse()
@@ -567,6 +576,8 @@ class WebRuntime:
             else:
                 for stmt in program.statements:
                     interp.exec_stmt(stmt, interp.global_env)
+        except LustScript._DismissSignal as sig:
+            result["exitCode"] = sig.code
         except LustScript._ClimaxSignal:
             err = LustScript.LustRuntimeError(
                 "'climax'는 함수(position/one_night) 내부에서만 사용할 수 있습니다."
@@ -574,12 +585,12 @@ class WebRuntime:
             result = {
                 "ok": False,
                 "needsMore": False,
-                "errorType": err.__class__.__name__,
+                "errorType": err.kind,
                 "line": err.line,
                 "message": err.raw_message,
                 "fullError": str(err),
             }
-            self.emit_fn({"kind": "error", "errorType": err.__class__.__name__, "line": err.line, "message": err.raw_message, "text": str(err)})
+            self.emit_fn({"kind": "error", "errorType": err.kind, "line": err.line, "message": err.raw_message, "text": str(err)})
         except (LustScript._SafewordSignal, LustScript._DeeperSignal):
             err = LustScript.LustRuntimeError(
                 "'safeword'/'deeper'는 반복문(thrust/caress) 내부에서만 사용할 수 있습니다."
@@ -587,28 +598,30 @@ class WebRuntime:
             result = {
                 "ok": False,
                 "needsMore": False,
-                "errorType": err.__class__.__name__,
+                "errorType": err.kind,
                 "line": err.line,
                 "message": err.raw_message,
                 "fullError": str(err),
             }
-            self.emit_fn({"kind": "error", "errorType": err.__class__.__name__, "line": err.line, "message": err.raw_message, "text": str(err)})
+            self.emit_fn({"kind": "error", "errorType": err.kind, "line": err.line, "message": err.raw_message, "text": str(err)})
         except RecursionError:
             err = LustScript.OverstimulatedError("호출 또는 표현식 중첩 깊이가 한도를 초과했습니다.")
             result = {
                 "ok": False,
                 "needsMore": False,
-                "errorType": err.__class__.__name__,
+                "errorType": err.kind,
                 "line": err.line,
                 "message": err.raw_message,
                 "fullError": str(err),
             }
-            self.emit_fn({"kind": "error", "errorType": err.__class__.__name__, "line": err.line, "message": err.raw_message, "text": str(err)})
+            self.emit_fn({"kind": "error", "errorType": err.kind, "line": err.line, "message": err.raw_message, "text": str(err)})
         except LustScript.LustError as err:
+            if isinstance(err, LustScript.LustRuntimeError):
+                interp._attach_error_context(err)
             result = {
                 "ok": False,
                 "needsMore": False,
-                "errorType": err.__class__.__name__,
+                "errorType": err.kind,
                 "line": err.line,
                 "message": err.raw_message,
                 "fullError": str(err),
@@ -616,7 +629,7 @@ class WebRuntime:
             self.emit_fn(
                 {
                     "kind": "error",
-                    "errorType": err.__class__.__name__,
+                    "errorType": err.kind,
                     "line": err.line,
                     "message": err.raw_message,
                     "text": str(err),
@@ -641,6 +654,7 @@ class WebRuntime:
                 }
             )
         finally:
+            interp._get_frame_stack().pop()
             interp._file_stack.pop()
             result["inspector"] = interp.get_inspector_state()
 

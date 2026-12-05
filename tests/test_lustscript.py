@@ -375,8 +375,12 @@ class TestControlFlowAndFunctions(LustScriptTestCase):
         self.assertIn("[whimper] kept_whimper", err)
 
         self.assertLustRaises(
-            ls.LustSyntaxError,
+            ls.LustNameError,
             "@unknown position f() { climax 1 }",
+        )
+        self.assertLustRaises(
+            ls.LustSyntaxError,
+            "@getter position f() { climax 1 }",
         )
 
 
@@ -2617,12 +2621,12 @@ class TestV22Features(LustScriptTestCase):
             )
 
         # 버전 상수 및 -V / --version
-        self.assertEqual(ls.LUSTSCRIPT_VERSION, "v2.3.0")
-        self.assertEqual(ls.__version__, "v2.3.0")
+        self.assertEqual(ls.LUSTSCRIPT_VERSION, "v2.4.0")
+        self.assertEqual(ls.__version__, "v2.4.0")
         for flag in ("-V", "--version"):
             proc = run_cli(flag)
             self.assertEqual(proc.returncode, 0, proc.stderr)
-            self.assertEqual(proc.stdout.strip(), "LustScript v2.3.0 (Full-Immersion Edition)")
+            self.assertEqual(proc.stdout.strip(), "LustScript v2.4.0 (Full-Immersion Edition)")
 
         # -h / --help 한글 도움말 및 예시
         for flag in ("-h", "--help"):
@@ -2725,6 +2729,1106 @@ class TestV22Features(LustScriptTestCase):
         ):
             proc_bad = run_cli(*bad_args)
             self.assertEqual(proc_bad.returncode, 2, f"expected exit 2 for {bad_args}, got {proc_bad.returncode}")
+
+
+class TestV24Features(LustScriptTestCase):
+    """v2.4.0 P0 + P1 핵심 기능 10종 종합 회귀 테스트."""
+
+    def test_call_stack_trace_and_blindfold_suppression(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            helper = Path(tmp) / "helper.ah"
+            helper.write_text(
+                "position deep_boom(x) {\n"
+                "    spank m'boom:{x}'\n"
+                "}\n"
+                "position middle(x) {\n"
+                "    climax deep_boom(x + 1)\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            main_file = Path(tmp) / "entry.ah"
+            main_file.write_text(
+                'invite "helper" as h\n'
+                "position outer() {\n"
+                "    climax h.middle(10)\n"
+                "}\n"
+                "foreplay {\n"
+                "    outer()\n"
+                "} aftercare\n",
+                encoding="utf-8",
+            )
+            interp = ls.Interpreter(debug=False)
+            with self.assertRaises(ls.SpankError) as ctx:
+                interp.run(main_file.read_text(encoding="utf-8"), file_path=main_file)
+            full_err = str(ctx.exception)
+            self.assertIn("SpankError [line 2]: boom:11", full_err)
+            self.assertIn("스택 추적", full_err)
+            self.assertIn("at <main> (entry.ah:6)", full_err)
+            self.assertIn("at outer (entry.ah:3)", full_err)
+            self.assertIn("at middle (helper.ah:5)", full_err)
+            self.assertIn("at deep_boom (helper.ah:2)", full_err)
+
+        # @blindfold는 스택 트레이스와 위치를 은폐해야 함
+        interp2 = ls.Interpreter(debug=False)
+        with self.assertRaises(ls.BlindfoldedError) as ctx2:
+            interp2.run(
+                "@blindfold\n"
+                "position hidden() { spank 'secret' }\n"
+                "foreplay { hidden() } aftercare\n"
+            )
+        self.assertNotIn("스택 추적", str(ctx2.exception))
+        self.assertEqual(ctx2.exception.trace, [])
+
+    def test_structured_error_object_taboo_and_reraise(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            err_mod = Path(tmp) / "my_errs.ah"
+            err_mod.write_text(
+                "taboo DomainError\n"
+                "taboo AuthError sub DomainError\n",
+                encoding="utf-8",
+            )
+            main_file = Path(tmp) / "app.ah"
+            main_file.write_text(
+                'invite "my_errs" as errs\n'
+                "taboo LocalInputError sub LustTypeError\n"
+                "position check_token(tok) {\n"
+                '    beg {\n'
+                '        spank LocalInputError("bad format")\n'
+                '    } punish (LocalInputError as root_err) {\n'
+                '        spank errs.AuthError("expired:" + tok, root_err)\n'
+                '    }\n'
+                "}\n"
+                "foreplay {\n"
+                '    touch info = []\n'
+                '    beg {\n'
+                '        beg {\n'
+                '            check_token("xyz")\n'
+                '        } punish (errs.DomainError as e) {\n'
+                '            info.slide_in(e.kind)\n'
+                '            info.slide_in(e.message)\n'
+                '            info.slide_in(e.cause.kind)\n'
+                '            info.slide_in(e.cause.message)\n'
+                '            info.slide_in(e fits Error)\n'
+                '            info.slide_in(e fits errs.AuthError)\n'
+                '            info.slide_in(e fits errs.DomainError)\n'
+                '            info.slide_in(e fits SpankError)\n'
+                '            info.slide_in(e.cause fits LustTypeError)\n'
+                '            info.slide_in(e.trace.depth() >= 2)\n'
+                '            info.slide_in(e.hides("expired:xyz"))\n'
+                '            info.slide_in(("wrap:" + e).hides("AuthError"))\n'
+                '            spank\n'
+                '        }\n'
+                '    } punish (errs.AuthError as rethrown) {\n'
+                '        info.slide_in("reraised:" + rethrown.kind)\n'
+                '    }\n'
+                '    moan(info)\n'
+                "} aftercare\n",
+                encoding="utf-8",
+            )
+            out, err, _ = self.run_lust(main_file.read_text(encoding="utf-8"), file_path=main_file)
+            self.assertEqual(err, "")
+            self.assertEqual(
+                out.strip(),
+                "[AuthError, expired:xyz, LocalInputError, bad format, hard, hard, hard, hard, hard, hard, hard, hard, reraised:AuthError]",
+            )
+
+        # punish 밖 spank 단독 재발생 차단
+        self.assertLustRaises(ls.LustRuntimeError, "foreplay { spank } aftercare")
+        # 커스텀 예외 타입과 관계없는 미선언 이름은 여전히 LustSyntaxError
+        self.assertLustRaises(
+            ls.LustSyntaxError,
+            "foreplay { beg { spank 'x' } punish (UnknownGhostError as e) {} } aftercare",
+        )
+
+    def test_std_vault_file_io_and_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = str(Path(tmp)).replace("\\", "/")
+            out, err, _ = self.run_lust(
+                f"""
+                invite "std/vault" as vault
+                foreplay {{
+                    touch root = "{base}"
+                    touch dir = vault.link(root, "sub", "nested")
+                    vault.carve_room(dir)
+                    touch scroll = vault.link(dir, "note.txt")
+                    touch n1 = vault.inscribe(scroll, "line1\\n")
+                    touch n2 = vault.linger(scroll, "line2\\n한글")
+                    touch txt = vault.unseal(scroll)
+                    touch lines = vault.unseal_lines(scroll)
+                    touch meta = vault.inspect(scroll)
+                    touch copy_path = vault.link(dir, "copy.txt")
+                    vault.duplicate(scroll, copy_path)
+                    touch moved_path = vault.link(dir, "moved.txt")
+                    vault.move_to(copy_path, moved_path)
+                    touch entries = vault.peek_room(dir)
+                    touch got_err = soft
+                    beg {{
+                        vault.unseal(vault.link(dir, "missing.txt"))
+                    }} punish (VaultError as e) {{
+                        got_err = hard
+                    }}
+                    vault.erase(vault.link(root, "sub"), hard)
+                    moan(n1 > 0, n2 > 0, lines.depth(), lines[2], meta["stem"], meta["ext"], entries, vault.exists(vault.link(root, "sub")), got_err)
+                    moan(vault.basename(scroll), vault.stem(scroll), vault.ext(scroll))
+                }} aftercare
+                """
+            )
+            self.assertEqual(err, "")
+            out_lines = out.strip().splitlines()
+            self.assertEqual(
+                out_lines[0],
+                "hard hard 3 한글 note .txt [moved.txt, note.txt] soft hard",
+            )
+            self.assertEqual(out_lines[1], "note.txt note .txt")
+
+    def test_std_chamber_cli_args_env_dismiss_and_limits(self) -> None:
+        cli_script = str(ROOT_DIR / "LustScript.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "cli_app.ah"
+            script.write_text(
+                'invite "std/chamber" as chamber\n'
+                "foreplay {\n"
+                '    chamber.set_env("LUST_TEST_KEY", "velvet")\n'
+                '    touch v1 = chamber.env("LUST_TEST_KEY")\n'
+                '    touch removed = chamber.unset_env("LUST_TEST_KEY")\n'
+                '    touch v2 = chamber.env("LUST_TEST_KEY", "fallback")\n'
+                '    moan(chamber.args(), chamber.version(), chamber.is_main(), v1, removed, v2)\n'
+                '    beg {\n'
+                '        beg {\n'
+                '            chamber.dismiss(42)\n'
+                '        } punish (e) {\n'
+                '            moan("SHOULD_NOT_CATCH")\n'
+                '        } soothe {\n'
+                '            moan("soothe_ran")\n'
+                '        }\n'
+                '    } soothe {\n'
+                '        moan("outer_soothe")\n'
+                '    }\n'
+                '    moan("AFTER_DISMISS")\n'
+                "} aftercare\n",
+                encoding="utf-8",
+            )
+            proc = subprocess.run(
+                [sys.executable, cli_script, str(script), "alpha", "--flag", "99"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=10,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 42, proc.stderr)
+            lines = proc.stdout.strip().splitlines()
+            self.assertEqual(lines[0], "[alpha, --flag, 99] v2.4.0 hard velvet hard fallback")
+            self.assertEqual(lines[1], "soothe_ran")
+            self.assertEqual(lines[2], "outer_soothe")
+            self.assertNotIn("SHOULD_NOT_CATCH", proc.stdout)
+            self.assertNotIn("AFTER_DISMISS", proc.stdout)
+
+            # --no-limits 및 chamber.set_limits()로 thrust 10만 회 / 재귀 150회 상한 해제 검증
+            heavy = Path(tmp) / "heavy.ah"
+            heavy.write_text(
+                'invite "std/chamber" as chamber\n'
+                "position countdown(n) {\n"
+                "    tease (n <= 0) { climax 0 }\n"
+                "    climax countdown(n - 1) + 1\n"
+                "}\n"
+                "foreplay {\n"
+                "    touch i = 0\n"
+                "    thrust (i < 110_000) { i harder }\n"
+                "    moan(i, countdown(220), chamber.limits()[\"max_thrust\"])\n"
+                "} aftercare\n",
+                encoding="utf-8",
+            )
+            proc_heavy = subprocess.run(
+                [sys.executable, cli_script, "--no-limits", str(heavy)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=15,
+                check=False,
+            )
+            self.assertEqual(proc_heavy.returncode, 0, proc_heavy.stderr)
+            self.assertEqual(proc_heavy.stdout.strip(), "110000 220 0")
+
+        # 런타임 set_limits 동작 확인
+        out_lim, err_lim, _ = self.run_lust(
+            """
+            invite "std/chamber" as chamber
+            foreplay {
+                chamber.set_limits({"max_thrust": 5})
+                touch hit = soft
+                beg {
+                    touch k = 0
+                    thrust (k < 10) { k harder }
+                } punish (IgnoredSafewordException as e) {
+                    hit = hard
+                }
+                chamber.set_limits({"max_thrust": dry})
+                touch k2 = 0
+                thrust (k2 < 20) { k2 harder }
+                moan(hit, k2, chamber.limits()["max_thrust"])
+            } aftercare
+            """
+        )
+        self.assertEqual(err_lim, "")
+        self.assertEqual(out_lim.strip(), "hard 20 0")
+
+    def test_std_pillowtalk_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            jpath = str(Path(tmp) / "data.json").replace("\\", "/")
+            out, err, _ = self.run_lust(
+                f"""
+                invite "std/pillowtalk" as pt
+                foreplay {{
+                    touch obj = {{"name": "루나", "scores": [10, 20], "ok": hard, "nil": dry}}
+                    touch s = pt.encode(obj, dry, hard)
+                    touch back = pt.decode(s)
+                    pt.save_scroll("{jpath}", obj, 2)
+                    touch loaded = pt.load_scroll("{jpath}")
+
+                    // 파이썬 내장 메서드가 복원된 객체로 누수되지 않아야 함
+                    touch py_blocked = soft
+                    beg {{ loaded.keys() }} punish (e) {{ py_blocked = hard }}
+
+                    touch bad_json = soft
+                    beg {{ pt.decode("{{invalid") }} punish (PillowtalkError as e) {{ bad_json = hard }}
+
+                    touch bad_key = soft
+                    beg {{ pt.encode({{1: "numkey"}}) }} punish (PillowtalkError as e) {{ bad_key = hard }}
+
+                    touch cyc = []
+                    cyc.slide_in(cyc)
+                    touch bad_cyc = soft
+                    beg {{ pt.encode(cyc) }} punish (PillowtalkError as e) {{ bad_cyc = hard }}
+
+                    moan(back["name"], loaded["scores"].depth(), loaded["ok"], loaded["nil"], py_blocked, bad_json, bad_key, bad_cyc)
+                }} aftercare
+                """
+            )
+            self.assertEqual(err, "")
+            self.assertEqual(out.strip(), "루나 2 hard dry hard hard hard hard")
+
+    def test_module_locked_privacy_and_is_main(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            mod = Path(tmp) / "secret_mod.ah"
+            mod.write_text(
+                'invite "std/chamber" as chamber\n'
+                'locked chastity _KEY = "hidden"\n'
+                "locked position _double(x) { climax x * 2 }\n"
+                "locked taboo _InternalErr\n"
+                "chastity PUBLIC_TAG = 'ok'\n"
+                "touch mod_was_main = chamber.is_main()\n"
+                "position use_secret(n) {\n"
+                "    climax m'{_KEY}:{_double(n)}'\n"
+                "}\n"
+                "tease (chamber.is_main()) {\n"
+                '    moan("MAIN_ONLY_RAN")\n'
+                "}\n",
+                encoding="utf-8",
+            )
+            main = Path(tmp) / "main.ah"
+            main.write_text(
+                'invite "std/chamber" as chamber\n'
+                'invite "secret_mod" as sm\n'
+                "foreplay {\n"
+                "    touch b1 = soft\n"
+                "    touch b2 = soft\n"
+                "    touch b3 = soft\n"
+                "    beg { moan(sm._KEY) } punish (BoundaryViolationError as e) { b1 = hard }\n"
+                "    beg { moan(sm._double(3)) } punish (BoundaryViolationError as e) { b2 = hard }\n"
+                '    beg { from "secret_mod" invite _KEY } punish (BoundaryViolationError as e) { b3 = hard }\n'
+                "    moan(chamber.is_main(), sm.mod_was_main, sm.PUBLIC_TAG, sm.use_secret(21), b1, b2, b3)\n"
+                "} aftercare\n",
+                encoding="utf-8",
+            )
+            out, err, _ = self.run_lust(main.read_text(encoding="utf-8"), file_path=main)
+            self.assertEqual(err, "")
+            self.assertNotIn("MAIN_ONLY_RAN", out)
+            self.assertEqual(out.strip(), "hard soft ok hidden:42 hard hard hard")
+
+        # 블록 내부 locked 선언 차단
+        self.assertLustRaises(ls.LustSyntaxError, "foreplay { locked touch x = 1 } aftercare")
+
+    def test_std_fetish_regex(self) -> None:
+        out, err, _ = self.run_lust(
+            r"""
+            invite "std/fetish" as rx
+            foreplay {
+                touch m1 = rx.matches("[0-9]+", "level 42!")
+                touch ex = rx.exact("[a-z]+", "Velvet", "i")
+                touch found = rx.seek("(?P<user>[a-z]+)@(?P<host>[a-z.]+)", "mail: luna@manor.ah!")
+                touch all_nums = rx.harvest("\\d+", "a10 b20 c30")
+                touch hunted = rx.hunt("\\w+", "hi there")
+                touch reshaped = rx.reshape("\\d+", one_night(m) -> m"[{m['text']}]", "x1 y22")
+                touch parts = rx.shred("[,;]\\s*", "a, b; c")
+                touch esc = rx.exact(rx.escape("a+b(1)"), "a+b(1)")
+                touch bad_rx = soft
+                beg { rx.matches("[unclosed", "abc") } punish (FetishError as e) { bad_rx = hard }
+                touch bad_flag = soft
+                beg { rx.matches("a", "a", "z") } punish (FetishError as e) { bad_flag = hard }
+                moan(m1, ex, found["named"]["user"], found["named"]["host"], all_nums, hunted.depth(), reshaped, parts, esc, bad_rx, bad_flag)
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        self.assertEqual(
+            out.strip(),
+            "hard hard luna manor.ah [10, 20, 30] 2 x[1] y[22] [a, b, c] hard hard hard",
+        )
+
+    def test_harem_set_collection_and_collar(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            foreplay {
+                touch a = harem([1, 2, 2, 3, hard])
+                touch b = [2, 3, 4] roleplay_as Set
+                a.claim(5)
+                touch rel_hit = a.release(5)
+                touch rel_miss = a.release(99)
+                touch u = a.entangle(b)
+                touch inter = a.overlap(b)
+                touch diff = a.exclude(b)
+                touch sym = a.clash(b)
+                touch evens = b.seduce(one_night(x) -> x % 2 == 0)
+                touch doubled = evens.dress_up(one_night(x) -> x * 10)
+                touch spread = [*inter]
+
+                // hard와 1 분리 확인
+                touch sep_ok = a.depth() == 4 and a.holds(hard) and a.holds(1)
+
+                // collar 잠금 및 파이썬 메서드 차단
+                a.collar("k")
+                touch c_err = soft
+                beg { a.claim(9) } punish (CollarViolationError as e) { c_err = hard }
+                a.uncollar("k")
+                touch py_err = soft
+                beg { a.add(9) } punish (e) { py_err = hard }
+                touch taboo_err = soft
+                beg { a.claim([1, 2]) } punish (TabooKeyError as e) { taboo_err = hard }
+
+                moan(taste(a), a fits Set, sep_ok, rel_hit, rel_miss, inter.to_list(), diff.to_list(), doubled.to_list(), spread)
+                moan(harem([2, 3]).bows_to(b), b.dominates(harem([2, 3])), sym.holds(4), u.depth(), c_err, py_err, taboo_err)
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        lines = out.strip().splitlines()
+        self.assertEqual(lines[0], "Set hard hard hard soft [2, 3] [1, hard] [20, 40] [2, 3]")
+        self.assertEqual(lines[1], "hard hard hard 5 hard hard hard")
+
+    def test_tease_out_generator_flow_and_lazy_range(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            touch closed_log = []
+            position naturals() {
+                touch n = 1
+                beg {
+                    thrust (hard) {
+                        tease_out n
+                        n harder
+                    }
+                } soothe {
+                    closed_log.slide_in("cleaned")
+                }
+            }
+
+            position up_to(limit) {
+                caress i in 0 edging limit {
+                    tease (i == 4) { climax }
+                    tease_out i * 2
+                }
+            }
+
+            foreplay {
+                touch inf = naturals()
+                touch pipe = inf.seduce(one_night(x) -> x % 2 == 0).dress_up(one_night(x) -> x * 10).skip(1)
+                touch picked = pipe.take(3)
+                inf.close()
+
+                touch gen = up_to(10)
+                touch first = gen.next()
+                touch rest = [*gen]
+                touch spent_default = gen.next("END")
+
+                // raw 블록 안 tease_out 시 바깥으로 raw 권한이 새지 않아야 함
+                position raw_gen() {
+                    raw {
+                        touch p = stretch(77)
+                        tease_out yank(p)
+                        drain(p)
+                    }
+                }
+                touch rg = raw_gen()
+                touch rv = rg.next()
+                touch leak_raw_blocked = soft
+                beg { stretch(1) } punish (RawRequiredError as e) { leak_raw_blocked = hard }
+                rg.collect()
+
+                // caress + RangeExpr 지연 순회 (기본 10만 상한을 초과하는 범위도 조기 탈출로 O(1) 순회)
+                touch lazy_sum = 0
+                caress x in 1 all_the_way 1_000_000 {
+                    tease (x > 5) { safeword }
+                    lazy_sum += x
+                }
+
+                moan(taste(inf), inf fits Flow, picked, closed_log, first, rest, spent_default, gen.is_spent(), rv, leak_raw_blocked, lazy_sum)
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        self.assertEqual(
+            out.strip(),
+            "Flow hard [40, 60, 80] [cleaned] 0 [2, 4, 6] END hard 77 hard 15",
+        )
+
+        # 문법 차단 검증
+        self.assertLustRaises(ls.LustSyntaxError, "crave position g() { tease_out 1 }")
+        self.assertLustRaises(ls.LustSyntaxError, "position g() { tease_out 1; climax 99 }")
+        self.assertLustRaises(ls.LustSyntaxError, "position g() { beg { touch x = 1 } soothe { tease_out 1 } }")
+        self.assertLustRaises(ls.LustSyntaxError, "foreplay { tease_out 1 } aftercare")
+
+    def test_moan_string_format_spec_and_afterglow_datetime(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            invite "std/afterglow" as glow
+            foreplay {
+                touch pi = 3.1415926
+                touch n = 42
+                touch big = 1234567.5
+                touch s1 = m"{pi:.2f}|{n:05d}|{big:,.1f}|{'hi':>5}|{hard:>6}"
+                touch s2 = m"{hard ? 'a:b' : 'c'}|{(soft ? 1 : 7):03d}"
+
+                touch bad_bool_fmt = soft
+                beg { moan(m"{hard:d}") } punish (LustTypeError as e) { bad_bool_fmt = hard }
+
+                touch d1 = glow.date_of(2026, 12, 5, 20, 30, 0)
+                touch fmt_str = glow.format(d1, "%Y/%m/%d %H:%M")
+                touch parsed = glow.parse("2026/12/05 20:30", "%Y/%m/%d %H:%M")
+                touch shifted = glow.shift(d1, {"days": 2, "hours": 3})
+                touch diff = glow.diff(shifted, d1)
+                touch now_d = glow.now()
+                touch utc_s = glow.utc()
+
+                moan(s1)
+                moan(s2, bad_bool_fmt)
+                moan(fmt_str, parsed["year"], parsed["day"], shifted, diff["hours"], now_d.into("iso"), utc_s.trails_with("Z"))
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        lines = out.strip().splitlines()
+        self.assertEqual(lines[0], "3.14|00042|1,234,567.5|   hi|  hard")
+        self.assertEqual(lines[1], "a:b|007 hard")
+        self.assertEqual(lines[2], "2026/12/05 20:30 2026 5 2026-12-07T23:30:00 51.0 hard hard")
+
+
+class TestV24ExtendedFeatures(LustScriptTestCase):
+    """v2.4.0 (in / not in + P2 #11~#17) 종합 회귀 테스트."""
+
+    def test_in_and_not_in_membership_operators(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            vow Suit { SPADE, HEART }
+            role Bag {
+                touch items = []
+                exposed position op_contains(x) {
+                    climax self.items.holds(x)
+                }
+            }
+            foreplay {
+                touch xs = [1, 2, hard]
+                touch d = {"a": 1, 1: "one"}
+                touch s = harem(["x", "y"])
+                touch raw_b = b"hello"
+                touch bag = Bag([10, 20])
+
+                moan(
+                    2 in xs,
+                    hard in xs,
+                    soft in xs,
+                    1 not in [hard],
+                    "a" in d,
+                    1 in d,
+                    hard in d,
+                    "x" in s,
+                    "z" not in s,
+                    "ell" in "hello",
+                    "z" not in "hello",
+                    104 in raw_b,
+                    b"lo" in raw_b,
+                    Suit.SPADE in Suit,
+                    20 in bag,
+                    99 not in bag
+                )
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        self.assertEqual(
+            out.strip(),
+            "hard hard soft hard hard hard soft hard hard hard hard hard hard hard hard hard",
+        )
+        self.assertLustRaises(ls.LustTypeError, 'foreplay { moan(1 in "abc") } aftercare')
+        self.assertLustRaises(ls.LustTypeError, "foreplay { moan(1 in 42) } aftercare")
+
+    def test_floor_div_bitwise_and_bytes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_path = str(Path(tmp) / "sample.bin").replace("\\", "/")
+            out, err, _ = self.run_lust(
+                f"""
+                invite "std/vault" as vault
+                foreplay {{
+                    touch a = 7 ~/ 2
+                    touch b = -7 ~/ 2
+                    touch c = 15
+                    c ~/= 4
+
+                    touch bits = [
+                        0b1100 & 0b1010,
+                        0b1100 | 0b1010,
+                        0b1100 ^ 0b1010,
+                        ~5,
+                        1 << 4,
+                        32 >> 2
+                    ]
+                    touch x = 0b0101
+                    x |= 0b1010
+                    x &= 0b1100
+                    x ^= 0b0100
+                    x <<= 2
+                    x >>= 1
+
+                    touch b1 = b"Hi\\x21"
+                    touch b2 = flesh([65, 66])
+                    touch b3 = "가" roleplay_as Bytes
+                    touch joined = b1 + b2
+                    touch saved = vault.inscribe_raw("{bin_path}", joined)
+                    touch loaded = vault.unseal_raw("{bin_path}")
+
+                    moan(a, b, c, bits, x)
+                    moan(
+                        taste(b1), b1 fits Bytes, b1.depth(), b1[0], b1.decode(), b1.hex(),
+                        b2.to_list(), b3.decode(), b1.peel(0, 2).decode(),
+                        loaded == joined, saved, b"AB" in loaded, b"ab" < b"ac"
+                    )
+                }} aftercare
+                """
+            )
+            self.assertEqual(err, "")
+            lines = out.strip().splitlines()
+            self.assertEqual(lines[0], "3 -4 3 [8, 14, 6, -6, 16, 8] 16")
+            self.assertEqual(
+                lines[1],
+                "Bytes hard 3 72 Hi! 486921 [65, 66] 가 Hi hard 5 hard hard",
+            )
+
+        # 불리언/실수 비트 연산 및 음수 시프트, 0 나눔 차단
+        self.assertLustRaises(ls.LustTypeError, "foreplay { moan(hard & 1) } aftercare")
+        self.assertLustRaises(ls.LustTypeError, "foreplay { moan(1.5 | 2) } aftercare")
+        self.assertLustRaises(ls.LustTypeError, "foreplay { moan(~hard) } aftercare")
+        self.assertLustRaises(ls.LustRuntimeError, "foreplay { moan(1 << -1) } aftercare")
+        self.assertLustRaises(ls.LustRuntimeError, "foreplay { moan(5 ~/ 0) } aftercare")
+
+    def test_nullish_coalescing_and_optional_chaining(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            role Profile {
+                touch name = dry
+                touch tags = dry
+                exposed position greet() {
+                    climax "hi:" + (self.name ?? "anon")
+                }
+            }
+            foreplay {
+                touch eval_count = 0
+                position bump(v) {
+                    eval_count harder
+                    climax v
+                }
+
+                // 0, soft, ""는 dry가 아니므로 우변을 평가하지 않아야 함
+                touch r1 = 0 ?? bump(99)
+                touch r2 = soft ?? bump(99)
+                touch r3 = "" ?? bump(99)
+                touch r4 = dry ?? bump(42)
+
+                touch slot = dry
+                slot ??= bump(7)
+                slot ??= bump(888)
+
+                touch nil_user = dry
+                touch ok_user = Profile("Luna", ["vip"])
+                touch nil_fn = dry
+                touch add1 = one_night(n) -> n + 1
+
+                moan(
+                    r1, r2, r3 == "", r4, slot, eval_count,
+                    nil_user?.name,
+                    nil_user?.greet(),
+                    nil_user?.tags[0],
+                    ok_user?.name,
+                    ok_user?.tags?.[0],
+                    ok_user?.greet(),
+                    nil_fn?.(bump(1)),
+                    add1?.(41),
+                    eval_count
+                )
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        self.assertEqual(
+            out.strip(),
+            "0 soft hard 42 7 2 dry dry dry Luna vip hi:Luna dry 42 2",
+        )
+
+    def test_keyword_arguments_and_kwargs(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            position build(host, port = 80, *paths, **opts) {
+                climax [host, port, paths, opts]
+            }
+            role Config {
+                touch host = "localhost"
+                touch port = 8080
+                touch tls = soft
+            }
+            foreplay {
+                touch extra = {"timeout": 5, "retry": 2}
+                touch a = build("manor.ah", port = 443, **extra)
+                touch b = build(port = 9000, host = "dev.ah", debug = hard)
+                touch c = build("a.ah", 80, "v1", "items", mode = "fast")
+                touch cfg = Config(tls = hard, port = 3000)
+                moan(a)
+                moan(b)
+                moan(c)
+                moan(cfg.host, cfg.port, cfg.tls)
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        lines = out.strip().splitlines()
+        self.assertEqual(lines[0], "[manor.ah, 443, [], {'timeout': 5, 'retry': 2}]")
+        self.assertEqual(lines[1], "[dev.ah, 9000, [], {'debug': hard}]")
+        self.assertEqual(lines[2], "[a.ah, 80, [v1, items], {'mode': fast}]")
+        self.assertEqual(lines[3], "localhost 3000 hard")
+
+        self.assertLustRaises(
+            ls.LustTypeError,
+            "position f(a) { climax a }; foreplay { f(1, a = 2) } aftercare",
+        )
+        self.assertLustRaises(
+            ls.LustTypeError,
+            "position f(a) { climax a }; foreplay { f(1, bad = 2) } aftercare",
+        )
+        self.assertLustRaises(
+            ls.LustTypeError,
+            "position f(a, b) { climax a }; foreplay { f(b = 2) } aftercare",
+        )
+
+    def test_custom_decorators_properties_operators_and_caress_flow(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            position scale(factor) {
+                climax one_night(fn) -> one_night(*args, **kw) -> fn(*args, **kw) * factor
+            }
+
+            @scale(3)
+            position add(a, b = 1) {
+                climax a + b
+            }
+
+            role Vec2 {
+                locked touch _x = 0
+                locked touch _y = 0
+
+                position init(x = 0, y = 0) {
+                    self._x = x
+                    self._y = y
+                }
+
+                @getter
+                exposed position x() { climax self._x }
+
+                @setter
+                exposed position x(v) {
+                    tease (v < 0) { spank "negative" }
+                    self._x = v
+                }
+
+                @getter
+                exposed position norm_sq() {
+                    climax self._x * self._x + self._y * self._y
+                }
+
+                @scale(2)
+                exposed position sum_coords() {
+                    climax self._x + self._y
+                }
+
+                exposed position op_add(other) { climax Vec2(self._x + other.x, self._y + other._y_get()) }
+                exposed position _y_get() { climax self._y }
+                exposed position op_neg() { climax Vec2(-self._x, -self._y) }
+                exposed position op_eq(other) { climax (other fits Vec2) and self._x == other.x and self._y == other._y_get() }
+                exposed position op_lt(other) { climax self.norm_sq < other.norm_sq }
+                exposed position op_index(i) {
+                    tease (i == 0) { climax self._x }
+                    tease (i == 1) { climax self._y }
+                    spank "oob"
+                }
+                exposed position op_set_index(i, v) {
+                    tease (i == 0) { self._x = v }
+                    rough tease (i == 1) { self._y = v }
+                }
+                exposed position caress_flow() {
+                    position _gen(a, b) {
+                        tease_out a
+                        tease_out b
+                    }
+                    climax _gen(self._x, self._y)
+                }
+            }
+
+            foreplay {
+                touch v1 = Vec2(3, 4)
+                touch v2 = Vec2(1, 2)
+                touch v3 = v1 + v2
+                v1.x = 5
+                v1[1] = 12
+                touch neg = -v2
+
+                touch ro_err = soft
+                beg { v1.norm_sq = 0 } punish (ChastityViolationError as e) { ro_err = hard }
+
+                touch iterated = []
+                caress coord in v1 {
+                    iterated.slide_in(coord)
+                }
+                touch spread = [*v3]
+
+                moan(
+                    add(2, b = 3),
+                    v1.x, v1.norm_sq, v1.sum_coords(),
+                    v3 == Vec2(4, 6), v2 < v1,
+                    neg[0], neg[1],
+                    ro_err, iterated, spread
+                )
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        self.assertEqual(
+            out.strip(),
+            "15 5 169 34 hard hard -1 -2 hard [5, 12] [4, 6]",
+        )
+
+    def test_vow_enums_and_fantasy_pattern_matching(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            vow Status {
+                OK = 200,
+                NOT_FOUND = 404,
+                PENDING
+            }
+
+            position describe(x) {
+                fantasy (x) {
+                    scene Status.OK { climax "http:ok" }
+                    scene fits Status as st { climax m"status:{st.name}={st.value}" }
+                    scene {"type": "pt", x, y} tease x == y { climax m"diag:{x}" }
+                    scene {"type": "pt", x, y} { climax m"pt:{x},{y}" }
+                    scene [head, *tail] tease head > 0 { climax m"list:{head}+{tail.depth()}" }
+                    scene fits Number as n tease n < 0 { climax m"neg:{n}" }
+                    scene fits String as s { climax m"str:{s}" }
+                    scene _ { climax "other" }
+                }
+            }
+
+            foreplay {
+                moan(
+                    taste(Status),
+                    taste(Status.OK),
+                    Status fits Vow,
+                    Status.OK fits Status,
+                    Status.PENDING.value,
+                    Status.from_value(404) == Status.NOT_FOUND,
+                    Status.from_name("OK") == Status.OK,
+                    Status.depth(),
+                    [m.name for_unused]
+                )
+            } aftercare
+            """.replace("[m.name for_unused]", "Status.members().dress_up(one_night(m) -> m.name)")
+        )
+        self.assertEqual(err, "")
+        self.assertEqual(
+            out.strip(),
+            "Vow Status hard hard PENDING hard hard 3 [OK, NOT_FOUND, PENDING]",
+        )
+
+        out2, err2, _ = self.run_lust(
+            """
+            vow Status { OK = 200, FAIL = 500 }
+            position describe(x) {
+                fantasy (x) {
+                    scene Status.OK { climax "http:ok" }
+                    scene fits Status as st { climax m"status:{st.name}={st.value}" }
+                    scene {"type": "pt", x, y} tease x == y { climax m"diag:{x}" }
+                    scene {"type": "pt", x, y} { climax m"pt:{x},{y}" }
+                    scene [head, *tail] tease head > 0 { climax m"list:{head}+{tail.depth()}" }
+                    scene fits Number as n tease n < 0 { climax m"neg:{n}" }
+                    scene fits String as s { climax m"str:{s}" }
+                    scene as fallback { climax m"other:{fallback}" }
+                }
+            }
+            foreplay {
+                moan(
+                    describe(Status.OK),
+                    describe(Status.FAIL),
+                    describe({"type": "pt", "x": 5, "y": 5}),
+                    describe({"type": "pt", "x": 2, "y": 9}),
+                    describe([10, 20, 30]),
+                    describe([-1, 2]),
+                    describe(-7),
+                    describe("velvet")
+                )
+            } aftercare
+            """
+        )
+        self.assertEqual(err2, "")
+        self.assertEqual(
+            out2.strip(),
+            "http:ok status:FAIL=500 diag:5 pt:2,9 list:10+2 other:[-1, 2] neg:-7 str:velvet",
+        )
+
+    def test_embrace_auto_resource_management(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            touch events = []
+            role Door {
+                touch name = "vault"
+                exposed position enter_embrace() {
+                    events.slide_in("open:" + self.name)
+                    climax self
+                }
+                exposed position leave_embrace() {
+                    events.slide_in("close:" + self.name)
+                }
+            }
+            position nums() {
+                beg {
+                    tease_out 1
+                    tease_out 2
+                } soothe {
+                    events.slide_in("flow_closed")
+                }
+            }
+            foreplay {
+                // 1) custom role + exception safety
+                beg {
+                    embrace Door("chamber") as d {
+                        events.slide_in("in:" + d.name)
+                        spank "boom"
+                    }
+                } punish (SpankError as e) {
+                    events.slide_in("caught")
+                }
+
+                // 2) cuffs auto untie
+                touch lk = cuffs()
+                embrace lk {
+                    events.slide_in("locked")
+                }
+                lk.tie_up()
+                lk.untie()
+
+                // 3) raw heap pointer auto drain (zero StickyLeakWarning!)
+                raw {
+                    embrace stretch(123) as ptr {
+                        events.slide_in(yank(ptr))
+                    }
+                }
+
+                // 4) Flow auto close
+                embrace nums() as f {
+                    events.slide_in("next:" + (f.next() roleplay_as String))
+                }
+
+                // 5) Pipe auto close
+                touch ch = pipe()
+                embrace ch as p {
+                    p.send("msg")
+                }
+                events.slide_in("closed:" + (ch.is_closed() roleplay_as String))
+                moan(events)
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        self.assertEqual(
+            out.strip(),
+            "[open:chamber, in:chamber, close:chamber, caught, locked, 123, next:1, flow_closed, closed:hard]",
+        )
+
+    def test_swear_std_trial_and_cli_test_runner(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            invite "std/trial" as trial
+            foreplay {
+                swear(1 + 1 == 2, "math")
+                trial.equal([1, 2], [1, 2])
+                trial.not_equal(hard, 1)
+                trial.near(0.1 + 0.2, 0.3, 1e-6)
+                trial.holds([10, 20], 20)
+                touch scar = trial.spanks(one_night() -> 1 / 0, "LustRuntimeError")
+                touch fail_caught = soft
+                beg {
+                    swear(soft, "must fail")
+                } punish (SwearError as e) {
+                    fail_caught = e.message == "must fail"
+                }
+                moan(scar fits Error, fail_caught)
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        self.assertEqual(out.strip(), "hard hard")
+
+        cli_script = str(ROOT_DIR / "LustScript.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            ok_test = Path(tmp) / "test_math.ah"
+            ok_test.write_text(
+                'invite "std/trial" as trial\n'
+                "position test_add() { trial.equal(2 + 3, 5) }\n"
+                "position test_sub() { swear(10 - 4 == 6) }\n",
+                encoding="utf-8",
+            )
+            bad_test = Path(tmp) / "test_fail.ah"
+            bad_test.write_text(
+                'position test_broken() { swear(soft, "intentional") }\n',
+                encoding="utf-8",
+            )
+            proc_ok = subprocess.run(
+                [sys.executable, cli_script, "--test", str(ok_test)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=10,
+                check=False,
+            )
+            self.assertEqual(proc_ok.returncode, 0, proc_ok.stderr)
+            self.assertIn("[PASS] test_math.ah::test_add", proc_ok.stdout)
+            self.assertIn("2개 통과, 0개 실패", proc_ok.stdout)
+
+            proc_all = subprocess.run(
+                [sys.executable, cli_script, "--test", tmp],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=10,
+                check=False,
+            )
+            self.assertEqual(proc_all.returncode, 1)
+            self.assertIn("[FAIL] test_fail.ah::test_broken", proc_all.stderr)
+            self.assertIn("2개 통과, 1개 실패", proc_all.stdout)
+
+    def test_pipe_promise_cancel_await_for_and_race(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            crave position slow_job(ms, val) {
+                refractory(ms)
+                climax val
+            }
+
+            foreplay {
+                // 1) pipe 채널 producer/consumer + caress 순회
+                touch ch = pipe(2)
+                touch prod = partner(one_night() -> {
+                    ch.send("a")
+                    ch.send("b")
+                    ch.send("c")
+                    ch.close()
+                })
+                touch received = []
+                caress msg in ch {
+                    received.slide_in(msg)
+                }
+                prod.finish()
+
+                // 2) race(): 빠른 작업이 먼저 반환됨
+                touch p_slow = slow_job(250, "slow")
+                touch p_fast = slow_job(15, "fast")
+                touch winner = race([p_slow, p_fast], 2.0)
+
+                // 3) promise.await_for() 타임아웃 + cancel()
+                touch p_wait = slow_job(400, "late")
+                touch timed_out = soft
+                beg {
+                    p_wait.await_for(0.03)
+                } punish (TangledBondageError as e) {
+                    timed_out = hard
+                }
+                touch cancelled = p_wait.cancel()
+                touch is_c = p_wait.is_cancelled()
+                touch ruin_caught = soft
+                beg {
+                    kneel p_wait
+                } punish (RuinedPromiseError as e) {
+                    ruin_caught = hard
+                }
+
+                // 완료 대기 정리
+                kneel p_slow
+                moan(taste(ch), ch fits Pipe, received, winner, timed_out, cancelled, is_c, ruin_caught)
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        self.assertEqual(
+            out.strip(),
+            "Pipe hard [a, b, c] fast hard hard hard hard",
+        )
+
+    def test_std_tryst_url_query_and_local_http_server(self) -> None:
+        out, err, _ = self.run_lust(
+            """
+            invite "std/tryst" as tryst
+            foreplay {
+                touch qs = tryst.encode_query({"q": "velvet", "page": 2})
+                touch dq = tryst.decode_query(qs)
+                touch u = tryst.parse_url("https://example.com:8443/api/v1?x=1&y=2#top")
+                moan(dq["q"], dq["page"], u["scheme"], u["host"], u["port"], u["path"], u["query"]["y"], u["fragment"])
+
+                // 로컬 loopback HTTP 서버 + 클라이언트 왕복 검증
+                position handler(req) {
+                    tease (req["path"] == "/echo") {
+                        climax {
+                            "status": 201,
+                            "json": {"method": req["method"], "q": req["query"]["k"], "body": req["body"]},
+                        }
+                    }
+                    climax {"status": 404, "body": "missing"}
+                }
+
+                embrace tryst.serve("127.0.0.1", 0, handler).start() as srv {
+                    touch r1 = tryst.post(
+                        srv.url + "/echo",
+                        "hello-tryst",
+                        query = {"k": "v24"}
+                    )
+                    touch r2 = tryst.get(srv.url + "/nope")
+                    moan(
+                        taste(srv), srv fits Server, srv.is_running(),
+                        r1["status"], r1["ok"], r1["json"]["method"], r1["json"]["q"], r1["json"]["body"],
+                        r2["status"], r2["ok"], r2["body"]
+                    )
+                }
+            } aftercare
+            """
+        )
+        self.assertEqual(err, "")
+        lines = out.strip().splitlines()
+        self.assertEqual(lines[0], "velvet 2 https example.com 8443 /api/v1 2 top")
+        self.assertEqual(lines[1], "Server hard hard 201 hard POST v24 hello-tryst 404 soft missing")
 
 
 if __name__ == "__main__":

@@ -123,6 +123,54 @@
           ]
         },
         {
+          "name": "string.quoted.double.bytes.lustscript",
+          "begin": "(?<![A-Za-z0-9_])(b)(\")",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.string.lustscript"
+            },
+            "2": {
+              "name": "punctuation.definition.string.begin.lustscript"
+            }
+          },
+          "end": "\"",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.lustscript"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.lustscript",
+              "match": "\\\\(?:x[0-9A-Fa-f]{2}|.)"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.bytes.lustscript",
+          "begin": "(?<![A-Za-z0-9_])(b)(')",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.string.lustscript"
+            },
+            "2": {
+              "name": "punctuation.definition.string.begin.lustscript"
+            }
+          },
+          "end": "'",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.lustscript"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.lustscript",
+              "match": "\\\\(?:x[0-9A-Fa-f]{2}|.)"
+            }
+          ]
+        },
+        {
           "name": "string.quoted.double.lustscript",
           "begin": "\"",
           "end": "\"",
@@ -185,7 +233,7 @@
       "patterns": [
         {
           "name": "meta.decorator.lustscript",
-          "match": "(@)(gag|blindfold)\\b",
+          "match": "(@)(gag|blindfold|getter|setter)\\b",
           "captures": {
             "1": {
               "name": "punctuation.definition.decorator.lustscript"
@@ -250,7 +298,7 @@
       "patterns": [
         {
           "name": "meta.function.declaration.special.lustscript",
-          "match": "\\b(position)\\s+(init|moan_as)\\b",
+          "match": "\\b(position)\\s+(init|moan_as|caress_flow|enter_embrace|leave_embrace|op_add|op_sub|op_mul|op_div|op_floordiv|op_mod|op_pow|op_eq|op_lt|op_le|op_gt|op_ge|op_index|op_set_index|op_contains|op_neg)\\b",
           "captures": {
             "1": {
               "name": "storage.type.function.lustscript"
@@ -298,6 +346,30 @@
               "name": "entity.name.type.interface.lustscript"
             }
           }
+        },
+        {
+          "name": "meta.exception.declaration.lustscript",
+          "match": "\\b(taboo)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.exception.lustscript"
+            },
+            "2": {
+              "name": "entity.name.type.exception.lustscript"
+            }
+          }
+        },
+        {
+          "name": "meta.enum.declaration.lustscript",
+          "match": "\\b(vow)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.enum.lustscript"
+            },
+            "2": {
+              "name": "entity.name.type.enum.lustscript"
+            }
+          }
         }
       ]
     },
@@ -341,7 +413,7 @@
     "cast-expression": {
       "patterns": [
         {
-          "match": "\\b(roleplay_as)\\s+(String|Number|Bool|List)\\b",
+          "match": "\\b(roleplay_as)\\s+(String|Number|Bool|Bytes|List|Set)\\b",
           "captures": {
             "1": {
               "name": "keyword.operator.cast.lustscript"
@@ -352,7 +424,7 @@
           }
         },
         {
-          "match": "\\b(fits)\\s+(String|Number|Bool|Dry|List|Dict|Position|Role|Contract|Promise|Module|Pointer|Cuffs|Partner|Orgy)\\b",
+          "match": "\\b(fits)\\s+(String|Number|Bool|Bytes|Dry|List|Dict|Set|Flow|Error|Taboo|Vow|Pipe|Server|Position|Role|Contract|Promise|Module|Pointer|Cuffs|Partner|Orgy)\\b",
           "captures": {
             "1": {
               "name": "keyword.operator.word.lustscript"
@@ -368,15 +440,15 @@
       "patterns": [
         {
           "name": "keyword.control.structure.lustscript",
-          "match": "\\b(foreplay|aftercare|raw)\\b"
+          "match": "\\b(foreplay|aftercare|raw|embrace)\\b"
         },
         {
           "name": "keyword.control.flow.lustscript",
-          "match": "\\b(tease|rough|fantasy|scene|thrust|caress|in|deeper|safeword|climax|beg|punish|soothe|spank|kneel|from|invite|as)\\b"
+          "match": "\\b(tease|rough|fantasy|scene|thrust|caress|in|deeper|safeword|climax|tease_out|beg|punish|soothe|spank|kneel|from|invite|as)\\b"
         },
         {
           "name": "storage.type.lustscript",
-          "match": "\\b(touch|chastity|position|one_night|role|contract)\\b"
+          "match": "\\b(touch|chastity|position|one_night|role|contract|taboo|vow)\\b"
         },
         {
           "name": "storage.modifier.lustscript",
@@ -400,11 +472,11 @@
         },
         {
           "name": "support.type.primitive.lustscript",
-          "match": "\\b(String|Number|Bool|Dry|List|Dict|Position|Role|Contract|Promise|Module|Pointer|Cuffs|Partner|Orgy)\\b"
+          "match": "\\b(String|Number|Bool|Bytes|Dry|List|Dict|Set|Flow|Error|Taboo|Vow|Pipe|Server|Position|Role|Contract|Promise|Module|Pointer|Cuffs|Partner|Orgy)\\b"
         },
         {
           "name": "support.type.exception.lustscript",
-          "match": "\\b(LustError|LustSyntaxError|LustRuntimeError|LustNameError|LustTypeError|TabooKeyError|TooDeepError|OverstimulatedError|RangeLimitError|DryCollectionError|DryPullOutError|HardLimitError|ChastityViolationError|CollarViolationError|PrematureClimaxError|IgnoredSafewordException|BarebackSegfault|RawRequiredError|TangledBondageError|SpankError|BoundaryViolationError|ContractBreachError|DisobedienceError|RuinedPromiseError|ModuleInviteError|CircularInviteError|BlindfoldedError)\\b"
+          "match": "\\b(LustError|LustSyntaxError|LustRuntimeError|LustNameError|LustTypeError|TabooKeyError|TooDeepError|OverstimulatedError|RangeLimitError|DryCollectionError|DryPullOutError|HardLimitError|ChastityViolationError|CollarViolationError|PrematureClimaxError|IgnoredSafewordException|BarebackSegfault|RawRequiredError|TangledBondageError|SpankError|BoundaryViolationError|ContractBreachError|DisobedienceError|RuinedPromiseError|ModuleInviteError|CircularInviteError|BlindfoldedError|VaultError|PillowtalkError|FetishError|TrystError|SwearError)\\b"
         }
       ]
     },
@@ -420,7 +492,7 @@
       "patterns": [
         {
           "name": "support.function.io.lustscript",
-          "match": "(?<!\\.)\\b(moan|whimper|whisper|swallow|refractory|taste)\\b"
+          "match": "(?<!\\.)\\b(moan|whimper|whisper|swallow|refractory|taste|harem|flesh|swear)\\b"
         },
         {
           "name": "support.function.memory.lustscript",
@@ -428,7 +500,7 @@
         },
         {
           "name": "support.function.concurrency.lustscript",
-          "match": "(?<!\\.)\\b(cuffs|partner|orgy)\\b"
+          "match": "(?<!\\.)\\b(cuffs|partner|orgy|pipe|race)\\b"
         }
       ]
     },
@@ -436,11 +508,11 @@
       "patterns": [
         {
           "name": "support.function.magic.lustscript",
-          "match": "(?<=\\.)(init|moan_as)(?=\\s*\\()"
+          "match": "(?<=\\.)(init|moan_as|caress_flow|enter_embrace|leave_embrace)(?=\\s*\\()"
         },
         {
           "name": "support.function.method.collection.lustscript",
-          "match": "(?<=\\.)(slide_in|slip_in|pull_out|banish|cleanse|tame|dress_up|seduce|melt_into|stroke|holds|spot|lace|peel|flip|hold_back|collar|uncollar|is_collared|spoil|depth|kinks|desires|pairs|into|peek|unfasten|entangle|claim|confess)(?=\\s*\\()"
+          "match": "(?<=\\.)(slide_in|slip_in|pull_out|banish|cleanse|tame|dress_up|seduce|melt_into|stroke|holds|spot|lace|peel|flip|hold_back|collar|uncollar|is_collared|spoil|depth|kinks|desires|pairs|into|peek|unfasten|entangle|claim|confess|dismiss|release|to_list|overlap|exclude|clash|bows_to|dominates|hex|members|from_value|from_name)(?=\\s*\\()"
         },
         {
           "name": "support.function.method.string.lustscript",
@@ -448,15 +520,15 @@
         },
         {
           "name": "support.function.method.runtime.lustscript",
-          "match": "(?<=\\.)(tie_up|untie|dispatch|finish|then|on_ruin|is_aching|is_active|is_satisfied|is_ruined)(?=\\s*\\()"
+          "match": "(?<=\\.)(tie_up|untie|dispatch|finish|then|on_ruin|cancel|is_cancelled|await_for|is_aching|is_active|is_satisfied|is_ruined|next|is_spent|take|skip|collect|close|send|recv|try_recv|is_closed|start|stop|handle_once|is_running)(?=\\s*\\()"
         },
         {
           "name": "support.function.method.stdlib.lustscript",
-          "match": "(?<=\\.)(bare|root|escalate|floor_me|ceiling|smooth|bottom|peak|restrain|wave|rhythm|whim|roulette|pick|pulse|pulse_ms|timestamp|is_midnight|elapsed_ms)(?=\\s*\\()"
+          "match": "(?<=\\.)(bare|root|escalate|floor_me|ceiling|smooth|bottom|peak|restrain|wave|rhythm|whim|roulette|pick|pulse|pulse_ms|timestamp|is_midnight|elapsed_ms|now|utc|format|parse|shift|diff|date_of|unseal|unseal_lines|unseal_raw|inscribe|inscribe_raw|linger|exists|is_scroll|is_room|peek_room|measure|inspect|carve_room|move_to|duplicate|erase|link|here|resolve|parent|basename|stem|ext|args|script|env|env_all|set_env|unset_env|platform|version|is_main|limits|set_limits|encode|decode|load_scroll|save_scroll|matches|exact|seek|hunt|harvest|reshape|shred|escape|request|get|post|put|delete|encode_query|decode_query|parse_url|serve|equal|not_equal|near|spanks)(?=\\s*\\()"
         },
         {
           "name": "support.variable.property.lustscript",
-          "match": "(?<=\\.)(status|partners|PI|E|GOLDEN_RATIO)\\b"
+          "match": "(?<=\\.)(status|partners|PI|E|GOLDEN_RATIO|kind|message|line|file|trace|trace_text|cause|host|port|url|name|value|vow)\\b"
         }
       ]
     },
@@ -488,7 +560,7 @@
         },
         {
           "name": "keyword.operator.assignment.compound.lustscript",
-          "match": "\\*\\*=|\\+=|-=|\\*=|/=|%="
+          "match": "\\*\\*=|~/=|\\?\\?=|<<=|>>=|\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^="
         },
         {
           "name": "keyword.operator.comparison.lustscript",
@@ -496,7 +568,7 @@
         },
         {
           "name": "keyword.operator.arithmetic.lustscript",
-          "match": "\\*\\*|[+\\-*/%]"
+          "match": "\\*\\*|~/|<<|>>|\\?\\?|\\?\\.|[+\\-*/%&|^~]"
         },
         {
           "name": "keyword.operator.ternary.lustscript",

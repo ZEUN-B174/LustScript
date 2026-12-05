@@ -547,7 +547,7 @@
         setRuntimeUiState('', msg.message);
       } else if (msg.type === 'ready') {
         engineReady = true;
-        setRuntimeUiState('ready', `Python ${msg.pythonVersion} · LustScript v2.3 준비 완료`);
+        setRuntimeUiState('ready', `Python ${msg.pythonVersion} · LustScript v2.4 준비 완료`);
         if (pendingAutorun) {
           pendingAutorun = false;
           runCurrentWorkspace();
@@ -600,7 +600,7 @@
             replOutput.scrollTop = replOutput.scrollHeight;
           }
         }
-        setRuntimeUiState('ready', 'LustScript v2.3 준비 완료');
+        setRuntimeUiState('ready', 'LustScript v2.4 준비 완료');
         replInput.focus();
       } else if (msg.type === 'fatal') {
         isRunning = false;

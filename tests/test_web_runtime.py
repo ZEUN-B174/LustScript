@@ -260,6 +260,64 @@ class TestWebRuntime(unittest.TestCase):
         statuses = [p["status"] for p in res["inspector"]["promises"]]
         self.assertEqual(statuses, ["ruined", "satisfied"])
 
+    def test_v24_features_in_web_runtime(self) -> None:
+        res, events = self._run_code(
+            {
+                "main.ah": (
+                    'invite "std/vault" as vault\n'
+                    'invite "std/pillowtalk" as pt\n'
+                    'invite "std/chamber" as chamber\n'
+                    "taboo WebErr\n"
+                    "position gen() { tease_out 10; tease_out 20 }\n"
+                    "foreplay {\n"
+                    '    touch s = harem([1, 2, 2])\n'
+                    '    touch p = vault.link(vault.parent(chamber.script()), "save.json")\n'
+                    '    pt.save_scroll(p, {"set_len": s.depth(), "flow": gen().collect()})\n'
+                    '    touch loaded = pt.load_scroll(p)\n'
+                    '    touch kind = ""\n'
+                    '    beg { spank WebErr("oops") } punish (WebErr as e) { kind = e.kind }\n'
+                    '    moan(loaded["set_len"], loaded["flow"], kind)\n'
+                    "    chamber.dismiss(7)\n"
+                    '    moan("UNREACHABLE")\n'
+                    "} aftercare\n"
+                )
+            }
+        )
+        self.assertTrue(res["ok"], res.get("fullError"))
+        self.assertEqual(res.get("exitCode"), 7)
+        moans = [e["text"] for e in events if e["kind"] == "moan"]
+        self.assertEqual(moans, ["2 [10, 20] WebErr"])
+
+    def test_v24_p2_features_in_web_runtime(self) -> None:
+        res, events = self._run_code(
+            {
+                "main.ah": (
+                    'invite "std/trial" as trial\n'
+                    'invite "std/tryst" as tryst\n'
+                    "vow Tier { SILVER = 1, GOLD = 2 }\n"
+                    "crave position quick(v) { climax v }\n"
+                    "foreplay {\n"
+                    "    touch b = b'ok'\n"
+                    "    touch qs = tryst.decode_query(tryst.encode_query({'a': 1}))\n"
+                    "    touch ch = pipe()\n"
+                    "    embrace ch as p { p.send(77) }\n"
+                    "    touch w = race([quick('win')], 1.0)\n"
+                    "    touch got = ch.recv()\n"
+                    "    touch pat = ''\n"
+                    "    fantasy ({'t': Tier.GOLD, 'v': 10}) {\n"
+                    "        scene {'t': Tier.GOLD, v} tease v > 5 { pat = m'gold:{v}' }\n"
+                    "    }\n"
+                    "    swear(2 in [1, 2, 3] and (7 ~/ 2) == 3)\n"
+                    "    trial.equal(dry ?? 'fb', 'fb')\n"
+                    "    moan(b.decode(), qs['a'], got, ch.is_closed(), w, pat)\n"
+                    "} aftercare\n"
+                )
+            }
+        )
+        self.assertTrue(res["ok"], res.get("fullError"))
+        moans = [e["text"] for e in events if e["kind"] == "moan"]
+        self.assertEqual(moans, ["ok 1 77 hard win gold:10"])
+
     def test_velvet_trial_end_to_end(self) -> None:
         code = (REPO_ROOT / "velvet_trial.ah").read_text(encoding="utf-8-sig")
         res, events = self._run_code(
@@ -426,10 +484,10 @@ class TestWebBuild(unittest.TestCase):
             ):
                 self.assertIn(expected_prefix, monaco_js)
 
-            # LustScript.py 27종 예외 <-> languageData.js / 번들 동기화 검증
+            # LustScript.py 32종 예외 <-> languageData.js / 번들 동기화 검증
             bundle_js = (dist / "playground" / "vendor" / "lustscript-lang.js").read_text(encoding="utf-8")
             all_error_names = ["LustError", "LustSyntaxError", *LustScript.RUNTIME_ERROR_TYPES.keys()]
-            self.assertEqual(len(all_error_names), 27)
+            self.assertEqual(len(all_error_names), 32)
             for err_name in all_error_names:
                 self.assertIn(f"{err_name}:", bundle_js, f"Missing {err_name} in languageData bundle")
 

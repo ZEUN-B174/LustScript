@@ -1,9 +1,54 @@
-// LustScript (.ah) v2.3 Full-Immersion 종합 데모
+// LustScript (.ah) v2.4 Full-Immersion 종합 데모
 // 실행: python LustScript.py demo.ah
 
 invite "std/pleasure" as pleasure
 invite "std/afterglow" as glow
+invite "std/chamber" as chamber
+invite "std/pillowtalk" as pillowtalk
+invite "std/fetish" as fetish
+invite "std/tryst" as tryst
+invite "std/trial" as trial
 from "std/pleasure" invite PI as CIRCLE_PI, smooth
+
+taboo DemoLimitError
+
+vow ManorTier {
+    BRONZE = 1,
+    SILVER = 2,
+    GOLD = 3
+}
+
+position demo_double(fn) {
+    climax one_night(*args, **kw) -> fn(*args, **kw) * 2
+}
+
+@demo_double
+position demo_kw_score(base, bonus = 5, **extra) {
+    climax base + bonus + extra.peek("vip", 0)
+}
+
+role DemoMeter {
+    locked touch _val = 0
+
+    position init(v = 0) {
+        self._val = v
+    }
+
+    @getter
+    exposed position val() { climax self._val }
+
+    exposed position op_add(other) { climax DemoMeter(self._val + other.val) }
+
+    exposed position moan_as() { climax m"Meter({self._val})" }
+}
+
+position demo_odds(limit) {
+    caress n in 1 all_the_way limit {
+        tease (n % 2 == 1) {
+            tease_out n
+        }
+    }
+}
 
 dom role DomVault {
     freeuse chastity MANOR_TAG = "Velvet Manor"
@@ -187,4 +232,51 @@ foreplay {
             moan("fantasy 분기 -> 대기실")
         }
     }
+
+    moan("\n=== [7] v2.4 신규 기능: Set(harem), 제너레이터(tease_out), taboo/에러객체, 포맷지정자, 표준모듈 ===")
+    touch tag_set = harem(["velvet", "silk", "velvet", "lace"])
+    touch extra_set = harem(["silk", "satin"])
+    moan("harem 집합:", tag_set, "/ 교집합:", tag_set.overlap(extra_set), "/ 차집합:", tag_set.exclude(extra_set))
+
+    touch odds_flow = demo_odds(10).dress_up(one_night(n) -> n * 10)
+    moan("tease_out 제너레이터 take(3):", odds_flow.take(3), "/ 남은 collect:", odds_flow.collect())
+    moan(m"포맷 지정자 -> PI={CIRCLE_PI:.4f}, 랭크={rank:>4}, 플랫폼={chamber.platform()}({chamber.version()})")
+
+    touch json_str = pillowtalk.encode({"guest": guest_name, "tags": tag_set.to_list()})
+    touch decoded = pillowtalk.decode(json_str)
+    moan("std/pillowtalk JSON:", json_str, "/ 복원 이름:", decoded["guest"])
+    moan("std/fetish 정규식 추출:", fetish.harvest("[a-z]+", "velvet-2026-manor"))
+    moan("std/afterglow 날짜 연산:", glow.shift(glow.date_of(2026, 12, 5, 20, 0, 0), {"days": 7}))
+
+    beg {
+        spank DemoLimitError("데모용 커스텀 금기 위반")
+    } punish (DemoLimitError as custom_err) {
+        whimper(m"taboo 구조화 에러 -> kind={custom_err.kind}, msg={custom_err.message}, frames={custom_err.trace.depth()}")
+    }
+
+    moan("\n=== [8] v2.4 확장 기능: in, ~/·비트, ??/?., kwargs, Bytes, vow·패턴매칭, @데코레이터·연산자, embrace, pipe, swear ===")
+    touch b_data = b"Velvet"
+    touch maybe_cfg = dry
+    touch fallback_port = maybe_cfg?.port ?? 8443
+    touch m_sum = DemoMeter(10) + DemoMeter(25)
+    touch tier_label = ""
+    fantasy ({"tier": ManorTier.GOLD, "score": 95}) {
+        scene {"tier": ManorTier.GOLD, score} tease score >= 90 {
+            tier_label = m"최상위 GOLD ({score}점)"
+        }
+        scene _ {
+            tier_label = "일반"
+        }
+    }
+    touch ch_demo = pipe()
+    embrace ch_demo as ch {
+        ch.send("velvet-msg")
+    }
+    touch ch_msg = ch_demo.recv()
+    touch parsed_url = tryst.parse_url("https://manor.ah:8443/hall?room=vip")
+    swear("velvet" in tag_set and (7 ~/ 2) == 3 and (0b1100 & 0b1010) == 8)
+    trial.equal(demo_kw_score(10, vip = 5), 40)
+    moan("in / ~/ / 비트 / ?? / ?. ->", "velvet" in tag_set, 7 ~/ 2, 1 << 4, fallback_port)
+    moan("Bytes / vow / 패턴매칭 ->", b_data.hex(), ManorTier.GOLD fits ManorTier, tier_label)
+    moan("커스텀 데코레이터 / 연산자 오버로딩 / embrace+pipe / tryst ->", m_sum, ch_msg, ch_demo.is_closed(), parsed_url["host"])
 } aftercare

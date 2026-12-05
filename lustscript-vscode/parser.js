@@ -22,6 +22,10 @@ const CATCHABLE_ERROR_TYPES = new Set(
 
 const THREE_CHAR_TOKENS = {
   '**=': 'STAR_STAR_ASSIGN',
+  '~/=': 'TILDE_SLASH_ASSIGN',
+  '??=': 'QMARK_QMARK_ASSIGN',
+  '<<=': 'LSHIFT_ASSIGN',
+  '>>=': 'RSHIFT_ASSIGN',
 };
 
 const TWO_CHAR_TOKENS = {
@@ -36,6 +40,14 @@ const TWO_CHAR_TOKENS = {
   '/=': 'SLASH_ASSIGN',
   '%=': 'PERCENT_ASSIGN',
   '**': 'STAR_STAR',
+  '~/': 'TILDE_SLASH',
+  '??': 'QMARK_QMARK',
+  '?.': 'QDOT',
+  '<<': 'LSHIFT',
+  '>>': 'RSHIFT',
+  '&=': 'AMP_ASSIGN',
+  '|=': 'PIPE_ASSIGN',
+  '^=': 'CARET_ASSIGN',
 };
 
 const SINGLE_CHAR_TOKENS = {
@@ -55,6 +67,10 @@ const SINGLE_CHAR_TOKENS = {
   '*': 'STAR',
   '/': 'SLASH',
   '%': 'PERCENT',
+  '&': 'AMP',
+  '|': 'PIPE',
+  '^': 'CARET',
+  '~': 'TILDE',
   '@': 'AT',
   '=': 'ASSIGN',
   '<': 'LT',
@@ -66,8 +82,15 @@ const COMPOUND_ASSIGN_KINDS = new Set([
   'MINUS_ASSIGN',
   'STAR_ASSIGN',
   'SLASH_ASSIGN',
+  'TILDE_SLASH_ASSIGN',
   'PERCENT_ASSIGN',
   'STAR_STAR_ASSIGN',
+  'AMP_ASSIGN',
+  'PIPE_ASSIGN',
+  'CARET_ASSIGN',
+  'LSHIFT_ASSIGN',
+  'RSHIFT_ASSIGN',
+  'QMARK_QMARK_ASSIGN',
 ]);
 
 const COMPOUND_ASSIGN_OPS = {
@@ -75,8 +98,15 @@ const COMPOUND_ASSIGN_OPS = {
   MINUS_ASSIGN: '-',
   STAR_ASSIGN: '*',
   SLASH_ASSIGN: '/',
+  TILDE_SLASH_ASSIGN: '~/',
   PERCENT_ASSIGN: '%',
   STAR_STAR_ASSIGN: '**',
+  AMP_ASSIGN: '&',
+  PIPE_ASSIGN: '|',
+  CARET_ASSIGN: '^',
+  LSHIFT_ASSIGN: '<<',
+  RSHIFT_ASSIGN: '>>',
+  QMARK_QMARK_ASSIGN: '??',
 };
 
 const STMT_STARTER_KINDS = new Set([
@@ -91,6 +121,10 @@ const STMT_STARTER_KINDS = new Set([
   'SAFEWORD',
   'POSITION',
   'CLIMAX',
+  'TEASE_OUT',
+  'TABOO',
+  'VOW',
+  'EMBRACE',
   'BEG',
   'SPANK',
   'RAW',
@@ -98,6 +132,7 @@ const STMT_STARTER_KINDS = new Set([
   'DOM',
   'ROLE',
   'CRAVE',
+  'LOCKED',
   'FROM',
   'INVITE',
   'AT',
@@ -107,6 +142,7 @@ const EXPR_STARTER_KINDS = new Set([
   'IDENT',
   'NUMBER',
   'STRING',
+  'BYTES',
   'MOAN_STRING',
   'HARD',
   'SOFT',
@@ -116,6 +152,7 @@ const EXPR_STARTER_KINDS = new Set([
   'KNEEL',
   'ONE_NIGHT',
   'NOT',
+  'TILDE',
   'LPAREN',
   'LBRACKET',
   'LBRACE',
@@ -321,6 +358,50 @@ function tokenize(source, baseOffset = 0, startLine = 1) {
       return String.fromCharCode(parseInt(hex, 16));
     }
     return esc;
+  }
+
+  function readBytesString(startPos, startLineNum, startCol) {
+    advance(); // 'b'
+    const quote = advance();
+    let chars = '';
+    while (pos < length && peek() !== quote) {
+      const cPos = pos;
+      const ch = advance();
+      if (ch === '\\') {
+        chars += readEscape(cPos);
+      } else {
+        if (ch.charCodeAt(0) > 127) {
+          pushDiag({
+            code: 'syntax-error',
+            severity: 'error',
+            start: baseOffset + cPos,
+            end: baseOffset + pos,
+            message: 'LustSyntaxError: 바이트 리터럴(b"...") 안에는 ASCII 문자 또는 \\xXX 이스케이프만 사용할 수 있습니다.',
+          });
+        }
+        chars += ch;
+      }
+    }
+    if (pos >= length) {
+      pushDiag({
+        code: 'syntax-error',
+        severity: 'error',
+        start: baseOffset + startPos,
+        end: baseOffset + Math.min(length, startPos + 2),
+        message: 'LustSyntaxError: 닫히지 않은 바이트 리터럴(b"...")입니다.',
+      });
+    } else {
+      advance(); // closing quote
+    }
+    return {
+      kind: 'BYTES',
+      value: chars,
+      raw: source.slice(startPos, pos),
+      start: baseOffset + startPos,
+      end: baseOffset + pos,
+      line: startLineNum,
+      col: startCol,
+    };
   }
 
   function readPlainString(quote, startPos, startLineNum, startCol) {
@@ -844,6 +925,10 @@ function tokenize(source, baseOffset = 0, startLine = 1) {
       tokens.push(readMoanString(startPos, startLineNum, startCol));
       continue;
     }
+    if (ch === 'b' && (peek(1) === '"' || peek(1) === "'")) {
+      tokens.push(readBytesString(startPos, startLineNum, startCol));
+      continue;
+    }
     if (ch === '"' || ch === "'") {
       tokens.push(readPlainString(ch, startPos, startLineNum, startCol));
       continue;
@@ -1083,13 +1168,216 @@ class ParseBailout extends Error {
   }
 }
 
+function splitMoanExprAndSpec(src) {
+  let i = 0;
+  const n = src.length;
+  let paren = 0;
+  let bracket = 0;
+  let brace = 0;
+  let ternary = 0;
+  const moanStack = [];
+  let inStr = null;
+
+  while (i < n) {
+    const ch = src[i];
+    const nxt = i + 1 < n ? src[i + 1] : '';
+
+    if (inStr !== null) {
+      if (ch === '\\') {
+        i += 2;
+        continue;
+      }
+      if (ch === inStr) inStr = null;
+      i++;
+      continue;
+    }
+
+    if (moanStack.length > 0 && moanStack[moanStack.length - 1][1] === 0) {
+      const q = moanStack[moanStack.length - 1][0];
+      if (ch === '\\') {
+        i += 2;
+        continue;
+      }
+      if (ch === q) {
+        moanStack.pop();
+        i++;
+        continue;
+      }
+      if (ch === '{') {
+        if (nxt === '{') {
+          i += 2;
+          continue;
+        }
+        moanStack[moanStack.length - 1][1] = 1;
+        i++;
+        continue;
+      }
+      if (ch === '}' && nxt === '}') {
+        i += 2;
+        continue;
+      }
+      i++;
+      continue;
+    }
+
+    if (
+      ch === 'm' &&
+      (nxt === '"' || nxt === "'") &&
+      (i === 0 || !/[A-Za-z0-9_]/.test(src[i - 1]))
+    ) {
+      moanStack.push([nxt, 0]);
+      i += 2;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      inStr = ch;
+      i++;
+      continue;
+    }
+    if (ch === '/' && nxt === '/') {
+      i += 2;
+      while (i < n && src[i] !== '\n') i++;
+      continue;
+    }
+    if (ch === '/' && nxt === '*') {
+      i += 2;
+      while (i + 1 < n && !(src[i] === '*' && src[i + 1] === '/')) i++;
+      i += 2;
+      continue;
+    }
+
+    if (moanStack.length > 0) {
+      if (ch === '{') moanStack[moanStack.length - 1][1]++;
+      else if (ch === '}') moanStack[moanStack.length - 1][1]--;
+      i++;
+      continue;
+    }
+
+    if (ch === '(') paren++;
+    else if (ch === ')') paren = Math.max(0, paren - 1);
+    else if (ch === '[') bracket++;
+    else if (ch === ']') bracket = Math.max(0, bracket - 1);
+    else if (ch === '{') brace++;
+    else if (ch === '}') brace = Math.max(0, brace - 1);
+    else if (paren === 0 && bracket === 0 && brace === 0) {
+      if (ch === '?' && (nxt === '?' || nxt === '.')) {
+        i += 2;
+        continue;
+      }
+      if (ch === '?') {
+        ternary++;
+      } else if (ch === ':') {
+        if (ternary > 0) {
+          ternary--;
+        } else {
+          return { exprSrc: src.slice(0, i), fmtSpec: src.slice(i + 1) };
+        }
+      }
+    }
+    i++;
+  }
+
+  return { exprSrc: src, fmtSpec: null };
+}
+
+function stmtsContainTeaseOut(stmts) {
+  if (!stmts) return false;
+  for (const stmt of stmts) {
+    if (!stmt) continue;
+    if (stmt.type === 'TeaseOutStmt') return true;
+    if (
+      stmt.type === 'PositionDecl' ||
+      stmt.type === 'RoleDecl' ||
+      stmt.type === 'ContractDecl'
+    ) {
+      continue;
+    }
+    if (stmt.type === 'TeaseStmt') {
+      if (stmt.thenBody && stmtsContainTeaseOut(stmt.thenBody.statements)) return true;
+      if (stmt.elseBody) {
+        if (stmt.elseBody.type === 'Block' && stmtsContainTeaseOut(stmt.elseBody.statements)) return true;
+        if (stmt.elseBody.type !== 'Block' && stmtsContainTeaseOut([stmt.elseBody])) return true;
+      }
+    } else if (stmt.type === 'FantasyStmt') {
+      for (const sc of stmt.scenes || []) {
+        if (sc.body && stmtsContainTeaseOut(sc.body.statements)) return true;
+      }
+      if (stmt.defaultBody && stmtsContainTeaseOut(stmt.defaultBody.statements)) return true;
+    } else if (
+      stmt.type === 'ThrustStmt' ||
+      stmt.type === 'CaressStmt' ||
+      stmt.type === 'ForeplayStmt' ||
+      stmt.type === 'RawBlockStmt' ||
+      stmt.type === 'EmbraceStmt'
+    ) {
+      if (stmt.body && stmtsContainTeaseOut(stmt.body.statements)) return true;
+    } else if (stmt.type === 'BegPunishStmt') {
+      if (stmt.tryBody && stmtsContainTeaseOut(stmt.tryBody.statements)) return true;
+      for (const c of stmt.punishClauses || []) {
+        if (c.body && stmtsContainTeaseOut(c.body.statements)) return true;
+      }
+      if (stmt.sootheBody && stmtsContainTeaseOut(stmt.sootheBody.statements)) return true;
+    }
+  }
+  return false;
+}
+
 class Parser {
-  constructor(tokens, diagnostics) {
+  constructor(tokens, diagnostics, extraTabooNames = null) {
     this.tokens = tokens;
     this.diagnostics = diagnostics;
     this.pos = 0;
     this.loopDepth = 0;
     this.funcDepth = 0;
+    this.blockDepth = 0;
+    this.knownTabooNames = new Set(extraTabooNames || []);
+    this.prescanTabooNames();
+  }
+
+  prescanTabooNames() {
+    const toks = this.tokens;
+    for (let i = 0; i < toks.length; i++) {
+      if (toks[i].kind === 'TABOO' && i + 1 < toks.length && toks[i + 1].kind === 'IDENT') {
+        this.knownTabooNames.add(toks[i + 1].value);
+      } else if (
+        toks[i].kind === 'FROM' &&
+        i + 2 < toks.length &&
+        toks[i + 1].kind === 'STRING' &&
+        toks[i + 2].kind === 'INVITE'
+      ) {
+        let j = i + 3;
+        if (j < toks.length && toks[j].kind === 'LPAREN') {
+          j++;
+          while (j < toks.length && toks[j].kind !== 'RPAREN' && toks[j].kind !== 'EOF') {
+            if (toks[j].kind === 'IDENT') {
+              let name = toks[j].value;
+              if (j + 2 < toks.length && toks[j + 1].kind === 'AS' && toks[j + 2].kind === 'IDENT') {
+                name = toks[j + 2].value;
+                j += 3;
+              } else {
+                j++;
+              }
+              this.knownTabooNames.add(name);
+            } else {
+              j++;
+            }
+          }
+        } else {
+          while (j < toks.length && toks[j].kind === 'IDENT') {
+            let name = toks[j].value;
+            if (j + 2 < toks.length && toks[j + 1].kind === 'AS' && toks[j + 2].kind === 'IDENT') {
+              name = toks[j + 2].value;
+              j += 3;
+            } else {
+              j++;
+            }
+            this.knownTabooNames.add(name);
+            if (j < toks.length && toks[j].kind === 'COMMA') j++;
+            else break;
+          }
+        }
+      }
+    }
   }
 
   current() {
@@ -1325,22 +1613,27 @@ class Parser {
   parseBlock() {
     const openTok = this.expect('LBRACE', "'{' 블록 시작이 필요합니다.");
     const statements = [];
-    this.skipSemicolons();
-    while (!this.check('RBRACE') && !this.check('EOF')) {
-      const beforePos = this.pos;
-      try {
-        const stmt = this.parseStatement();
-        if (stmt) statements.push(stmt);
-      } catch (err) {
-        if (!(err instanceof ParseBailout)) throw err;
-        this.synchronize(true);
-      }
-      if (this.pos === beforePos && !this.check('RBRACE') && !this.check('EOF')) {
-        const stuck = this.current();
-        this.report(stuck, `LustSyntaxError: 예상치 못한 토큰입니다: '${stuck.value}'`);
-        this.pos++;
-      }
+    this.blockDepth++;
+    try {
       this.skipSemicolons();
+      while (!this.check('RBRACE') && !this.check('EOF')) {
+        const beforePos = this.pos;
+        try {
+          const stmt = this.parseStatement();
+          if (stmt) statements.push(stmt);
+        } catch (err) {
+          if (!(err instanceof ParseBailout)) throw err;
+          this.synchronize(true);
+        }
+        if (this.pos === beforePos && !this.check('RBRACE') && !this.check('EOF')) {
+          const stuck = this.current();
+          this.report(stuck, `LustSyntaxError: 예상치 못한 토큰입니다: '${stuck.value}'`);
+          this.pos++;
+        }
+        this.skipSemicolons();
+      }
+    } finally {
+      this.blockDepth--;
     }
     const closeTok = this.check('RBRACE') ? this.match('RBRACE') : null;
     if (!closeTok) {
@@ -1361,17 +1654,25 @@ class Parser {
     const seenNames = new Set();
     let seenDefault = false;
     let seenVariadic = false;
+    let seenKwVariadic = false;
 
     if (!this.check('RPAREN')) {
       while (true) {
         if (this.check('RPAREN')) break;
-        if (seenVariadic) {
+        if (seenKwVariadic) {
           this.report(
             this.current(),
-            'LustSyntaxError: 가변 인자(*rest)는 매개변수 목록의 마지막에만 둘 수 있습니다.'
+            'LustSyntaxError: 키워드 가변 인자(**kwargs)는 매개변수 목록의 마지막에만 둘 수 있습니다.'
           );
         }
-        const isVariadic = Boolean(this.match('STAR'));
+        const isKwVariadic = Boolean(this.match('STAR_STAR'));
+        const isVariadic = !isKwVariadic && Boolean(this.match('STAR'));
+        if (seenVariadic && !isKwVariadic) {
+          this.report(
+            this.current(),
+            'LustSyntaxError: 가변 인자(*rest) 뒤에는 키워드 가변 인자(**kwargs)만 둘 수 있습니다.'
+          );
+        }
         const ptok = this.expect('IDENT', '매개변수 이름이 필요합니다.');
         if (seenNames.has(ptok.value)) {
           this.report(ptok, `LustSyntaxError: 매개변수 이름 '${ptok.value}'이(가) 중복되었습니다.`);
@@ -1380,7 +1681,17 @@ class Parser {
 
         let defaultExpr = null;
         let hasDefault = false;
-        if (isVariadic) {
+        if (isKwVariadic) {
+          if (this.check('ASSIGN')) {
+            this.report(
+              this.current(),
+              'LustSyntaxError: 키워드 가변 인자(**kwargs)에는 기본값을 지정할 수 없습니다.'
+            );
+            this.pos++;
+            defaultExpr = this.parseExpression();
+          }
+          seenKwVariadic = true;
+        } else if (isVariadic) {
           if (this.check('ASSIGN')) {
             this.report(
               this.current(),
@@ -1407,6 +1718,7 @@ class Parser {
           defaultExpr,
           hasDefault,
           isVariadic,
+          isKwVariadic,
           start: ptok.start,
           end: ptok.end,
           line: ptok.line,
@@ -1418,6 +1730,60 @@ class Parser {
 
     this.expect('RPAREN', "')'가 필요합니다.");
     return params;
+  }
+
+  parseDecorator(allowProperty) {
+    const atTok = this.expect('AT', "'@'가 필요합니다.");
+    const firstTok = this.expect('IDENT', '데코레이터 이름이 필요합니다.');
+    let expr = { type: 'VarExpr', name: firstTok.value, start: firstTok.start, end: firstTok.end, line: firstTok.line };
+    let isPlainIdent = true;
+    while (this.match('DOT')) {
+      isPlainIdent = false;
+      const attrTok = this.expect('IDENT', '데코레이터 속성 이름이 필요합니다.');
+      expr = {
+        type: 'MemberExpr',
+        obj: expr,
+        attr: attrTok.value,
+        attrTok,
+        start: expr.start,
+        end: attrTok.end,
+        line: attrTok.line,
+      };
+    }
+    if (this.check('LPAREN') && this.current().line === this.previous().line) {
+      isPlainIdent = false;
+      const lparen = this.match('LPAREN');
+      const args = this.parseCallArgs();
+      const rparen = this.previous();
+      expr = {
+        type: 'CallExpr',
+        callee: expr,
+        args,
+        start: expr.start,
+        end: rparen.end,
+        line: lparen.line,
+      };
+    }
+    let builtinName = null;
+    if (isPlainIdent && VALID_DECORATORS.has(firstTok.value)) {
+      if ((firstTok.value === 'getter' || firstTok.value === 'setter') && !allowProperty) {
+        this.reportSpan(
+          atTok.start,
+          firstTok.end,
+          `LustSyntaxError: '@${firstTok.value}' 데코레이터는 role 메서드에서만 사용할 수 있습니다.`
+        );
+      }
+      builtinName = firstTok.value;
+    }
+    return {
+      type: 'DecoratorSpec',
+      expr,
+      builtinName,
+      name: builtinName || (isPlainIdent ? firstTok.value : null),
+      start: atTok.start,
+      end: expr.end,
+      line: atTok.line,
+    };
   }
 
   parseDeclListPattern() {
@@ -1944,22 +2310,24 @@ class Parser {
 
   parseStatement() {
     const startTok = this.current();
+    let isLocked = false;
+    if (this.match('LOCKED')) {
+      const lockTok = this.previous();
+      if (this.blockDepth > 0) {
+        this.report(
+          lockTok,
+          "LustSyntaxError: 'locked' 모듈 비공개 제어자는 파일 최상위 선언에만 사용할 수 있습니다."
+        );
+      }
+      isLocked = true;
+    }
+
     const decorators = [];
     let isAsync = false;
 
     while (true) {
-      if (this.match('AT')) {
-        const atTok = this.previous();
-        const decTok = this.expect('IDENT', '데코레이터 이름이 필요합니다.');
-        if (!VALID_DECORATORS.has(decTok.value)) {
-          const validList = Array.from(VALID_DECORATORS).map((d) => `@${d}`).join(', ');
-          this.reportSpan(
-            atTok.start,
-            decTok.end,
-            `LustSyntaxError: 알 수 없는 데코레이터입니다: '@${decTok.value}' (${validList}만 지원).`
-          );
-        }
-        decorators.push(decTok.value);
+      if (this.check('AT')) {
+        decorators.push(this.parseDecorator(false));
       } else if (this.match('CRAVE')) {
         isAsync = true;
       } else {
@@ -1977,12 +2345,35 @@ class Parser {
       }
       const pdecl = this.parsePosition(decorators);
       if (isAsync) {
-        return { ...pdecl, isAsync: true, start: startTok.start, line: startTok.line };
+        if (pdecl.isGenerator) {
+          this.reportSpan(
+            pdecl.start,
+            pdecl.start + 'position'.length,
+            "LustSyntaxError: 'crave position'(비동기 함수)에서는 'tease_out' 제너레이터를 사용할 수 없습니다."
+          );
+        }
+        return { ...pdecl, isAsync: true, isLocked, start: startTok.start, line: startTok.line };
       }
-      return pdecl;
+      return { ...pdecl, isLocked };
     }
 
     const tok = this.current();
+
+    if (isLocked) {
+      if (tok.kind === 'TOUCH' || tok.kind === 'CHASTITY') return { ...this.parseVarDecl(), isLocked: true };
+      if (tok.kind === 'POSITION') return { ...this.parsePosition([]), isLocked: true };
+      if (tok.kind === 'DOM' || tok.kind === 'ROLE') return { ...this.parseRole(), isLocked: true };
+      if (tok.kind === 'CONTRACT') return { ...this.parseContract(), isLocked: true };
+      if (tok.kind === 'TABOO') return { ...this.parseTaboo(), isLocked: true };
+      if (tok.kind === 'VOW') return { ...this.parseVow(), isLocked: true };
+      if (tok.kind === 'INVITE') return { ...this.parseInvite(), isLocked: true };
+      if (tok.kind === 'FROM') return { ...this.parseFromInvite(), isLocked: true };
+      this.report(
+        tok,
+        "LustSyntaxError: 'locked' 뒤에는 touch/chastity, position, role, contract, taboo, vow 또는 invite 선언이 와야 합니다."
+      );
+      throw new ParseBailout();
+    }
 
     if (tok.kind === 'FOREPLAY') return this.parseForeplay();
     if (tok.kind === 'TOUCH' || tok.kind === 'CHASTITY') return this.parseVarDecl();
@@ -1990,6 +2381,8 @@ class Parser {
     if (tok.kind === 'FANTASY') return this.parseFantasy();
     if (tok.kind === 'THRUST') return this.parseThrust();
     if (tok.kind === 'CARESS') return this.parseCaress();
+    if (tok.kind === 'VOW') return this.parseVow();
+    if (tok.kind === 'EMBRACE') return this.parseEmbrace();
     if (tok.kind === 'DEEPER') {
       if (this.loopDepth <= 0) {
         this.report(tok, "LustSyntaxError: 'deeper'는 반복문(thrust/caress) 내부에서만 사용할 수 있습니다.");
@@ -2006,9 +2399,19 @@ class Parser {
     }
     if (tok.kind === 'POSITION') return this.parsePosition([]);
     if (tok.kind === 'CLIMAX') return this.parseClimax();
+    if (tok.kind === 'TEASE_OUT') return this.parseTeaseOut();
+    if (tok.kind === 'TABOO') return this.parseTaboo();
     if (tok.kind === 'BEG') return this.parseBegPunish();
     if (tok.kind === 'SPANK') {
       this.pos++;
+      if (
+        this.check('RBRACE') ||
+        this.check('EOF') ||
+        this.check('SEMICOLON') ||
+        this.current().line > tok.line
+      ) {
+        return { type: 'SpankStmt', value: null, start: tok.start, end: tok.end, line: tok.line };
+      }
       const value = this.parseExpression();
       return { type: 'SpankStmt', value, start: tok.start, end: value.end, line: tok.line };
     }
@@ -2480,6 +2883,221 @@ class Parser {
     };
   }
 
+  parseVow() {
+    const tok = this.expect('VOW', "'vow'가 필요합니다.");
+    const nameTok = this.expect('IDENT', 'vow 열거형 이름이 필요합니다.');
+    const openTok = this.expect('LBRACE', "vow 본문을 여는 '{'가 필요합니다.");
+    const members = [];
+    const seen = new Set();
+    this.skipSemicolons();
+    while (!this.check('RBRACE') && !this.check('EOF')) {
+      const mTok = this.expect('IDENT', 'vow 멤버 이름이 필요합니다.');
+      if (seen.has(mTok.value)) {
+        this.report(mTok, `LustSyntaxError: vow '${nameTok.value}'에 멤버 '${mTok.value}'가 중복 정의되었습니다.`);
+      }
+      seen.add(mTok.value);
+      let valExpr = null;
+      if (this.match('ASSIGN')) {
+        valExpr = this.parseExpression();
+      }
+      members.push({ name: mTok.value, nameTok: mTok, value: valExpr, line: mTok.line });
+      if (!this.match('COMMA')) {
+        this.skipSemicolons();
+      }
+    }
+    const closeTok = this.check('RBRACE') ? this.match('RBRACE') : null;
+    if (!closeTok) {
+      this.report(openTok, "LustSyntaxError: vow 본문을 닫는 '}'가 필요합니다.");
+    }
+    if (members.length === 0) {
+      this.report(tok, `LustSyntaxError: vow '${nameTok.value}'에는 최소 1개의 멤버가 필요합니다.`);
+    }
+    return {
+      type: 'VowDecl',
+      name: nameTok.value,
+      nameTok,
+      members,
+      start: tok.start,
+      end: closeTok ? closeTok.end : this.current().end,
+      line: tok.line,
+    };
+  }
+
+  parseEmbrace() {
+    const tok = this.expect('EMBRACE', "'embrace'가 필요합니다.");
+    const expr = this.parseExpression();
+    let alias = null;
+    let aliasTok = null;
+    if (this.match('AS')) {
+      aliasTok = this.expect('IDENT', "'as' 뒤에 리소스 별칭(식별자)이 필요합니다.");
+      alias = aliasTok.value;
+    }
+    const body = this.parseBlock();
+    return {
+      type: 'EmbraceStmt',
+      expr,
+      alias,
+      aliasTok,
+      body,
+      start: tok.start,
+      end: body.end,
+      line: tok.line,
+    };
+  }
+
+  parseMatchSubpattern() {
+    const tok = this.current();
+    if (this.match('LBRACKET')) {
+      return this.parseMatchListPattern(tok);
+    }
+    if (this.match('LBRACE')) {
+      return this.parseMatchDictPattern(tok);
+    }
+    if (this.match('NUMBER', 'STRING', 'BYTES', 'HARD', 'SOFT', 'DRY')) {
+      return { type: 'MatchLiteral', value: tok.value, start: tok.start, end: tok.end, line: tok.line };
+    }
+    if (this.match('MINUS')) {
+      const nTok = this.expect('NUMBER', "패턴 '-' 뒤에 숫자가 필요합니다.");
+      return { type: 'MatchLiteral', value: -nTok.value, start: tok.start, end: nTok.end, line: tok.line };
+    }
+    if (this.match('IDENT')) {
+      if (tok.value === '_') {
+        return { type: 'MatchWildcard', start: tok.start, end: tok.end, line: tok.line };
+      }
+      if (this.check('DOT')) {
+        let valExpr = { type: 'VarExpr', name: tok.value, start: tok.start, end: tok.end, line: tok.line };
+        while (this.match('DOT')) {
+          const aTok = this.expect('IDENT', '패턴 속성 이름이 필요합니다.');
+          valExpr = { type: 'MemberExpr', obj: valExpr, attr: aTok.value, attrTok: aTok, start: valExpr.start, end: aTok.end, line: aTok.line };
+        }
+        return { type: 'MatchValueExpr', expr: valExpr, start: tok.start, end: valExpr.end, line: tok.line };
+      }
+      return { type: 'MatchBind', name: tok.value, nameTok: tok, start: tok.start, end: tok.end, line: tok.line };
+    }
+    this.report(tok, `LustSyntaxError: 패턴 매칭에서 사용할 수 없는 토큰입니다: '${tok.value}'`);
+    throw new ParseBailout();
+  }
+
+  parseMatchListPattern(startTok) {
+    const items = [];
+    let seenStar = false;
+    if (!this.check('RBRACKET')) {
+      while (true) {
+        if (this.check('RBRACKET')) break;
+        if (this.match('STAR')) {
+          const stTok = this.previous();
+          if (seenStar) {
+            this.report(stTok, "LustSyntaxError: 리스트 패턴 한 단계에는 '*' 나머지를 하나만 둘 수 있습니다.");
+          }
+          seenStar = true;
+          const nTok = this.expect('IDENT', "'*' 뒤에 바인딩 변수 이름 또는 '_'가 필요합니다.");
+          items.push({
+            type: 'MatchStar',
+            name: nTok.value === '_' ? null : nTok.value,
+            nameTok: nTok.value === '_' ? null : nTok,
+            start: stTok.start,
+            end: nTok.end,
+            line: stTok.line,
+          });
+        } else {
+          items.push(this.parseMatchSubpattern());
+        }
+        if (!this.match('COMMA')) break;
+      }
+    }
+    const closeTok = this.expect('RBRACKET', "리스트 패턴을 닫는 ']'가 필요합니다.");
+    return { type: 'MatchListPattern', items, start: startTok.start, end: closeTok.end, line: startTok.line };
+  }
+
+  parseMatchDictPattern(startTok) {
+    const entries = [];
+    if (!this.check('RBRACE')) {
+      while (true) {
+        if (this.check('RBRACE')) break;
+        const cur = this.current();
+        let key;
+        let subPat;
+        if (this.match('STRING', 'NUMBER')) {
+          key = cur.value;
+          this.expect('COLON', "딕셔너리 패턴 키 뒤에 ':'가 필요합니다.");
+          subPat = this.parseMatchSubpattern();
+        } else if (this.match('IDENT')) {
+          key = cur.value;
+          if (this.match('COLON')) {
+            subPat = this.parseMatchSubpattern();
+          } else {
+            subPat = { type: 'MatchBind', name: cur.value, nameTok: cur, start: cur.start, end: cur.end, line: cur.line };
+          }
+        } else {
+          this.report(cur, 'LustSyntaxError: 딕셔너리 패턴 키는 문자열, 숫자 또는 식별자여야 합니다.');
+          throw new ParseBailout();
+        }
+        entries.push({ key, pattern: subPat, line: cur.line });
+        if (!this.match('COMMA')) break;
+      }
+    }
+    const closeTok = this.expect('RBRACE', "딕셔너리 패턴을 닫는 '}'가 필요합니다.");
+    return { type: 'MatchDictPattern', entries, start: startTok.start, end: closeTok.end, line: startTok.line };
+  }
+
+  parseSceneBranch(sceneTok) {
+    let kind = 'values';
+    let values = [];
+    let pattern = null;
+    let bindName = null;
+    let bindTok = null;
+    let guard = null;
+
+    if (this.match('FITS')) {
+      kind = 'fits';
+      pattern = this.parsePostfix();
+      if (this.match('AS')) {
+        bindTok = this.expect('IDENT', "'as' 뒤에 바인딩 변수 이름이 필요합니다.");
+        bindName = bindTok.value;
+      }
+    } else if (this.match('AS')) {
+      kind = 'wildcard';
+      bindTok = this.expect('IDENT', "'as' 뒤에 바인딩 변수 이름이 필요합니다.");
+      bindName = bindTok.value;
+    } else if (
+      this.check('IDENT') &&
+      this.current().value === '_' &&
+      (this.peekAt(1).kind === 'TEASE' || this.peekAt(1).kind === 'LBRACE')
+    ) {
+      this.pos++;
+      kind = 'wildcard';
+    } else if (this.check('LBRACKET')) {
+      const lbr = this.match('LBRACKET');
+      kind = 'list';
+      pattern = this.parseMatchListPattern(lbr);
+    } else if (this.check('LBRACE')) {
+      const lb = this.match('LBRACE');
+      kind = 'dict';
+      pattern = this.parseMatchDictPattern(lb);
+    } else {
+      values = [this.parseExpression()];
+      while (this.match('COMMA')) {
+        values.push(this.parseExpression());
+      }
+    }
+
+    if (this.match('TEASE')) {
+      guard = this.parseExpression();
+    }
+    if (this.check('COLON')) {
+      const colTok = this.match('COLON');
+      this.report(
+        colTok,
+        "LustSyntaxError: scene 분기 본문은 ':' 대신 '{ ... }' 중괄호 블록을 사용하세요.",
+        'foreign-syntax'
+      );
+    }
+    const body = this.check('LBRACE')
+      ? this.parseBlock()
+      : { type: 'Block', statements: [], start: this.current().start, end: this.current().end, line: this.current().line };
+    return { kind, values, pattern, bindName, bindTok, guard, body, line: sceneTok.line };
+  }
+
   parseFantasy() {
     const tok = this.expect('FANTASY', "'fantasy'가 필요합니다.");
     return this.parseFantasyRest(tok);
@@ -2500,20 +3118,7 @@ class Parser {
           if (defaultBody !== null) {
             this.report(sceneTok, "LustSyntaxError: 'rough' 기본 분기 뒤에 추가 'scene' 분기를 둘 수 없습니다.");
           }
-          const values = [this.parseExpression()];
-          while (this.match('COMMA')) {
-            values.push(this.parseExpression());
-          }
-          if (this.check('COLON')) {
-            const colTok = this.match('COLON');
-            this.report(
-              colTok,
-              "LustSyntaxError: scene 분기 본문은 ':' 대신 '{ ... }' 중괄호 블록을 사용하세요.",
-              'foreign-syntax'
-            );
-          }
-          const body = this.check('LBRACE') ? this.parseBlock() : { type: 'Block', statements: [], start: this.current().start, end: this.current().end, line: this.current().line };
-          scenes.push({ values, body, line: sceneTok.line });
+          scenes.push(this.parseSceneBranch(sceneTok));
         } else if (this.checkIdent('case')) {
           const sceneTok = this.match('IDENT');
           this.report(
@@ -2525,20 +3130,7 @@ class Parser {
           if (defaultBody !== null) {
             this.report(sceneTok, "LustSyntaxError: 'rough' 기본 분기 뒤에 추가 'scene' 분기를 둘 수 없습니다.");
           }
-          const values = [this.parseExpression()];
-          while (this.match('COMMA')) {
-            values.push(this.parseExpression());
-          }
-          if (this.check('COLON')) {
-            const colTok = this.match('COLON');
-            this.report(
-              colTok,
-              "LustSyntaxError: scene 분기 본문은 ':' 대신 '{ ... }' 중괄호 블록을 사용하세요.",
-              'foreign-syntax'
-            );
-          }
-          const body = this.check('LBRACE') ? this.parseBlock() : { type: 'Block', statements: [], start: this.current().start, end: this.current().end, line: this.current().line };
-          scenes.push({ values, body, line: sceneTok.line });
+          scenes.push(this.parseSceneBranch(sceneTok));
         } else if (this.match('ROUGH')) {
           const roughTok = this.previous();
           if (defaultBody !== null) {
@@ -2682,6 +3274,10 @@ class Parser {
       this.funcDepth--;
       this.loopDepth = savedLoopDepth;
     }
+    const isGenerator = stmtsContainTeaseOut(body && body.statements);
+    if (isGenerator) {
+      this.validateGeneratorClimax(body.statements);
+    }
     return {
       type: 'PositionDecl',
       name: nameTok.value,
@@ -2690,8 +3286,95 @@ class Parser {
       body,
       decorators,
       isAsync: false,
+      isGenerator,
       start: tok.start,
       end: body.end,
+      line: tok.line,
+    };
+  }
+
+  validateGeneratorClimax(stmts) {
+    if (!stmts) return;
+    for (const stmt of stmts) {
+      if (!stmt) continue;
+      if (stmt.type === 'ClimaxStmt' && stmt.value !== null) {
+        this.reportSpan(
+          stmt.start,
+          stmt.end,
+          "LustSyntaxError: 제너레이터(tease_out) 함수에서는 값 없는 'climax'로만 조기 종료할 수 있습니다."
+        );
+      } else if (stmt.type === 'PositionDecl' || stmt.type === 'RoleDecl' || stmt.type === 'ContractDecl') {
+        continue;
+      } else if (stmt.type === 'TeaseStmt') {
+        if (stmt.thenBody) this.validateGeneratorClimax(stmt.thenBody.statements);
+        if (stmt.elseBody) {
+          this.validateGeneratorClimax(
+            stmt.elseBody.type === 'Block' ? stmt.elseBody.statements : [stmt.elseBody]
+          );
+        }
+      } else if (stmt.type === 'FantasyStmt') {
+        for (const sc of stmt.scenes || []) {
+          if (sc.body) this.validateGeneratorClimax(sc.body.statements);
+        }
+        if (stmt.defaultBody) this.validateGeneratorClimax(stmt.defaultBody.statements);
+      } else if (
+        stmt.type === 'ThrustStmt' ||
+        stmt.type === 'CaressStmt' ||
+        stmt.type === 'ForeplayStmt' ||
+        stmt.type === 'RawBlockStmt' ||
+        stmt.type === 'EmbraceStmt'
+      ) {
+        if (stmt.body) this.validateGeneratorClimax(stmt.body.statements);
+      } else if (stmt.type === 'BegPunishStmt') {
+        if (stmt.tryBody) this.validateGeneratorClimax(stmt.tryBody.statements);
+        for (const c of stmt.punishClauses || []) {
+          if (c.body) this.validateGeneratorClimax(c.body.statements);
+        }
+        if (stmt.sootheBody) this.validateGeneratorClimax(stmt.sootheBody.statements);
+      }
+    }
+  }
+
+  parseTeaseOut() {
+    const tok = this.expect('TEASE_OUT', "'tease_out'이 필요합니다.");
+    if (this.funcDepth <= 0) {
+      this.report(tok, "LustSyntaxError: 'tease_out'은 함수(position/one_night) 내부에서만 사용할 수 있습니다.");
+    }
+    if (
+      this.check('RBRACE') ||
+      this.check('EOF') ||
+      this.check('SEMICOLON') ||
+      this.current().line > tok.line
+    ) {
+      return { type: 'TeaseOutStmt', value: null, start: tok.start, end: tok.end, line: tok.line };
+    }
+    const value = this.parseExpression();
+    return { type: 'TeaseOutStmt', value, start: tok.start, end: value.end, line: tok.line };
+  }
+
+  parseTaboo() {
+    const tok = this.expect('TABOO', "'taboo'가 필요합니다.");
+    const nameTok = this.expect('IDENT', '예외(taboo) 이름이 필요합니다.');
+    this.knownTabooNames.add(nameTok.value);
+    let end = nameTok.end;
+    let parentName = null;
+    if (this.match('SUB')) {
+      const pTok = this.expect('IDENT', '상속받을 상위 예외 이름이 필요합니다.');
+      parentName = pTok.value;
+      end = pTok.end;
+      while (this.match('DOT')) {
+        const aTok = this.expect('IDENT', '상위 예외 속성 이름이 필요합니다.');
+        parentName += '.' + aTok.value;
+        end = aTok.end;
+      }
+    }
+    return {
+      type: 'TabooDecl',
+      name: nameTok.value,
+      nameTok,
+      parentName,
+      start: tok.start,
+      end,
       line: tok.line,
     };
   }
@@ -2721,6 +3404,13 @@ class Parser {
           stmt.start,
           stmt.start + 'climax'.length,
           "LustSyntaxError: soothe 블록 내부에서는 바깥으로 탈출하는 'climax'를 사용할 수 없습니다.",
+          'soothe-control-flow'
+        );
+      } else if (stmt.type === 'TeaseOutStmt') {
+        this.reportSpan(
+          stmt.start,
+          stmt.start + 'tease_out'.length,
+          "LustSyntaxError: soothe 블록 내부에서는 'tease_out'을 사용할 수 없습니다.",
           'soothe-control-flow'
         );
       } else if (stmt.type === 'SafewordStmt') {
@@ -2761,7 +3451,7 @@ class Parser {
         }
       } else if (stmt.type === 'ThrustStmt' || stmt.type === 'CaressStmt') {
         if (stmt.body && stmt.body.statements) this.validateSootheStmts(stmt.body.statements, true);
-      } else if (stmt.type === 'ForeplayStmt' || stmt.type === 'RawBlockStmt') {
+      } else if (stmt.type === 'ForeplayStmt' || stmt.type === 'RawBlockStmt' || stmt.type === 'EmbraceStmt') {
         if (stmt.body && stmt.body.statements) this.validateSootheStmts(stmt.body.statements, inLoop);
       } else if (stmt.type === 'BegPunishStmt') {
         if (stmt.tryBody && stmt.tryBody.statements) this.validateSootheStmts(stmt.tryBody.statements, inLoop);
@@ -2804,20 +3494,41 @@ class Parser {
       }
       this.expect('LPAREN', "'punish' 뒤에 '('가 필요합니다.");
       const firstTok = this.expect('IDENT', '예외 변수 또는 예외 타입 이름이 필요합니다.');
+      let firstFull = firstTok.value;
+      let firstEnd = firstTok.end;
+      let isDotted = false;
+      while (this.match('DOT')) {
+        isDotted = true;
+        const aTok = this.expect('IDENT', '예외 타입 속성 이름이 필요합니다.');
+        firstFull += '.' + aTok.value;
+        firstEnd = aTok.end;
+      }
       let errTypes = null;
       let errNameTok;
 
-      if (this.check('COMMA') || this.check('AS')) {
-        const typeToks = [firstTok];
+      if (isDotted || this.check('COMMA') || this.check('AS')) {
+        const typeEntries = [{ value: firstFull, start: firstTok.start, end: firstEnd, tok: firstTok }];
         while (this.match('COMMA')) {
-          typeToks.push(this.expect('IDENT', '예외 타입 이름이 필요합니다.'));
+          const tTok = this.expect('IDENT', '예외 타입 이름이 필요합니다.');
+          let full = tTok.value;
+          let tEnd = tTok.end;
+          while (this.match('DOT')) {
+            const aTok = this.expect('IDENT', '예외 타입 속성 이름이 필요합니다.');
+            full += '.' + aTok.value;
+            tEnd = aTok.end;
+          }
+          typeEntries.push({ value: full, start: tTok.start, end: tEnd, tok: tTok });
         }
         this.expect('AS', "예외 타입 지정 뒤에는 'as 변수명'이 필요합니다.");
         errNameTok = this.expect('IDENT', '예외 변수 이름이 필요합니다.');
-        errTypes = typeToks.map((t) => t.value);
-        for (const t of typeToks) {
-          if (!CATCHABLE_ERROR_TYPES.has(t.value)) {
-            this.report(t, `LustSyntaxError: 알 수 없는 예외 타입입니다: '${t.value}'`);
+        errTypes = typeEntries.map((t) => t.value);
+        for (const t of typeEntries) {
+          if (
+            !t.value.includes('.') &&
+            !CATCHABLE_ERROR_TYPES.has(t.value) &&
+            !this.knownTabooNames.has(t.value)
+          ) {
+            this.reportSpan(t.start, t.end, `LustSyntaxError: 알 수 없는 예외 타입입니다: '${t.value}'`);
           }
         }
       } else {
@@ -3013,18 +3724,8 @@ class Parser {
         let obeyTok = null;
 
         while (true) {
-          if (this.match('AT')) {
-            const atTok = this.previous();
-            const decTok = this.expect('IDENT', '데코레이터 이름이 필요합니다.');
-            if (!VALID_DECORATORS.has(decTok.value)) {
-              const validList = Array.from(VALID_DECORATORS).map((d) => `@${d}`).join(', ');
-              this.reportSpan(
-                atTok.start,
-                decTok.end,
-                `LustSyntaxError: 알 수 없는 데코레이터입니다: '@${decTok.value}' (${validList}만 지원).`
-              );
-            }
-            decorators.push(decTok.value);
+          if (this.check('AT')) {
+            decorators.push(this.parseDecorator(true));
           } else if (this.match('EXPOSED', 'INTIMATE', 'LOCKED')) {
             const vTok = this.previous();
             if (visSpecified) {
@@ -3177,7 +3878,7 @@ class Parser {
   }
 
   parseTernary() {
-    const expr = this.parseOr();
+    const expr = this.parseNullish();
     if (this.match('QUESTION')) {
       const qTok = this.previous();
       const thenExpr = this.parseExpression();
@@ -3196,6 +3897,16 @@ class Parser {
     return expr;
   }
 
+  parseNullish() {
+    let expr = this.parseOr();
+    while (this.match('QMARK_QMARK')) {
+      const opTok = this.previous();
+      const right = this.parseOr();
+      expr = { type: 'BinaryExpr', op: '??', left: expr, right, start: expr.start, end: right.end, line: opTok.line };
+    }
+    return expr;
+  }
+
   parseOr() {
     let expr = this.parseAnd();
     while (this.match('OR')) {
@@ -3207,11 +3918,41 @@ class Parser {
   }
 
   parseAnd() {
-    let expr = this.parseEquality();
+    let expr = this.parseBitOr();
     while (this.match('AND')) {
       const opTok = this.previous();
-      const right = this.parseEquality();
+      const right = this.parseBitOr();
       expr = { type: 'BinaryExpr', op: 'and', left: expr, right, start: expr.start, end: right.end, line: opTok.line };
+    }
+    return expr;
+  }
+
+  parseBitOr() {
+    let expr = this.parseBitXor();
+    while (this.match('PIPE')) {
+      const opTok = this.previous();
+      const right = this.parseBitXor();
+      expr = { type: 'BinaryExpr', op: '|', left: expr, right, start: expr.start, end: right.end, line: opTok.line };
+    }
+    return expr;
+  }
+
+  parseBitXor() {
+    let expr = this.parseBitAnd();
+    while (this.match('CARET')) {
+      const opTok = this.previous();
+      const right = this.parseBitAnd();
+      expr = { type: 'BinaryExpr', op: '^', left: expr, right, start: expr.start, end: right.end, line: opTok.line };
+    }
+    return expr;
+  }
+
+  parseBitAnd() {
+    let expr = this.parseEquality();
+    while (this.match('AMP')) {
+      const opTok = this.previous();
+      const right = this.parseEquality();
+      expr = { type: 'BinaryExpr', op: '&', left: expr, right, start: expr.start, end: right.end, line: opTok.line };
     }
     return expr;
   }
@@ -3237,6 +3978,15 @@ class Parser {
         const opTok = this.previous();
         const target = this.parsePostfix();
         expr = { type: 'FitsExpr', expr, target, start: expr.start, end: target.end, line: opTok.line };
+      } else if (this.match('IN')) {
+        const opTok = this.previous();
+        const right = this.parseRange();
+        expr = { type: 'BinaryExpr', op: 'in', left: expr, right, start: expr.start, end: right.end, line: opTok.line };
+      } else if (this.check('NOT') && this.peekAt(1).kind === 'IN') {
+        const opTok = this.current();
+        this.pos += 2;
+        const right = this.parseRange();
+        expr = { type: 'BinaryExpr', op: 'not in', left: expr, right, start: expr.start, end: right.end, line: opTok.line };
       } else {
         break;
       }
@@ -3245,14 +3995,14 @@ class Parser {
   }
 
   parseRange() {
-    const expr = this.parseTerm();
+    const expr = this.parseShift();
     if (this.match('EDGING', 'ALL_THE_WAY')) {
       const opTok = this.previous();
       const inclusive = opTok.kind === 'ALL_THE_WAY';
-      const endExpr = this.parseTerm();
+      const endExpr = this.parseShift();
       let stepExpr = null;
       if (this.match('PACE')) {
-        stepExpr = this.parseTerm();
+        stepExpr = this.parseShift();
       }
       return {
         type: 'RangeExpr',
@@ -3264,6 +4014,16 @@ class Parser {
         end: (stepExpr || endExpr).end,
         line: opTok.line,
       };
+    }
+    return expr;
+  }
+
+  parseShift() {
+    let expr = this.parseTerm();
+    while (this.match('LSHIFT', 'RSHIFT')) {
+      const opTok = this.previous();
+      const right = this.parseTerm();
+      expr = { type: 'BinaryExpr', op: opTok.value, left: expr, right, start: expr.start, end: right.end, line: opTok.line };
     }
     return expr;
   }
@@ -3280,7 +4040,7 @@ class Parser {
 
   parseFactor() {
     let expr = this.parseUnary();
-    while (this.match('STAR', 'SLASH', 'PERCENT')) {
+    while (this.match('STAR', 'SLASH', 'TILDE_SLASH', 'PERCENT')) {
       const opTok = this.previous();
       const right = this.parseUnary();
       expr = { type: 'BinaryExpr', op: opTok.value, left: expr, right, start: expr.start, end: right.end, line: opTok.line };
@@ -3289,7 +4049,7 @@ class Parser {
   }
 
   parseUnary() {
-    if (this.match('NOT', 'MINUS', 'PLUS')) {
+    if (this.match('NOT', 'MINUS', 'PLUS', 'TILDE')) {
       const opTok = this.previous();
       const operand = this.parseUnary();
       const op = opTok.kind === 'NOT' ? 'not' : opTok.value;
@@ -3312,11 +4072,11 @@ class Parser {
     let expr = this.parsePostfix();
     while (this.match('ROLEPLAY_AS')) {
       const castTok = this.previous();
-      const typeTok = this.expect('IDENT', '형변환 타입명(String, Number, Bool, List)이 필요합니다.');
+      const typeTok = this.expect('IDENT', '형변환 타입명(String, Number, Bool, Bytes, List, Set)이 필요합니다.');
       if (!VALID_CAST_TYPES.has(typeTok.value)) {
         this.report(
           typeTok,
-          `LustTypeError: 알 수 없는 roleplay_as 대상 타입입니다: '${typeTok.value}' (String, Number, Bool, List만 지원).`
+          `LustTypeError: 알 수 없는 roleplay_as 대상 타입입니다: '${typeTok.value}' (String, Number, Bool, Bytes, List, Set만 지원).`
         );
       }
       expr = {
@@ -3332,60 +4092,132 @@ class Parser {
     return expr;
   }
 
+  parseCallArgs() {
+    const args = [];
+    let seenKw = false;
+    if (!this.check('RPAREN')) {
+      while (true) {
+        if (this.check('RPAREN')) break;
+        if (this.match('STAR_STAR')) {
+          const spTok = this.previous();
+          const spExpr = this.parseExpression();
+          args.push({ type: 'KwSpreadArg', expr: spExpr, start: spTok.start, end: spExpr.end, line: spTok.line });
+          seenKw = true;
+        } else if (this.match('STAR')) {
+          const starTok = this.previous();
+          if (seenKw) {
+            this.report(starTok, 'LustSyntaxError: 위치 스프레드(*)는 키워드 인자 뒤에 올 수 없습니다.');
+          }
+          const spExpr = this.parseExpression();
+          args.push({ type: 'SpreadExpr', expr: spExpr, start: starTok.start, end: spExpr.end, line: starTok.line });
+        } else if (this.check('IDENT') && this.peekAt(1).kind === 'ASSIGN') {
+          const kTok = this.match('IDENT');
+          this.pos++; // '='
+          const valExpr = this.parseExpression();
+          args.push({ type: 'KeywordArg', name: kTok.value, nameTok: kTok, value: valExpr, start: kTok.start, end: valExpr.end, line: kTok.line });
+          seenKw = true;
+        } else {
+          if (seenKw) {
+            this.report(this.current(), 'LustSyntaxError: 위치 인자는 키워드 인자 뒤에 올 수 없습니다.');
+          }
+          args.push(this.parseExpression());
+        }
+        if (!this.match('COMMA')) break;
+      }
+    }
+    this.expect('RPAREN', "함수 호출을 닫는 ')'가 필요합니다.");
+    return args;
+  }
+
   parsePostfix() {
     let expr = this.parsePrimary();
+    let optSteps = null;
+    let optBase = null;
+    let optStart = expr.start;
+    let optLine = expr.line;
+
     while (true) {
-      if (this.match('DOT')) {
+      if (this.match('QDOT')) {
+        const qTok = this.previous();
+        if (optSteps === null) {
+          optBase = expr;
+          optSteps = [];
+          optStart = expr.start;
+          optLine = qTok.line;
+        }
+        if (this.match('LBRACKET')) {
+          const index = this.parseExpression();
+          const rbr = this.expect('RBRACKET', "옵셔널 인덱스 접근을 닫는 ']'가 필요합니다.");
+          optSteps.push({ kind: 'index', optional: true, index, start: qTok.start, end: rbr.end, line: qTok.line });
+        } else if (this.match('LPAREN')) {
+          const args = this.parseCallArgs();
+          const rparen = this.previous();
+          optSteps.push({ kind: 'call', optional: true, args, start: qTok.start, end: rparen.end, line: qTok.line });
+        } else {
+          const attrTok = this.expect('IDENT', "옵셔널 체이닝('?.') 뒤에 속성 이름이 필요합니다.");
+          optSteps.push({ kind: 'member', optional: true, attr: attrTok.value, attrTok, start: qTok.start, end: attrTok.end, line: attrTok.line });
+        }
+      } else if (this.match('DOT')) {
         const attrTok = this.expect('IDENT', '속성 또는 메서드 이름이 필요합니다.');
-        expr = {
-          type: 'MemberExpr',
-          obj: expr,
-          attr: attrTok.value,
-          attrTok,
-          start: expr.start,
-          end: attrTok.end,
-          line: attrTok.line,
-        };
+        if (optSteps !== null) {
+          optSteps.push({ kind: 'member', optional: false, attr: attrTok.value, attrTok, start: attrTok.start, end: attrTok.end, line: attrTok.line });
+        } else {
+          expr = {
+            type: 'MemberExpr',
+            obj: expr,
+            attr: attrTok.value,
+            attrTok,
+            start: expr.start,
+            end: attrTok.end,
+            line: attrTok.line,
+          };
+        }
       } else if (this.check('LPAREN') && this.current().line === this.previous().line) {
         const lparen = this.match('LPAREN');
-        const args = [];
-        if (!this.check('RPAREN')) {
-          while (true) {
-            if (this.check('RPAREN')) break;
-            if (this.match('STAR')) {
-              const starTok = this.previous();
-              const spExpr = this.parseExpression();
-              args.push({ type: 'SpreadExpr', expr: spExpr, start: starTok.start, end: spExpr.end, line: starTok.line });
-            } else {
-              args.push(this.parseExpression());
-            }
-            if (!this.match('COMMA')) break;
-          }
+        const args = this.parseCallArgs();
+        const rparen = this.previous();
+        if (optSteps !== null) {
+          optSteps.push({ kind: 'call', optional: false, args, start: lparen.start, end: rparen.end, line: lparen.line });
+        } else {
+          expr = {
+            type: 'CallExpr',
+            callee: expr,
+            args,
+            start: expr.start,
+            end: rparen.end,
+            line: lparen.line,
+          };
         }
-        const rparen = this.expect('RPAREN', "함수 호출을 닫는 ')'가 필요합니다.");
-        expr = {
-          type: 'CallExpr',
-          callee: expr,
-          args,
-          start: expr.start,
-          end: rparen.end,
-          line: lparen.line,
-        };
       } else if (this.check('LBRACKET') && this.current().line === this.previous().line) {
         const lbr = this.match('LBRACKET');
         const index = this.parseExpression();
         const rbr = this.expect('RBRACKET', "인덱스 접근을 닫는 ']'가 필요합니다.");
-        expr = {
-          type: 'IndexExpr',
-          obj: expr,
-          index,
-          start: expr.start,
-          end: rbr.end,
-          line: lbr.line,
-        };
+        if (optSteps !== null) {
+          optSteps.push({ kind: 'index', optional: false, index, start: lbr.start, end: rbr.end, line: lbr.line });
+        } else {
+          expr = {
+            type: 'IndexExpr',
+            obj: expr,
+            index,
+            start: expr.start,
+            end: rbr.end,
+            line: lbr.line,
+          };
+        }
       } else {
         break;
       }
+    }
+    if (optSteps !== null) {
+      const last = optSteps[optSteps.length - 1];
+      return {
+        type: 'OptionalChainExpr',
+        base: optBase,
+        steps: optSteps,
+        start: optStart,
+        end: last ? last.end : optBase.end,
+        line: optLine,
+      };
     }
     return expr;
   }
@@ -3422,15 +4254,19 @@ class Parser {
     if (this.match('STRING')) {
       return { type: 'LiteralExpr', valueType: 'String', value: tok.value, start: tok.start, end: tok.end, line: tok.line };
     }
+    if (this.match('BYTES')) {
+      return { type: 'LiteralExpr', valueType: 'Bytes', value: tok.value, start: tok.start, end: tok.end, line: tok.line };
+    }
     if (this.match('MOAN_STRING')) {
       const exprNodes = [];
       for (const part of tok.value) {
         if (!part.isExpr) continue;
-        const subLex = tokenize(part.content, part.start, part.line);
+        const { exprSrc } = splitMoanExprAndSpec(part.content);
+        const subLex = tokenize(exprSrc, part.start, part.line);
         for (const d of subLex.diagnostics) {
           if (this.diagnostics.length < MAX_DIAGNOSTICS) this.diagnostics.push(d);
         }
-        const subParser = new Parser(subLex.tokens, this.diagnostics);
+        const subParser = new Parser(subLex.tokens, this.diagnostics, this.knownTabooNames);
         try {
           const subExpr = subParser.parseExpression();
           exprNodes.push(subExpr);

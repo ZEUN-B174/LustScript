@@ -47,7 +47,7 @@ DOC_SPECS: List[DocSpec] = [
         out_rel="index.html",
         nav_num="00",
         nav_title="소개 & 치트시트",
-        page_title="LustScript (.ah) v2.3 — 공식 문서 & 웹 인터프리터",
+        page_title="LustScript (.ah) v2.4 — 공식 문서 & 웹 인터프리터",
         is_home=True,
     ),
     DocSpec(
@@ -121,25 +121,26 @@ DOC_SPECS: List[DocSpec] = [
 # LustScript Velvet Manor Static Syntax Highlighter (Zero External Dependencies)
 # =============================================================================
 
-_KW_STRUCT = frozenset({"foreplay", "aftercare", "from", "invite"})
+_KW_STRUCT = frozenset({"foreplay", "aftercare", "from", "invite", "embrace"})
 _KW_FLOW = frozenset(
     {
         "tease", "rough", "fantasy", "scene", "thrust", "caress", "in",
         "edging", "all_the_way", "pace", "deeper", "safeword", "climax",
-        "beg", "punish", "soothe", "spank", "raw", "crave", "kneel", "as",
+        "tease_out", "beg", "punish", "soothe", "spank", "raw", "crave", "kneel", "as",
     }
 )
-_KW_DECL = frozenset({"touch", "chastity", "position", "one_night", "role", "contract"})
+_KW_DECL = frozenset({"touch", "chastity", "position", "one_night", "role", "contract", "taboo", "vow"})
 _KW_MOD = frozenset({"dom", "sub", "submits_to", "obey", "freeuse", "exposed", "intimate", "locked"})
 _KW_OP = frozenset({"and", "or", "not", "roleplay_as", "fits", "harder", "gentler"})
 _CONSTANTS = frozenset({"hard", "soft", "dry"})
 _SELF_VARS = frozenset({"self", "master"})
-_IO_BUILTINS = frozenset({"moan", "whimper", "whisper", "swallow", "refractory", "taste"})
+_IO_BUILTINS = frozenset({"moan", "whimper", "whisper", "swallow", "refractory", "taste", "harem", "flesh", "swear"})
 _MEM_BUILTINS = frozenset({"leash", "yank", "stretch", "drain", "maid"})
-_CONC_BUILTINS = frozenset({"cuffs", "partner", "orgy"})
+_CONC_BUILTINS = frozenset({"cuffs", "partner", "orgy", "pipe", "race"})
 _TYPES = frozenset(
     {
-        "String", "Number", "Bool", "Dry", "List", "Dict",
+        "String", "Number", "Bool", "Bytes", "Dry", "List", "Dict", "Set", "Flow", "Error", "Taboo",
+        "Vow", "Pipe", "Server",
         "Position", "Role", "Contract", "Promise", "Module", "Pointer", "Cuffs", "Partner", "Orgy",
         "LustError", "LustSyntaxError", "LustRuntimeError", "LustNameError", "LustTypeError",
         "TabooKeyError", "TooDeepError", "OverstimulatedError", "RangeLimitError",
@@ -148,19 +149,33 @@ _TYPES = frozenset(
         "BarebackSegfault", "RawRequiredError", "TangledBondageError", "SpankError",
         "BoundaryViolationError", "ContractBreachError", "DisobedienceError",
         "RuinedPromiseError", "ModuleInviteError", "CircularInviteError", "BlindfoldedError",
+        "VaultError", "PillowtalkError", "FetishError", "TrystError", "SwearError",
     }
 )
-_MAGIC = frozenset({"init", "moan_as"})
+_MAGIC = frozenset(
+    {
+        "init", "moan_as", "caress_flow", "enter_embrace", "leave_embrace",
+        "op_add", "op_sub", "op_mul", "op_div", "op_floordiv", "op_mod", "op_pow",
+        "op_eq", "op_lt", "op_le", "op_gt", "op_ge", "op_index", "op_set_index",
+        "op_contains", "op_neg",
+    }
+)
 _METHODS = frozenset(
     {
         "slide_in", "slip_in", "pull_out", "banish", "cleanse", "tame", "flip",
         "dress_up", "seduce", "melt_into", "stroke", "holds", "spot", "lace",
         "peel", "hold_back", "depth", "collar", "uncollar", "is_collared", "spoil",
         "unfasten", "claim", "kinks", "desires", "pairs", "into", "peek",
-        "entangle", "confess", "scream", "purr", "undress", "tear", "swap",
+        "entangle", "confess", "dismiss", "release", "to_list", "overlap", "exclude",
+        "clash", "bows_to", "dominates", "next", "is_spent", "take", "skip", "collect", "close",
+        "scream", "purr", "undress", "tear", "swap",
         "hides", "leads_with", "trails_with", "muffle", "pant",
-        "is_aching", "is_active", "is_satisfied", "is_ruined", "then", "on_ruin",
+        "is_aching", "is_active", "is_satisfied", "is_ruined", "is_cancelled",
+        "cancel", "await_for", "then", "on_ruin",
         "tie_up", "untie", "dispatch", "finish",
+        "decode", "hex", "members", "from_value", "from_name",
+        "send", "recv", "try_recv", "is_closed",
+        "start", "stop", "handle_once", "is_running",
     }
 )
 
@@ -169,7 +184,7 @@ _NUM_RE = re.compile(
 )
 _IDENT_RE = re.compile(r"[A-Za-z_]\w*")
 _ESCAPE_RE = re.compile(r'\\(?:[ntrv"\'\\0]|x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4})')
-_OP_RE = re.compile(r"\*\*=|->|==|!=|<=|>=|\+=|-=|\*=|/=|%=|\*\*|[+\-*/%<>=?!]")
+_OP_RE = re.compile(r"\*\*=|~/=|\?\?=|<<=|>>=|->|==|!=|<=|>=|\+=|-=|\*=|/=|%=|&=|\|=|\^=|\*\*|~/|<<|>>|\?\?|\?\.|[+\-*/%&|^~<>=?!]")
 
 
 def _span(cls: str, text: str) -> str:
@@ -283,10 +298,14 @@ def highlight_lustscript(code: str) -> str:
                 i = m.end()
                 prev_was_dot = False
                 continue
-        # Moan-string
-        if ch == "m" and i + 1 < n and code[i + 1] in ('"', "'"):
+        # Moan-string or Bytes literal
+        if ch in ("m", "b") and i + 1 < n and code[i + 1] in ('"', "'"):
             if i == 0 or not (code[i - 1].isalnum() or code[i - 1] == "_"):
-                i = scan_string(i, code[i + 1], is_moan=True)
+                if ch == "m":
+                    i = scan_string(i, code[i + 1], is_moan=True)
+                else:
+                    out.append(_span("tok-string", "b"))
+                    i = scan_string(i + 1, code[i + 1], is_moan=False)
                 prev_was_dot = False
                 continue
         # Regular string
@@ -772,7 +791,7 @@ def render_doc_page(
         hero_html = f"""
         <section class="hero-banner">
           <div class="hero-eyebrow">Velvet Manor Edition · Python 무의존성 + 브라우저 Pyodide WASM</div>
-          <h1 class="hero-title">LustScript (.ah) v2.3</h1>
+          <h1 class="hero-title">LustScript (.ah) v2.4</h1>
           <p class="hero-desc">
             단일 파일 파이썬 인터프리터와 브라우저 내장 웹 IDE를 한곳에서 만나보세요.
             문서의 모든 예제 코드 블록에서 <strong>▶ 실행</strong> 버튼을 누르면 즉시 웹 플레이그라운드에서 실행됩니다.
@@ -783,8 +802,8 @@ def render_doc_page(
             <a class="btn btn-ghost" href="./docs/01-basics.html">기초 문법 시작하기 →</a>
           </div>
           <div class="hero-chips">
-            <span class="hero-chip"><strong>51</strong>개 전용 예약어</span>
-            <span class="hero-chip"><strong>27</strong>종 커스텀 예외</span>
+            <span class="hero-chip"><strong>55</strong>개 전용 예약어</span>
+            <span class="hero-chip"><strong>32</strong>종 커스텀 예외</span>
             <span class="hero-chip"><strong>OOP · async · raw 힙 · invite</strong></span>
             <span class="hero-chip"><strong>서버 0대</strong> · 브라우저 WASM 실행</span>
           </div>
@@ -830,7 +849,7 @@ def render_doc_page(
           <img src="{root_prefix}assets/lustscript-dark.svg" width="18" height="18" alt="" />
         </span>
         <span>LustScript</span>
-        <span class="brand-badge">v2.3</span>
+        <span class="brand-badge">v2.4</span>
       </a>
       <nav class="nav-links" aria-label="주요 메뉴">
         <a class="nav-link{" active" if doc.is_home else ""}" href="{root_prefix}index.html">홈</a>
@@ -1032,7 +1051,7 @@ foreplay {
         "demo": {
             "entry": "demo.ah",
             "files": {"demo.ah": demo_code},
-            "note": "demo.ah v2.3 종합 데모를 불러왔습니다.",
+            "note": "demo.ah v2.4 종합 데모를 불러왔습니다.",
         },
         "multifile": {
             "entry": "main.ah",

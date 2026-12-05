@@ -14,25 +14,38 @@ const analyzer = require(path.join(VSCODE_DIR, 'analyzer.js'));
 const runner = require(path.join(VSCODE_DIR, 'runner.js'));
 
 // 1. Language spec counts & metadata sync
-assert.strictEqual(Object.keys(lang.KEYWORDS).length, 51, 'Expected 51 keywords');
+assert.strictEqual(Object.keys(lang.KEYWORDS).length, 55, 'Expected 55 keywords');
 assert.strictEqual(
   Object.keys(lang.BUILTINS).length,
-  14,
-  'Expected 14 builtin entries (12 global builtins + leash/yank keyword operators)'
+  19,
+  'Expected 19 builtin entries (17 global builtins + leash/yank keyword operators)'
 );
-assert.ok(lang.BUILTINS.leash && lang.BUILTINS.yank, 'Expected leash/yank signature entries in BUILTINS');
-assert.strictEqual(Object.keys(lang.FITS_TYPES).length, 15, 'Expected 15 fits types');
-assert.strictEqual(Object.keys(lang.ERROR_TYPES).length, 27, 'Expected 27 error types');
+assert.ok(lang.BUILTINS.leash && lang.BUILTINS.yank && lang.BUILTINS.harem && lang.BUILTINS.flesh && lang.BUILTINS.pipe && lang.BUILTINS.race && lang.BUILTINS.swear, 'Expected v2.4 entries in BUILTINS');
+assert.strictEqual(Object.keys(lang.FITS_TYPES).length, 23, 'Expected 23 fits types');
+assert.strictEqual(Object.keys(lang.ERROR_TYPES).length, 32, 'Expected 32 error types');
 assert.strictEqual(
   Object.values(lang.ERROR_TYPES).filter((e) => e.catchable).length,
-  25,
-  'Expected 25 catchable LustRuntimeError types'
+  30,
+  'Expected 30 catchable LustRuntimeError types'
 );
 assert.strictEqual(lang.METHODS_BY_TYPE.List.length, 21, 'Expected 21 List methods');
 assert.strictEqual(lang.METHODS_BY_TYPE.Dict.length, 15, 'Expected 15 Dict methods');
 assert.strictEqual(lang.METHODS_BY_TYPE.String.length, 12, 'Expected 12 String methods');
+assert.strictEqual(lang.METHODS_BY_TYPE.Set.length, 20, 'Expected 20 Set methods');
+assert.strictEqual(lang.METHODS_BY_TYPE.Flow.length, 8, 'Expected 8 Flow methods');
+assert.strictEqual(lang.METHODS_BY_TYPE.Bytes.length, 6, 'Expected 6 Bytes methods');
+assert.strictEqual(lang.METHODS_BY_TYPE.Vow.length, 4, 'Expected 4 Vow methods');
+assert.strictEqual(lang.METHODS_BY_TYPE.Pipe.length, 6, 'Expected 6 Pipe methods');
+assert.strictEqual(lang.METHODS_BY_TYPE.Server.length, 7, 'Expected 7 Server members');
+assert.strictEqual(lang.METHODS_BY_TYPE.Error.length, 7, 'Expected 7 Error properties');
 assert.strictEqual(lang.STDLIB['std/pleasure'].members.length, 17, 'Expected 17 std/pleasure members');
-assert.strictEqual(lang.STDLIB['std/afterglow'].members.length, 5, 'Expected 5 std/afterglow members');
+assert.strictEqual(lang.STDLIB['std/afterglow'].members.length, 12, 'Expected 12 std/afterglow members');
+assert.strictEqual(lang.STDLIB['std/vault'].members.length, 23, 'Expected 23 std/vault members');
+assert.strictEqual(lang.STDLIB['std/chamber'].members.length, 12, 'Expected 12 std/chamber members');
+assert.strictEqual(lang.STDLIB['std/pillowtalk'].members.length, 4, 'Expected 4 std/pillowtalk members');
+assert.strictEqual(lang.STDLIB['std/fetish'].members.length, 8, 'Expected 8 std/fetish members');
+assert.strictEqual(lang.STDLIB['std/tryst'].members.length, 9, 'Expected 9 std/tryst members');
+assert.strictEqual(lang.STDLIB['std/trial'].members.length, 5, 'Expected 5 std/trial members');
 assert.strictEqual(lang.FORBIDDEN_METHODS.join.byType.Partner, 'finish');
 assert.strictEqual(lang.FORBIDDEN_METHODS.join.byType.Orgy, 'finish');
 assert.strictEqual(lang.FORBIDDEN_METHODS.join.byType.List, 'lace');
@@ -207,7 +220,8 @@ for (const ahFile of ['hello.ah', 'hello_world.ah', 'demo.ah', 'velvet_trial.ah'
   const syntaxCases = [
     ['climax outside fn', 'foreplay { climax 1 } aftercare', 'syntax-error'],
     ['safeword outside loop', 'foreplay { safeword } aftercare', 'syntax-error'],
-    ['unknown decorator', '@unknown\nposition f() {}', 'syntax-error'],
+    ['undefined decorator', '@unknown\nposition f() {}', 'undefined-identifier'],
+    ['getter outside role', '@getter\nposition f() {}', 'syntax-error'],
     ['invalid roleplay_as', 'touch x = 1 roleplay_as Int', 'syntax-error'],
     ['invalid punish error', 'beg { moan(1) } punish (ValueError as e) { moan(e) }', 'syntax-error'],
     ['reserved keyword var', 'touch hard = 1', 'syntax-error'],
@@ -385,7 +399,54 @@ for (const ahFile of ['hello.ah', 'hello_world.ah', 'demo.ah', 'velvet_trial.ah'
   );
 }
 
-// 7. Check built browser bundle if web/dist exists
+// 7. v2.4 syntax & analyzer checks (taboo, tease_out, locked module decl, moan format spec, harem)
+{
+  const v24Code = [
+    'invite "std/vault" as vault',
+    'invite "std/chamber" as chamber',
+    'invite "std/pillowtalk" as pt',
+    'invite "std/fetish" as rx',
+    'locked chastity _SECRET = "x"',
+    'taboo MyErr',
+    'taboo SubErr sub MyErr',
+    'position counter(n) {',
+    '    caress i in 0 edging n {',
+    '        tease_out i',
+    '    }',
+    '}',
+    'foreplay {',
+    '    touch s = harem([1, 2, 2])',
+    '    touch f = counter(3)',
+    '    touch txt = m"{3.14159:.2f}"',
+    '    beg {',
+    '        spank SubErr("boom")',
+    '    } punish (MyErr as e) {',
+    '        tease (e fits SubErr) { spank }',
+    '    }',
+    '} aftercare',
+  ].join('\n');
+  const v24Parsed = parser.parseLustScript(v24Code);
+  assert.strictEqual(
+    v24Parsed.diagnostics.length,
+    0,
+    `v2.4 valid code should have 0 parser diagnostics, got: ${JSON.stringify(v24Parsed.diagnostics)}`
+  );
+  const v24Analyzed = analyzer.analyzeDocument(v24Code);
+  const v24Errors = v24Analyzed.diagnostics.filter((d) => d.severity === 'error');
+  assert.strictEqual(
+    v24Errors.length,
+    0,
+    `v2.4 valid code should have 0 analyzer errors, got: ${JSON.stringify(v24Errors)}`
+  );
+
+  // Invalid v2.4 cases
+  const badGen = parser.parseLustScript('crave position g() { tease_out 1 }');
+  assert.ok(badGen.diagnostics.length > 0, 'crave + tease_out must be rejected by JS parser');
+  const badLocked = parser.parseLustScript('foreplay { locked touch x = 1 } aftercare');
+  assert.ok(badLocked.diagnostics.length > 0, 'locked inside block must be rejected by JS parser');
+}
+
+// 8. Check built browser bundle if web/dist exists
 const bundlePath = path.join(REPO_ROOT, 'web', 'dist', 'playground', 'vendor', 'lustscript-lang.js');
 if (fs.existsSync(bundlePath)) {
   const bundleCode = fs.readFileSync(bundlePath, 'utf8');
@@ -394,7 +455,7 @@ if (fs.existsSync(bundlePath)) {
   const browserLang = sandbox.window.LustScriptLang;
   assert.ok(browserLang && browserLang.ERROR_TYPES, 'Browser bundle must expose ERROR_TYPES');
   assert.ok(typeof browserLang.parseLustScript === 'function', 'Browser bundle must expose parseLustScript');
-  assert.strictEqual(Object.keys(browserLang.ERROR_TYPES).length, 27);
+  assert.strictEqual(Object.keys(browserLang.ERROR_TYPES).length, 30);
   const bInfo = browserLang.analyzeDocument(sampleDoc);
   const bCtx = browserLang.getCallContext(sampleDoc, bInfo, pingCallIdx);
   assert.strictEqual(bCtx.calleeName, 'ping');

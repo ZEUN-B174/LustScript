@@ -39,7 +39,7 @@ if (-not $NoPath -and $env:LUSTSCRIPT_NO_PATH -match '^(1|true|yes)$') {
     $NoPath = $true
 }
 
-function Normalize-PathEntry {
+function Format-PathEntry {
     param([string]$Entry)
     if ([string]::IsNullOrWhiteSpace($Entry)) { return '' }
     return $Entry.Trim().TrimEnd('\')
@@ -53,11 +53,11 @@ function Get-UserPathEntries {
 
 function Add-ToUserPath {
     param([string]$Dir)
-    $normDir = Normalize-PathEntry $Dir
+    $normDir = Format-PathEntry $Dir
     $entries = Get-UserPathEntries
     $exists = $false
     foreach ($entry in $entries) {
-        if ((Normalize-PathEntry $entry) -ieq $normDir) {
+        if ((Format-PathEntry $entry) -ieq $normDir) {
             $exists = $true
             break
         }
@@ -71,7 +71,7 @@ function Add-ToUserPath {
     $procEntries = @($env:Path -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
     $procExists = $false
     foreach ($entry in $procEntries) {
-        if ((Normalize-PathEntry $entry) -ieq $normDir) {
+        if ((Format-PathEntry $entry) -ieq $normDir) {
             $procExists = $true
             break
         }
@@ -83,16 +83,16 @@ function Add-ToUserPath {
 
 function Remove-FromUserPath {
     param([string]$Dir)
-    $normDir = Normalize-PathEntry $Dir
+    $normDir = Format-PathEntry $Dir
     $entries = Get-UserPathEntries
-    $kept = @($entries | Where-Object { (Normalize-PathEntry $_) -ine $normDir })
+    $kept = @($entries | Where-Object { (Format-PathEntry $_) -ine $normDir })
     if ($kept.Count -ne $entries.Count) {
         [Environment]::SetEnvironmentVariable('Path', ($kept -join ';'), 'User')
         Write-Host "[LustScript] Removed from User PATH: $Dir"
     }
 
     $procEntries = @($env:Path -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-    $procKept = @($procEntries | Where-Object { (Normalize-PathEntry $_) -ine $normDir })
+    $procKept = @($procEntries | Where-Object { (Format-PathEntry $_) -ine $normDir })
     $env:Path = $procKept -join ';'
 }
 

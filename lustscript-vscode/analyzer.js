@@ -3,6 +3,7 @@
 const {
   BUILTINS,
   FITS_TYPES,
+  ERROR_TYPES,
   METHODS_BY_TYPE,
   STDLIB,
   FORBIDDEN_METHODS,
@@ -13,7 +14,10 @@ const { parseLustScript } = require('./parser');
 const GLOBAL_BUILTIN_NAMES = new Set(
   Object.keys(BUILTINS).filter((k) => k !== 'leash' && k !== 'yank')
 );
-const BUILTIN_FITS_TYPE_NAMES = new Set(Object.keys(FITS_TYPES));
+const BUILTIN_FITS_TYPE_NAMES = new Set([
+  ...Object.keys(FITS_TYPES),
+  ...Object.keys(ERROR_TYPES),
+]);
 
 const FOREIGN_EXPR_MAP = {
   true: { replacement: 'hard', message: "LustScript에는 'true'가 없습니다. 참 불리언은 'hard'를 사용하세요." },
@@ -301,6 +305,13 @@ function maskCode(text) {
       continue;
     }
 
+    // Bytes literal b"..." or b'...'
+    if (ch === 'b' && (next === '"' || next === "'") && !/[A-Za-z0-9_]/.test(prevCh)) {
+      chars[i] = 'b';
+      i = scanPlainString(i + 1, false);
+      continue;
+    }
+
     // Plain string literal "..." or '...'
     if (ch === '"' || ch === "'") {
       i = scanPlainString(i, false);
@@ -410,7 +421,7 @@ function parseParams(rawParams) {
   for (const seg of splitTopLevelCommas(rawParams)) {
     const trimmed = seg.trim();
     if (!trimmed) continue;
-    const m = trimmed.match(/^\*?\s*([A-Za-z_][A-Za-z0-9_]*)/);
+    const m = trimmed.match(/^\*{0,2}\s*([A-Za-z_][A-Za-z0-9_]*)/);
     if (m) names.push(m[1]);
   }
   return names;
@@ -638,8 +649,8 @@ function inferExpressionType(rawExpr, docInfo, offset, depth = 0) {
   const expr = stripOuterParens(rawExpr);
   if (!expr) return null;
 
-  // Explicit cast: ... roleplay_as String|Number|Bool|List
-  const castMatch = expr.match(/\broleplay_as\s+(String|Number|Bool|List)\s*$/);
+  // Explicit cast: ... roleplay_as String|Number|Bool|Bytes|List|Set
+  const castMatch = expr.match(/\broleplay_as\s+(String|Number|Bool|Bytes|List|Set)\s*$/);
   if (castMatch) return castMatch[1];
 
   // Runtime type/role/contract check: ... fits Target -> Bool
@@ -648,7 +659,13 @@ function inferExpressionType(rawExpr, docInfo, offset, depth = 0) {
   // Range expression: start edging end [pace step] | start all_the_way end [pace step] -> List
   if (isTopLevelRangeExpr(expr)) return 'List';
 
-  // Literals (including Moan-strings m"..." / m'...')
+  // Literals (including Moan-strings m"..." / m'...' and Bytes b"..." / b'...')
+  if (
+    (expr.startsWith('b"') && expr.endsWith('"')) ||
+    (expr.startsWith("b'") && expr.endsWith("'"))
+  ) {
+    return 'Bytes';
+  }
   if (
     ((expr.startsWith('"') || expr.startsWith('m"')) && expr.endsWith('"')) ||
     ((expr.startsWith("'") || expr.startsWith("m'")) && expr.endsWith("'"))
@@ -1253,7 +1270,7 @@ function analyzeDocument(text, options = {}) {
 
   // 6. Collect functions & methods (position)
   const posRe =
-    /((?:(?:\b(?:exposed|intimate|locked|obey|freeuse|crave)\b|@[A-Za-z_][A-Za-z0-9_]*)\s+)*)\bposition\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/g;
+    /((?:(?:\b(?:exposed|intimate|locked|obey|freeuse|crave)\b|@[A-Za-z_][A-Za-z0-9_.]*(?:\([^)]*\))?)\s+)*)\bposition\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/g;
   while ((m = posRe.exec(masked)) !== null) {
     const modifiersStr = (m[1] || '').trim();
     const mods = modifiersStr ? modifiersStr.split(/\s+/) : [];
@@ -1261,6 +1278,8 @@ function analyzeDocument(text, options = {}) {
     const isAsync = mods.includes('crave');
     const isOverride = mods.includes('obey');
     const isStatic = mods.includes('freeuse');
+    const isGetter = mods.includes('@getter');
+    const isSetter = mods.includes('@setter');
     const name = m[2];
     const params = parseParams(m[3]);
     const posKwIdx = masked.indexOf('position', m.index + (m[1] ? m[1].length : 0));
@@ -1282,6 +1301,8 @@ function analyzeDocument(text, options = {}) {
       isAsync,
       isOverride,
       isStatic,
+      isGetter,
+      isSetter,
       start: m.index,
       end: bodyStart !== null ? bodyEnd + 1 : m.index + m[0].length,
       nameStart: nameIdx,
@@ -1946,7 +1967,7 @@ function collectDiagnostics(docInfo, parserDiagnostics = [], options = {}) {
     const fieldName = m[1];
     const nameStart = m.index + 'self.'.length;
     const nameEnd = nameStart + fieldName.length;
-    const { fields: accessibleFields } = getRoleMembers(docInfo, role.name, 'self');
+    const { fields: accessibleFields, methods: accessibleMethods } = getRoleMembers(docInfo, role.name, 'self');
     const accessible = accessibleFields.find((f) => f.name === fieldName);
     if (accessible) {
       if (accessible.isConst) {
@@ -1958,6 +1979,9 @@ function collectDiagnostics(docInfo, parserDiagnostics = [], options = {}) {
           message: `ChastityViolationError: 잠겨 있는 상수 필드 '${accessible.declaredIn}.${fieldName}'에는 대입할 수 없습니다.`,
         });
       }
+      continue;
+    }
+    if (accessibleMethods.some((mt) => mt.name === fieldName && mt.isSetter)) {
       continue;
     }
     const foreignLocked = findForeignLockedField(docInfo, role.name, fieldName);
@@ -1990,15 +2014,18 @@ function collectDiagnostics(docInfo, parserDiagnostics = [], options = {}) {
 
 function paramArity(params) {
   let minArgs = 0;
+  let regCount = 0;
   let hasVariadic = false;
   for (const p of params || []) {
+    if (p.isKwVariadic) continue;
     if (p.isVariadic) {
       hasVariadic = true;
-    } else if (!p.hasDefault) {
-      minArgs++;
+    } else {
+      regCount++;
+      if (!p.hasDefault) minArgs++;
     }
   }
-  return [minArgs, hasVariadic ? null : (params || []).length];
+  return [minArgs, hasVariadic ? null : regCount];
 }
 
 function collectPatternBindings(pattern, out) {
@@ -2053,6 +2080,8 @@ function collectAstDiagnostics(ast, docInfo, addDiag, options = {}) {
       } else if (st.type === 'ForeplayStmt' && st.body) {
         indexDeclarations(st.body.statements);
       } else if (st.type === 'RawBlockStmt' && st.body) {
+        indexDeclarations(st.body.statements);
+      } else if (st.type === 'EmbraceStmt' && st.body) {
         indexDeclarations(st.body.statements);
       } else if (st.type === 'TeaseStmt') {
         if (st.thenBody) indexDeclarations(st.thenBody.statements);
@@ -2154,7 +2183,7 @@ function collectAstDiagnostics(ast, docInfo, addDiag, options = {}) {
     if (!Array.isArray(stmts)) return;
     for (const st of stmts) {
       if (!st) continue;
-      if (st.type === 'PositionDecl' || st.type === 'RoleDecl' || st.type === 'ContractDecl') {
+      if (st.type === 'PositionDecl' || st.type === 'RoleDecl' || st.type === 'ContractDecl' || st.type === 'TabooDecl' || st.type === 'VowDecl') {
         scope.deferredNames.add(st.name);
       } else if (st.type === 'InviteStmt') {
         const alias = st.alias || defaultModuleAlias(st.modulePath);
@@ -2175,7 +2204,7 @@ function collectAstDiagnostics(ast, docInfo, addDiag, options = {}) {
     if (mutatedVarNames.has(name)) return null;
     const v = resolveVariableAt(docInfo, name, offset);
     if (!v || !v.inferredType || v.inferredType === 'dry') return null;
-    if (['Number', 'String', 'Bool', 'List', 'Dict'].includes(v.inferredType)) {
+    if (['Number', 'String', 'Bool', 'Bytes', 'List', 'Dict', 'Set', 'Flow', 'Vow', 'Pipe', 'Server', 'Error'].includes(v.inferredType)) {
       return v.inferredType;
     }
     return null;
@@ -2245,7 +2274,7 @@ function collectAstDiagnostics(ast, docInfo, addDiag, options = {}) {
       case 'UnaryExpr': {
         const opType = checkAndInferExpr(node.operand, scope, false);
         if (node.op === 'not') return 'Bool';
-        if ((node.op === '-' || node.op === '+') && opType === 'Bool') {
+        if ((node.op === '-' || node.op === '+' || node.op === '~') && opType === 'Bool') {
           addDiag({
             code: 'invalid-operator-types',
             severity: 'error',
@@ -2261,8 +2290,8 @@ function collectAstDiagnostics(ast, docInfo, addDiag, options = {}) {
         const lt = checkAndInferExpr(node.left, scope, false);
         const rt = checkAndInferExpr(node.right, scope, false);
         const op = node.op;
-        if (op === 'and' || op === 'or') return null;
-        if (op === '==' || op === '!=') return 'Bool';
+        if (op === 'and' || op === 'or' || op === '??') return null;
+        if (op === '==' || op === '!=' || op === 'in' || op === 'not in') return 'Bool';
         if (op === '<' || op === '<=' || op === '>' || op === '>=') {
           if (lt === 'Bool' || rt === 'Bool') {
             addDiag({
@@ -2285,19 +2314,31 @@ function collectAstDiagnostics(ast, docInfo, addDiag, options = {}) {
               severity: 'error',
               start: node.start,
               end: node.end,
-              message: `LustTypeError: 연산자 '${op}'는 숫자끼리 또는 문자열끼리만 사용할 수 있습니다.`,
+              message: `LustTypeError: 연산자 '${op}'는 숫자끼리, 문자열끼리 또는 Bytes끼리만 사용할 수 있습니다.`,
             });
           }
           return 'Bool';
         }
-        if (op === '-' || op === '*' || op === '/' || op === '%' || op === '**') {
+        if (
+          op === '-' ||
+          op === '*' ||
+          op === '/' ||
+          op === '~/' ||
+          op === '%' ||
+          op === '**' ||
+          op === '&' ||
+          op === '|' ||
+          op === '^' ||
+          op === '<<' ||
+          op === '>>'
+        ) {
           if (lt === 'Bool' || rt === 'Bool') {
             addDiag({
               code: 'invalid-operator-types',
               severity: 'error',
               start: node.start,
               end: node.end,
-              message: `LustTypeError: 불리언(hard/soft)에는 산술 연산자 '${op}'를 사용할 수 없습니다.`,
+              message: `LustTypeError: 불리언(hard/soft)에는 연산자 '${op}'를 사용할 수 없습니다.`,
             });
           } else if (
             (lt && lt !== 'Number' && ['String', 'List', 'Dict', 'dry'].includes(lt)) ||
@@ -2381,6 +2422,22 @@ function collectAstDiagnostics(ast, docInfo, addDiag, options = {}) {
         checkAndInferExpr(node.index, scope, false);
         return null;
 
+      case 'OptionalChainExpr': {
+        checkAndInferExpr(node.base, scope, false);
+        for (const step of node.steps || []) {
+          if (step.kind === 'index') {
+            checkAndInferExpr(step.index, scope, false);
+          } else if (step.kind === 'call') {
+            for (const a of step.args || []) {
+              if (a.type === 'SpreadExpr' || a.type === 'KwSpreadArg') checkAndInferExpr(a.expr, scope, false);
+              else if (a.type === 'KeywordArg') checkAndInferExpr(a.value, scope, false);
+              else checkAndInferExpr(a, scope, false);
+            }
+          }
+        }
+        return null;
+      }
+
       case 'CallExpr': {
         // Detect JS console.log / console.warn / console.error / console.debug
         if (
@@ -2408,7 +2465,8 @@ function collectAstDiagnostics(ast, docInfo, addDiag, options = {}) {
               },
             });
             for (const a of node.args || []) {
-              if (a.type === 'SpreadExpr') checkAndInferExpr(a.expr, scope, false);
+              if (a.type === 'SpreadExpr' || a.type === 'KwSpreadArg') checkAndInferExpr(a.expr, scope, false);
+              else if (a.type === 'KeywordArg') checkAndInferExpr(a.value, scope, false);
               else checkAndInferExpr(a, scope, false);
             }
             return null;
@@ -2416,7 +2474,8 @@ function collectAstDiagnostics(ast, docInfo, addDiag, options = {}) {
         }
         checkAndInferExpr(node.callee, scope, false);
         for (const a of node.args || []) {
-          if (a.type === 'SpreadExpr') checkAndInferExpr(a.expr, scope, false);
+          if (a.type === 'SpreadExpr' || a.type === 'KwSpreadArg') checkAndInferExpr(a.expr, scope, false);
+          else if (a.type === 'KeywordArg') checkAndInferExpr(a.value, scope, false);
           else checkAndInferExpr(a, scope, false);
         }
         return null;
@@ -2587,7 +2646,7 @@ function collectAstDiagnostics(ast, docInfo, addDiag, options = {}) {
     // Functions, roles, contracts can be mutually recursive within the same block
     for (const st of stmts) {
       if (!st) continue;
-      if (st.type === 'PositionDecl' || st.type === 'RoleDecl' || st.type === 'ContractDecl') {
+      if (st.type === 'PositionDecl' || st.type === 'RoleDecl' || st.type === 'ContractDecl' || st.type === 'TabooDecl' || st.type === 'VowDecl') {
         if (!scope.bindings.has(st.name)) {
           scope.bindings.set(st.name, { isConst: false, isHoisted: true });
         }
@@ -2673,7 +2732,7 @@ function collectAstDiagnostics(ast, docInfo, addDiag, options = {}) {
       case 'CompoundAssignStmt': {
         const valType = checkAndInferExpr(stmt.value, scope, false);
         checkAssignTarget(stmt.target, scope, false);
-        if (valType === 'Bool') {
+        if (valType === 'Bool' && stmt.op !== '??') {
           addDiag({
             code: 'invalid-operator-types',
             severity: 'error',
@@ -2716,14 +2775,55 @@ function collectAstDiagnostics(ast, docInfo, addDiag, options = {}) {
         }
         break;
 
-      case 'FantasyStmt':
+      case 'FantasyStmt': {
         checkAndInferExpr(stmt.subject, scope, false);
+        const walkMatchPat = (pat, bScope) => {
+          if (!pat) return;
+          if (pat.type === 'MatchBind') {
+            bScope.bindings.set(pat.name, { isConst: false });
+          } else if (pat.type === 'MatchStar' && pat.name) {
+            bScope.bindings.set(pat.name, { isConst: false });
+          } else if (pat.type === 'MatchValueExpr') {
+            checkAndInferExpr(pat.expr, scope, false);
+          } else if (pat.type === 'MatchListPattern') {
+            for (const it of pat.items || []) walkMatchPat(it, bScope);
+          } else if (pat.type === 'MatchDictPattern') {
+            for (const ent of pat.entries || []) walkMatchPat(ent.pattern, bScope);
+          }
+        };
         for (const sc of stmt.scenes || []) {
-          for (const val of sc.values || []) checkAndInferExpr(val, scope, false);
-          walkBlock(sc.body, scope, true);
+          const branchScope = createScope(scope);
+          if (sc.kind === 'fits') {
+            checkAndInferExpr(sc.pattern, scope, true);
+            if (sc.bindName) branchScope.bindings.set(sc.bindName, { isConst: false });
+          } else if (sc.kind === 'wildcard') {
+            if (sc.bindName) branchScope.bindings.set(sc.bindName, { isConst: false });
+          } else if (sc.kind === 'list' || sc.kind === 'dict') {
+            walkMatchPat(sc.pattern, branchScope);
+          } else {
+            for (const val of sc.values || []) checkAndInferExpr(val, scope, false);
+          }
+          if (sc.guard) checkAndInferExpr(sc.guard, branchScope, false);
+          walkBlock(sc.body, branchScope, false);
         }
         if (stmt.defaultBody) walkBlock(stmt.defaultBody, scope, true);
         break;
+      }
+
+      case 'VowDecl':
+        declareInScope(scope, stmt.name, false, stmt.nameTok.start, stmt.nameTok.end, true);
+        for (const mem of stmt.members || []) {
+          if (mem.value) checkAndInferExpr(mem.value, scope, false);
+        }
+        break;
+
+      case 'EmbraceStmt': {
+        checkAndInferExpr(stmt.expr, scope, false);
+        const embScope = createScope(scope);
+        if (stmt.alias) embScope.bindings.set(stmt.alias, { isConst: false });
+        walkBlock(stmt.body, embScope, false);
+        break;
+      }
 
       case 'ThrustStmt':
         if (stmt.condition) checkAndInferExpr(stmt.condition, scope, false);
@@ -2740,6 +2840,11 @@ function collectAstDiagnostics(ast, docInfo, addDiag, options = {}) {
       }
 
       case 'PositionDecl': {
+        for (const dec of stmt.decorators || []) {
+          if (dec && typeof dec === 'object' && !dec.builtinName && dec.expr) {
+            checkAndInferExpr(dec.expr, scope, false);
+          }
+        }
         declareInScope(scope, stmt.name, false, stmt.nameTok.start, stmt.nameTok.end, true);
         const fnScope = createScope(scope, { isFunctionBoundary: true });
         for (const p of stmt.params || []) {
@@ -2751,11 +2856,16 @@ function collectAstDiagnostics(ast, docInfo, addDiag, options = {}) {
       }
 
       case 'ClimaxStmt':
+      case 'TeaseOutStmt':
         if (stmt.value) checkAndInferExpr(stmt.value, scope, false);
         break;
 
+      case 'TabooDecl':
+        declareInScope(scope, stmt.name, false, stmt.nameTok.start, stmt.nameTok.end, true);
+        break;
+
       case 'SpankStmt':
-        checkAndInferExpr(stmt.value, scope, false);
+        if (stmt.value) checkAndInferExpr(stmt.value, scope, false);
         break;
 
       case 'BegPunishStmt':
@@ -2945,6 +3055,11 @@ function collectAstDiagnostics(ast, docInfo, addDiag, options = {}) {
         }
 
         for (const m of stmt.methods || []) {
+          for (const dec of m.decorators || []) {
+            if (dec && typeof dec === 'object' && !dec.builtinName && dec.expr) {
+              checkAndInferExpr(dec.expr, scope, false);
+            }
+          }
           const baseScope = m.isStatic ? roleStaticScope : roleInstScope;
           const methodScope = createScope(baseScope, {
             isFunctionBoundary: true,
@@ -2978,7 +3093,7 @@ function collectAstDiagnostics(ast, docInfo, addDiag, options = {}) {
   hoistBlockNames(ast.statements, rootScope);
   for (const st of ast.statements || []) {
     if (!st) continue;
-    if (st.type === 'PositionDecl' || st.type === 'RoleDecl' || st.type === 'ContractDecl') {
+    if (st.type === 'PositionDecl' || st.type === 'RoleDecl' || st.type === 'ContractDecl' || st.type === 'TabooDecl' || st.type === 'VowDecl') {
       if (!rootScope.bindings.has(st.name)) {
         rootScope.bindings.set(st.name, { isConst: false, isHoisted: true });
       }

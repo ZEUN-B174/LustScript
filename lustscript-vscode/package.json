@@ -1,8 +1,8 @@
 {
   "name": "lustscript-lang",
   "displayName": "LustScript (.ah) Language Support",
-  "description": "Full language support for LustScript (.ah) v2.3: syntax highlighting, IntelliSense autocomplete, hover docs, signature help, strict parser-backed diagnostics with Quick Fix, one-click exe/Python file runner, Go to Definition, Outline, snippets, icon, and Velvet Manor dark theme.",
-  "version": "1.6.0",
+  "description": "Full language support for LustScript (.ah) v2.4: syntax highlighting, IntelliSense autocomplete, hover docs, signature help, strict parser-backed diagnostics with Quick Fix, one-click exe/Python file runner, Go to Definition, Outline, snippets, icon, and Velvet Manor dark theme.",
+  "version": "1.7.0",
   "publisher": "lustscript",
   "license": "MIT",
   "engines": {

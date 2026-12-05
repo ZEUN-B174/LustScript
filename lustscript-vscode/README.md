@@ -1,17 +1,17 @@
-# LustScript (.ah) VS Code Extension (v1.6.0)
+# LustScript (.ah) VS Code Extension (v1.7.0)
 
-LustScript v2.3 (Full-Immersion Edition) 전용 VS Code 확장 패키지입니다. 외부 의존성(`node_modules`) 없이 순수 JavaScript로 동작합니다.
+LustScript v2.4 (Full-Immersion Edition) 전용 VS Code 확장 패키지입니다. 외부 의존성(`node_modules`) 없이 순수 JavaScript로 동작합니다.
 
 ## 제공 기능
 
-- **문법 하이라이팅 & 괄호/주석 지원**: 51개 예약어, 12개 내장 함수(`taste`, `partner` 포함), 전용 메서드(`tame`/`slip_in`/`banish`/`cleanse` 포함), 확장 숫자(`1_000`, `1e5`, `0xff`)·유니코드 이스케이프(`\u{...}`), Moan-string(`m"...{expr}..."`) 보간 하이라이팅, `@gag`/`@blindfold`, 2종 주석(`//`, `/* */`)
+- **문법 하이라이팅 & 괄호/주석 지원**: 55개 예약어(`vow`, `embrace` 포함), 17개 전역 내장 함수(`flesh`, `pipe`, `race`, `swear` 포함), 전용 메서드(`Bytes`/`Vow`/`Pipe`/`Server`/`Flow`/`Set` 포함), `~/`·`??`·`?.`·비트 연산자, `b"..."` 바이트 리터럴, 확장 숫자(`1_000`, `1e5`, `0xff`)·유니코드 이스케이프(`\u{...}`), Moan-string(`m"...{expr:spec}..."`) 보간 하이라이팅, `@gag`/`@blindfold`/`@getter`/`@setter`/사용자 정의 `@expr`, 2종 주석(`//`, `/* */`)
 - **원클릭 파일 실행 (exe / Python) & 문법 검사 (`--check`)**:
   - 탐색기(`.ah` 파일 우클릭), 에디터 본문 우클릭, 탭 우클릭 메뉴에서 **exe (`lustscript`/`ah`) 기반 실행** 및 **Python (`LustScript.py`) 기반 실행**, **`--check` 문법 검사**를 바로 실행
   - 에디터 우측 상단 재생(▶) 버튼(`LustScript: 파일 실행`)은 기본 모드(`auto` / `executable` / `python`)에 따라 통합 터미널에서 실행하며, `swallow()` 표준 입력과 UTF-8 출력을 완벽 지원
   - 실행기 미탐지 시 파일 선택/다른 런타임 전환/설정 열기 안내 제공
 - **스마트 자동완성 (IntelliSense)**:
   - 키워드, 전역 함수, `@` 데코레이터, `roleplay_as` / `fits` 타입, `invite "..."` 및 `from "..." invite ...` 표준·로컬 모듈 경로 자동완성
-  - 경량 타입 추론을 통한 `.` 뒤 컨텍스트별 메서드 추천 (`List`/`Dict`/`String`/`Promise`/`Cuffs`/`Partner`/`Orgy`, `std/pleasure`·`std/afterglow`, `self`/`master`/`role` 인스턴스 및 `freeuse` 정적 멤버, 외부 `.ah` 모듈 export)
+  - 경량 타입 추론을 통한 `.` 뒤 컨텍스트별 메서드 추천 (`List`/`Dict`/`Set`/`String`/`Bytes`/`Vow`/`Flow`/`Promise`/`Cuffs`/`Partner`/`Orgy`/`Pipe`/`Server`, 8개 표준 모듈 `std/*`, `self`/`master`/`role` 인스턴스·프로퍼티 및 `freeuse` 정적 멤버, 외부 `.ah` 모듈 export)
 - **호버 문서 (Hover)**: 키워드·함수·메서드·특수 메서드(`init`, `moan_as`, `master.init`)·표준 모듈·사용자 정의 심볼에 마우스를 올리면 시그니처, 한글 설명, 예제 표시
 - **함수 인자 힌트 (Signature Help)**: `(` 또는 `,` 입력 시 내장 함수·전용 메서드·표준 모듈·사용자 `position` 및 `role` 생성자(`init` / 자동 생성자) 매개변수 팝업
 - **엄격한 실시간 파서 진단 & Quick Fix (전구 버튼)**:
@@ -37,7 +37,7 @@ LustScript v2.3 (Full-Immersion Edition) 전용 VS Code 확장 패키지입니�
 ```bash
 cd lustscript-vscode
 npx @vscode/vsce package
-code --install-extension lustscript-lang-1.6.0.vsix
+code --install-extension lustscript-lang-1.7.0.vsix
 ```
 
 ## 설정

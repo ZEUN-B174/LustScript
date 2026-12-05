@@ -1,6 +1,6 @@
-# 03. 컬렉션 · 문자열 메서드 & `collar` 잠금
+# 03. 컬렉션 · 문자열 · `Bytes` · `vow` & `collar` 잠금
 
-LustScript v2.3은 **파이썬 내장 메서드의 누수를 완전히 차단**합니다. 리스트·딕셔너리·문자열에는 반드시 LustScript 전용 메서드를 사용해야 합니다.
+LustScript v2.4은 **파이썬 내장 메서드의 누수를 완전히 차단**합니다. 리스트·딕셔너리·집합(`Set`)·바이트(`Bytes`)·열거형(`Vow`)·제너레이터(`Flow`)·문자열에는 반드시 LustScript 전용 메서드를 사용해야 합니다.
 
 ---
 
@@ -10,21 +10,21 @@ LustScript v2.3은 **파이썬 내장 메서드의 누수를 완전히 차단**�
 
 | 기존 메서드 (사용 불가) | LustScript 전용 메서드 | 대상 |
 | --- | --- | --- |
-| `len(x)` | `x.depth()` | 공통 (List/Dict/String) |
+| `len(x)` | `x.depth()` | 공통 (List/Dict/Set/String/Bytes/Vow/Pipe/Orgy) |
 | `.append(x)` / `.extend(...)` | `.slide_in(*items)` | List |
 | `.insert(i, x)` | `.slip_in(i, x)` | List |
 | `.pop([i])` / `.remove(x)` | `.pull_out([i])` / `.banish(x)` | List |
 | `.sort([key, reverse])` / `.clear()` | `.tame([key_fn, reverse])` / `.cleanse()` | List |
 | `map` / `filter` / `reduce` / `forEach` | `.dress_up` / `.seduce` / `.melt_into` / `.stroke` | List |
-| `x in list` / `.index(x)` | `.holds(x)` / `.spot(x)` | List |
+| `x in list` / `.index(x)` | `x in list` (또는 `.holds(x)`) / `.spot(x)` | List |
 | `sep.join(list)` / `list[a:b]` | `.lace(sep)` / `.peel(a, b)` | List |
 | `.reverse()` / `.copy()` | `.flip()` / `.spoil()` | List |
 | `.keys()` / `.values()` / `.items()` | `.kinks()` / `.desires()` / `.pairs()` | Dict |
-| `k in dict` / `.get(k, d)` / `.pop(k)` / `.clear()` | `.into(k)` / `.peek(k, d)` / `.unfasten(k)` / `.cleanse()` | Dict |
+| `k in dict` / `.get(k, d)` / `.pop(k)` / `.clear()` | `k in dict` (또는 `.into(k)`) / `.peek(k, d)` / `.unfasten(k)` / `.cleanse()` | Dict |
 | `{**a, **b}` / `.update(b)` | `.entangle(b)` (또는 `{**a, **b}`) / `.claim(b)` | Dict |
 | `.upper()` / `.lower()` / `.strip()` | `.scream()` / `.purr()` / `.undress()` | String |
 | `.split(sep)` / `.replace(a, b)` | `.tear(sep)` / `.swap(a, b)` | String |
-| `sub in s` / `.startswith` / `.endswith` | `.hides(sub)` / `.leads_with` / `.trails_with` | String |
+| `sub in s` / `.startswith` / `.endswith` | `sub in s` (또는 `.hides(sub)`) / `.leads_with` / `.trails_with` | String |
 
 ---
 
@@ -159,9 +159,10 @@ foreplay {
 - **차단 (`CollarViolationError`)**:
   - 리스트: `slide_in`, `slip_in`, `pull_out`, `banish`, `cleanse`, `tame`, `flip`, `lst[i] = val`, `lst[i] += ...`, `lst[i] harder/gentler`
   - 딕셔너리: `unfasten`, `cleanse`, `claim`, `d[k] = val`, `d[k] += ...`, `d[k] harder/gentler`
+  - 집합(`Set`): `claim`, `dismiss`, `release`, `cleanse`
 - **허용**:
   - 읽기·조회 메서드(`holds`, `spot`, `peek`, `into`, `depth`, `is_collared` 등)
-  - 새 컬렉션을 만들어 반환하는 메서드(`dress_up`, `seduce`, `peel`, `hold_back`, `entangle`, `confess`)
+  - 새 컬렉션을 만들어 반환하는 메서드(`dress_up`, `seduce`, `peel`, `hold_back`, `entangle`, `confess`, `overlap`, `exclude`, `clash`)
   - **`spoil()`**: 잠기지 않은 새 얕은 복제본을 얻어 자유롭게 수정할 수 있습니다.
 
 ```lustscript
@@ -179,6 +180,87 @@ foreplay {
     box.uncollar("key_123")
     box.slide_in("candle")
     moan("수정 후:", box)
+} aftercare
+```
+
+---
+
+## 6. 집합 (`Set` / `harem`) 전용 메서드 (20종)
+
+`harem([iterable])` 또는 `iterable roleplay_as Set`으로 생성합니다. 삽입 순서를 보존하며 `Dict` 키와 동일하게 `String`/`Number`/`Bool`/`dry`만 허용하고(`TabooKeyError`) `hard`와 `1`을 구분합니다.
+
+| 분류 | 메서드 | 설명 |
+| --- | --- | --- |
+| 변이 (잠금 검사) | `claim(*items)`, `dismiss(item)`, `release(item)`, `cleanse()` | 추가, 제거(없으면 `HardLimitError`), 안전 제거(`Bool`), 전체 비우기 |
+| 조회 / 변환 | `holds(item)`, `depth()`, `to_list()`, `seduce(fn)`, `dress_up(fn)`, `stroke(fn)` | $O(1)$ 포함 검사, 크기, 리스트 변환, 필터·맵·순회 |
+| 집합 연산 | `entangle(other)`, `overlap(other)`, `exclude(other)`, `clash(other)`, `bows_to(other)`, `dominates(other)` | 합집합, 교집합, 차집합, 대칭차집합, 부분집합(`Bool`), 상위집합(`Bool`) |
+| 잠금 / 복제 | `collar([key])`, `uncollar(key)`, `is_collared()`, `spoil()` | `collar` 불변 잠금 및 잠기지 않은 복제본 생성 |
+
+---
+
+## 7. 제너레이터 (`Flow` / `tease_out`) 전용 메서드 (8종)
+
+| 메서드 | 반환값 / 설명 |
+| --- | --- |
+| `next([default])` | 다음 요소 1개 지연 추출 (소진 시 `default` 미지정이면 `DryCollectionError`) |
+| `is_spent()` | 소진 또는 종료 여부 (`Bool`) |
+| `take(n)` | 앞에서 최대 `n`개만 꺼내 `List`로 반환 |
+| `skip(n)` / `dress_up(fn)` / `seduce(fn)` | 건너뛰기 / 지연 맵 / 지연 필터 새 `Flow` 반환 |
+| `collect()` | 남은 모든 요소를 `List`로 수집 (`max_range` 상한 적용) |
+| `close()` | 제너레이터 조기 종료 및 내부 `soothe` 정리 블록 실행 |
+
+---
+
+## 8. 불변 바이트 시퀀스 (`Bytes` / `b"..."` / `flesh()`) 전용 메서드 (6종)
+
+`b"hello\x00"`, `b'raw'`, `flesh([65, 66])`, 또는 `expr roleplay_as Bytes`로 생성하는 불변 바이너리 데이터 타입입니다.
+
+- 인덱스 접근 `b[i]`는 `0..255` 정수를 반환하며(음수 인덱스 지원, 범위 초과 시 `TooDeepError`), `b1 + b2`로 연결할 수 있습니다.
+- `in` / `not in`(정수 바이트 또는 부분 `Bytes` 검색), `caress byte in b`, `[*b]`, `std/vault`의 `unseal_raw()` / `inscribe_raw()`와 직접 연동됩니다.
+
+| 메서드 | 반환값 / 설명 |
+| --- | --- |
+| `depth()` | 바이트 길이 반환 (`Number`) |
+| `decode(encoding="utf-8")` | 지정 인코딩으로 문자열(`String`) 디코딩 (실패 시 `LustRuntimeError`) |
+| `hex()` | 소문자 16진수 문자열 반환 (예: `b"AB".hex() == "4142"`) |
+| `peel(start=0, end=dry)` | `[start:end]` 슬라이스 `Bytes` 반환 |
+| `holds(x)` | 바이트(0~255 정수) 또는 부분 `Bytes` 포함 여부 (`Bool`) |
+| `to_list()` | 각 바이트 정수(0~255)의 `List` 반환 |
+
+```lustscript
+foreplay {
+    touch raw = b"Hi!" + flesh([0x20, 0x41])
+    moan("디코딩:", raw.decode(), "/ 16진수:", raw.hex(), "/ 길이:", raw.depth())
+    moan("포함:", b"Hi" in raw, 0x41 in raw, "/ 첫 바이트:", raw[0])
+} aftercare
+```
+
+---
+
+## 9. 열거형 (`vow` / `Vow`) 전용 메서드 (4종)
+
+`vow 이름 { 멤버 [= 값], ... }`로 불변 열거형을 선언합니다. 값을 생략하면 첫 멤버는 `0`, 이후 멤버는 직전 정수 값에서 자동으로 `+1` 증가합니다.
+
+- `VowName.MEMBER`로 멤버에 접근하며, 각 멤버는 `.name`(문자열), `.value`(원시 값), `.vow`(소속 `Vow`) 속성을 가집니다.
+- `member fits VowName`, `member in VowName`, `fantasy (x) { scene VowName.MEMBER { ... } }`, 그리고 모듈 최상위 `locked vow` 선언을 지원합니다.
+
+| 메서드 | 반환값 / 설명 |
+| --- | --- |
+| `Vow.members()` | 선언 순서대로 모든 멤버를 담은 `List` 반환 |
+| `Vow.from_value(val)` | 값이 일치하는 멤버 반환 (없으면 `HardLimitError`) |
+| `Vow.from_name(name)` | 이름이 일치하는 멤버 반환 (없으면 `HardLimitError`) |
+| `Vow.depth()` | 멤버 수 반환 (`Number`) |
+
+```lustscript
+vow Mood {
+    CALM = 1,
+    TEASING,      // 2
+    PASSIONATE,   // 3
+}
+
+foreplay {
+    touch m = Mood.from_value(2)
+    moan(m.name, m.value, m fits Mood, m in Mood, Mood.depth())
 } aftercare
 ```
 

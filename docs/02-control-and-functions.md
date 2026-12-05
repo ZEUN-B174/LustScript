@@ -1,6 +1,6 @@
 # 02. 제어문 · 함수 · 데코레이터 · 예외 처리
 
-조건 분기, 반복문, 함수와 클로저, 데코레이터(`@gag`, `@blindfold`), 그리고 예외 처리(`beg`/`punish`/`soothe`/`spank`)를 다룹니다.
+조건 분기·패턴 매칭(`fantasy`), 반복문, 함수와 키워드 인자·클로저, 사용자 정의 데코레이터(`@expr`, `@gag`, `@blindfold`), 예외 처리(`beg`/`punish`/`soothe`/`spank`), 자동 자원 관리(`embrace`)와 단언문(`swear`)을 다룹니다.
 
 ---
 
@@ -22,25 +22,38 @@ foreplay {
 } aftercare
 ```
 
-### 다중 분기문: `fantasy` / `scene` / `rough`
-하나의 값에 대해 여러 케이스를 분기할 때는 `fantasy (expr) { scene 값1, 값2 { ... } rough { ... } }`를 사용합니다.
+### 다중 분기문과 구조적 패턴 매칭: `fantasy` / `scene` / `rough`
+하나의 값에 대해 여러 케이스를 분기하거나 구조를 분해·매칭할 때는 `fantasy (expr) { scene 패턴 [tease 가드] { ... } rough { ... } }`를 사용합니다.
 
-- 비교는 `==`와 동일한 엄격 동등 비교(`hard != 1`)로 수행됩니다.
-- 일치하는 첫 `scene` 블록만 실행되고 **자동으로 종료**됩니다(fall-through 없음). 따라서 반복문 내부의 `fantasy` 안에서 `safeword`를 호출하면 바깥 반복문을 즉시 탈출합니다.
+- **값 패턴**: `scene "A", "B" { ... }`, `scene Status.OK { ... }` (엄격 동등 비교, `hard != 1`)
+- **타입 패턴**: `scene fits Number as n tease n > 10 { ... }` (`fits` 검사 + 선택적 `as` 변수 바인딩 + `tease` 가드 조건)
+- **리스트 패턴**: `scene [first, *rest] { ... }` (정확한 길이 또는 `*rest` 슬라이스 바인딩)
+- **딕셔너리 패턴**: `scene {"kind": "hit", power} { ... }` (지정 키 존재·값 일치 검사, 축약 키 바인딩)
+- **와일드카드 / 바인딩**: `scene _ { ... }` 또는 `scene as x tease x > 0 { ... }`
+- 일치하는 첫 `scene` 블록만 실행되고 **자동으로 종료**됩니다(fall-through 없음). 패턴에서 바인딩된 변수는 해당 `scene` 블록 스코프 안에서만 유효합니다.
 - 기본 분기 `rough { ... }`는 선택 사항이며, 최대 1번, 마지막 위치에만 둘 수 있습니다.
 
 ```lustscript
 foreplay {
-    touch rank = "A"
-    fantasy (rank) {
-        scene "S" {
-            moan("VIP 라운지")
-        }
-        scene "A", "B" {
-            moan("일반 라운지")
-        }
-        rough {
-            moan("대기실")
+    touch events = [
+        {"type": "score", "val": 95},
+        [10, 20, 30],
+        "velvet",
+    ]
+    caress ev in events {
+        fantasy (ev) {
+            scene {"type": "score", val} tease val >= 90 {
+                moan("VIP 점수:", val)
+            }
+            scene [head, *tail] {
+                moan("리스트:", head, "나머지:", tail)
+            }
+            scene fits String as s {
+                moan("문자열:", s.scream())
+            }
+            rough {
+                moan("기타:", ev)
+            }
         }
     }
 } aftercare
@@ -80,8 +93,8 @@ foreplay {
 
 | 순회 대상 | 변수 1개 (`caress x in ...`) | 변수 2개 (`caress a, b in ...`) |
 | --- | --- | --- |
-| List | `x` = 요소 | `a` = 인덱스(`0..n-1`), `b` = 요소 |
-| String | `x` = 한 글자 문자열 | `a` = 인덱스, `b` = 한 글자 문자열 |
+| List / Set / Flow / Pipe / 커스텀 `caress_flow()` | `x` = 요소 | `a` = 인덱스(`0..n-1`), `b` = 요소 |
+| String / Bytes | `x` = 한 글자 문자열 / 정수 바이트(0~255) | `a` = 인덱스, `b` = 문자 / 바이트 |
 | Dict | `x` = 키 | `a` = 키, `b` = 값 |
 
 > `caress`는 시작 시점의 스냅샷을 기준으로 순회하므로, 루프 내부에서 원본 컬렉션을 변경해도 순회가 꼬이지 않습니다.
@@ -139,21 +152,20 @@ foreplay {
 함수는 `position`으로 선언하고 `climax`로 값을 반환합니다. `climax` 없이 함수가 끝나면 `dry`를 반환합니다. 함수(`position`/`one_night`) 바깥에서 `climax`를 사용하면 `LustSyntaxError`가 발생하며, 재귀 호출 깊이가 150회를 초과하면 `OverstimulatedError`가 발생합니다.
 
 - **기본값 매개변수**: `position greet(name, prefix = "안녕")`처럼 기본값을 지정할 수 있으며, 기본값 표현식은 호출 시점에 매번 평가됩니다(가변 리스트 기본값 공유 문제 없음).
-- **가변 인자(`*rest`) & 호출 스프레드(`*arr`)**: 마지막 매개변수에 `*rest`를 두면 남은 인자들이 `List`로 묶이며, 호출 시 `fn(*arr)`로 리스트 요소를 펼쳐 넘길 수 있습니다.
+- **가변 위치 인자(`*rest`) · 키워드 인자(`name=val`) · 가변 키워드 인자(`**kwargs`)**:
+  - 선언 순서: 일반 매개변수 → 기본값 매개변수 → `*rest`(`List`) → `**kwargs`(`Dict`)
+  - 호출 시 `fn(1, *arr, key=val, **opts)` 형태로 위치 스프레드와 키워드 인자/딕셔너리 스프레드를 모두 지원합니다.
 - **후행 쉼표 & 중복 차단**: 선언·호출 모두 후행 쉼표를 허용하며, 중복 매개변수 이름은 파싱 단계에서 `LustSyntaxError`로 차단됩니다.
 
 ```lustscript
-position sum_all(base = 0, *nums,) {
-    touch total = base
-    caress n in nums {
-        total += n
-    }
-    climax total
+position build_tag(name, level = 1, *tags, **opts,) {
+    climax {"name": name, "level": level, "tags": tags, "opts": opts}
 }
 
 foreplay {
-    touch extra = [10, 20]
-    moan("합계:", sum_all(5, *extra, 30,))    // 65
+    touch extra = ["vip", "night"]
+    touch cfg = {"theme": "velvet"}
+    moan(build_tag("Luna", 3, *extra, mode="fast", **cfg,))
 } aftercare
 ```
 
@@ -177,6 +189,30 @@ position clamp_zero(val) {
 ```
 
 > 또한 `climax` 뒤에 반환할 표현식은 **같은 줄**에 써야 합니다. `climax`만 쓰고 줄을 바꾸면 `dry`를 반환하는 것으로 파싱됩니다.
+
+### 제너레이터와 지연 이터레이터: `tease_out` (`Flow`)
+`position` 또는 `one_night` 블록 내부에 **`tease_out 표현식`** 문장이 포함되어 있으면 자동으로 제너레이터 함수가 되며, 호출 시 즉시 실행되지 않고 지연 이터레이터 **`Flow`** 객체를 반환합니다.
+
+- `.next([default])`, `.is_spent()`, `.take(n)`, `.skip(n)`, `.dress_up(fn)`, `.seduce(fn)`, `.collect()`, `.close()` 및 `caress x in flow`, `[*flow]`를 지원합니다.
+- 제너레이터 안에서 값 없는 `climax`로 조기 종료할 수 있으며, `flow.close()` 호출 시 내부 `soothe` 정리 블록이 안전하게 실행됩니다.
+- `crave position`, `init`, `moan_as`, `soothe` 블록 내부에서는 `tease_out`을 사용할 수 없고, 제너레이터 안에서 값 있는 `climax expr`은 `LustSyntaxError`입니다.
+
+```lustscript
+position naturals() {
+    touch n = 1
+    thrust (hard) {
+        tease_out n
+        n harder
+    }
+}
+
+foreplay {
+    touch evens = naturals()
+        .seduce(one_night(x) -> x % 2 == 0)
+        .dress_up(one_night(x) -> x * 10)
+    moan("앞 3개:", evens.take(3))   // [20, 40, 60]
+} aftercare
+```
 
 ---
 
@@ -208,16 +244,32 @@ foreplay {
 
 ---
 
-## 5. 데코레이터: `@gag` / `@blindfold`
+## 5. 데코레이터: `@gag` / `@blindfold` / `@getter` / `@setter` & 사용자 정의 `@expr`
 
-데코레이터는 `position`, `crave position`, 또는 `role` 내부 메서드 선언 바로 앞에 붙입니다. 여러 개를 중첩할 수도 있으며, 지원하지 않는 데코레이터 이름은 `LustSyntaxError`가 발생합니다.
+데코레이터는 `position`, `crave position`, 또는 `role` 내부 메서드 선언 바로 앞에 붙입니다. 여러 개를 중첩할 수 있으며(아래에서 위로 적용), 내장 데코레이터 4종과 **임의의 함수/표현식 기반 사용자 정의 데코레이터**를 모두 지원합니다.
 
-| 데코레이터 | 동작 |
-| --- | --- |
-| `@gag` | 함수 실행 중 발생하는 모든 `moan()` 출력을 **강제 음소거**합니다. 내부에서 호출한 하위 함수, `crave` 비동기 작업, `partner` 스레드, `orgy` 워커에도 전파됩니다. (`whimper`, `whisper`는 차단되지 않음) |
-| `@blindfold` | 함수 밖으로 탈출하는 모든 `LustRuntimeError`를 가로채어 에러 위치와 원인을 숨긴 **`BlindfoldedError`**(`??? (blindfolded: ...)`)로 바꿉니다. |
+| 데코레이터 | 대상 | 동작 |
+| --- | --- | --- |
+| `@gag` | 함수·메서드 | 함수 실행 중 발생하는 모든 `moan()` 출력을 **강제 음소거**합니다. 내부에서 호출한 하위 함수, `crave` 비동기 작업, `partner` 스레드, `orgy` 워커에도 전파됩니다. (`whimper`, `whisper`는 차단되지 않음) |
+| `@blindfold` | 함수·메서드 | 함수 밖으로 탈출하는 모든 `LustRuntimeError`를 가로채어 에러 위치와 원인을 숨긴 **`BlindfoldedError`**(`??? (blindfolded: ...)`)로 바꿉니다. |
+| `@getter` / `@setter` | `role` 메서드 전용 | 속성 읽기/대입을 가로채는 프로퍼티 선언 ([OOP 가이드](04-oop.md#6-프로퍼티gettersetter와-프로토콜-훅) 참조; `role` 외부 사용 시 `LustSyntaxError`) |
+| `@my_dec` / `@factory(args)` | 함수·메서드 | 호출 가능한 표현식 `dec(fn)`으로 함수를 감싸 반환하는 사용자 정의 데코레이터 (`role` 메서드에서는 `self` 컨텍스트를 유지한 채 동작) |
 
 ```lustscript
+position double_result(fn) {
+    climax one_night(*args, **kw) -> fn(*args, **kw) * 2
+}
+
+position add_offset(n) {
+    climax one_night(fn) -> one_night(*args, **kw) -> fn(*args, **kw) + n
+}
+
+@add_offset(5)
+@double_result
+position calc(x) {
+    climax x + 1
+}
+
 @gag
 position silent_work() {
     moan("이 메시지는 재갈 때문에 출력되지 않습니다.")
@@ -234,6 +286,7 @@ position risky_task(x) {
 }
 
 foreplay {
+    moan("데코레이터 합산:", calc(3))     // ((3 + 1) * 2) + 5 = 13
     moan(silent_work())
 
     beg {
@@ -258,12 +311,13 @@ LustScript는 세 가지 조합의 예외 처리 블록을 지원합니다 (`pun
 | `beg { ... } soothe { ... }` | `try / finally` | 예외를 잡지 않고 전파하되, `soothe` 정리 블록은 반드시 실행 |
 | `beg { ... } punish (...) { ... } soothe { ... }` | `try / catch / finally` | 예외 복구 후에도 `soothe` 정리 블록을 항상 실행 |
 
-- `punish (ErrType as err)`에서는 25종 `LustRuntimeError` 계열 이름만 지정할 수 있으며(알 수 없는 이름은 `LustSyntaxError`), 전체 포착 `punish (err)`은 반드시 마지막 `punish` 절이어야 합니다.
-- `punish`의 `err` 변수에는 에러 메시지가 **문자열(`String`)** 형태로 바인딩됩니다(`punish` 블록 스코프 전용이며 `soothe`에서는 접근할 수 없습니다).
+- `punish (ErrType as err)`에서는 30종 내장 `LustRuntimeError` 계열 이름뿐 아니라 사용자 선언 `taboo` 예외와 모듈 예외(`punish (errs.DomainError as err)`)까지 지정할 수 있으며(알 수 없는 이름은 `LustSyntaxError`), 전체 포착 `punish (err)`은 반드시 마지막 `punish` 절이어야 합니다.
+- `punish`의 `err` 변수에는 구조화 에러 객체(**`Error`**)가 바인딩됩니다(`err.kind`, `err.message`, `err.line`, `err.file`, `err.trace`, `err.trace_text`, `err.cause` 제공). 기존 문자열 결합(`"prefix:" + err`)과 문자열 메서드(`err.hides(...)`)도 하위 호환됩니다.
+- **커스텀 예외 선언 (`taboo`)**: `taboo ValidationError` 또는 `taboo AuthError sub ValidationError`처럼 커스텀 예외 계층을 정의하고 `spank AuthError("토큰 만료"[, cause_err])`로 발생시킬 수 있습니다(`err fits AuthError` 판별 지원).
 - `soothe { ... }` 블록은 정상 완료, 예외 포착/미포착 전파, 조기 `climax`, 반복문의 `safeword`/`deeper` 등 **어떤 경로로 `beg`/`punish`를 빠져나가더라도 항상 실행**됩니다.
   - `beg` 또는 `punish` 안에서 `climax expr`을 실행하면 반환식 `expr`을 먼저 평가한 뒤 `soothe`를 실행하고 함수를 반환합니다.
-  - 예외 삼킴이나 반환값 가로채기를 방지하기 위해, `soothe { ... }` 내부에서 **바깥 함수·반복문으로 직접 탈출하는 `climax`, `safeword`, `deeper`는 파싱 단계에서 `LustSyntaxError`로 금지**됩니다. (단, `soothe` 내부에 선언한 자체 반복문의 `safeword`/`deeper`나 내부 `position`/`one_night`의 `climax`는 정상 허용됩니다.)
-- `spank 표현식`: 사용자가 직접 **`SpankError`** 예외를 던집니다.
+  - 예외 삼킴이나 반환값 가로채기를 방지하기 위해, `soothe { ... }` 내부에서 **바깥 함수·반복문으로 직접 탈출하는 `climax`, `safeword`, `deeper` 및 `tease_out`은 파싱 단계에서 `LustSyntaxError`로 금지**됩니다. (단, `soothe` 내부에 선언한 자체 반복문의 `safeword`/`deeper`나 내부 `position`/`one_night`의 `climax`는 정상 허용됩니다.)
+- `spank 표현식`: 문자열/값을 전달하면 **`SpankError`**를, `taboo` 에러 객체를 전달하면 해당 커스텀 예외를 던집니다. `punish` 블록 내부에서 표현식 없이 단독 `spank`를 쓰면 원본 예외 타입과 스택 트레이스를 보존한 채 재발생합니다.
 
 ```lustscript
 position divide(a, b) {
@@ -295,6 +349,46 @@ foreplay {
 
     touch lock = cuffs()
     moan("결과:", safe_work(lock))
+} aftercare
+```
+
+---
+
+## 7. 자동 자원 관리(`embrace`)와 단언문(`swear`)
+
+### 스코프 기반 자원 자동 해제: `embrace`
+`embrace 표현식 [as 별칭] { ... }`은 Python의 `with` 문과 같이, 블록을 정상 완료·조기 `climax`·예외 발생 등 어떤 경로로 벗어나더라도 자원을 자동으로 정리합니다.
+
+| 지원 대상 | 진입 시 동작 | 종료 시 자동 정리 |
+| --- | --- | --- |
+| `cuffs()` 뮤텍스 | `tie_up()` 자동 획득 | `untie()` 자동 해제 |
+| `stretch()` 가상 힙 포인터 | 포인터 바인딩 | `drain()` 자동 해제 (미해제 상태일 때) |
+| `Flow` 제너레이터 | `Flow` 바인딩 | `close()` 호출 (`soothe` 정리 실행) |
+| `Pipe` 채널 | `Pipe` 바인딩 | `close()` 자동 닫기 |
+| `Server` (`tryst.serve`) | 필요 시 자동 시작 | `stop()` 자동 종료 |
+| 커스텀 `role` 인스턴스 | `enter_embrace()` 있으면 호출(반환값을 `as`에 바인딩) | `leave_embrace()` 호출 (필수) |
+
+```lustscript
+foreplay {
+    touch lock = cuffs()
+    embrace lock {
+        moan("뮤텍스 보호 구간 안전 실행")
+    }
+
+    embrace pipe(4) as ch {
+        ch.send("velvet")
+        moan("수신:", ch.recv())
+    } // 블록 종료 시 ch.close() 자동 호출
+} aftercare
+```
+
+### 단언문: `swear(cond, msg=dry)`
+조건 `cond`가 거짓(Falsy)이면 즉시 **`SwearError`**를 발생시킵니다. 내장 테스트 표준 모듈 [`std/trial`](06-modules-and-stdlib.md#9-표준-모듈-stdtrial-테스트-단언-헬퍼) 및 CLI `--test` 러너와 함께 사용할 수 있습니다.
+
+```lustscript
+foreplay {
+    touch score = 95
+    swear(score >= 80, "점수가 80 미만입니다")
 } aftercare
 ```
 

@@ -1,12 +1,16 @@
 # 07. 에러 · 경고 사전 & CLI/REPL 가이드
 
-LustScript의 27종 커스텀 예외 계층(`LustError` · `LustSyntaxError` + `LustRuntimeError` 계열 25종), 2종 런타임 경고, CLI 옵션과 대화형 REPL 사용법, 그리고 초보자가 자주 겪는 실수(Gotchas)를 정리했습니다.
+LustScript의 32종 커스텀 예외 계층(`LustError` · `LustSyntaxError` + `LustRuntimeError` 계열 30종), 사용자 정의 예외(`taboo`), 구조화 에러 객체와 호출 스택 트레이스, 2종 런타임 경고, CLI 옵션(`--test` 내장 테스트 러너 포함)과 대화형 REPL 사용법, 그리고 초보자가 자주 겪는 실수(Gotchas)를 정리했습니다.
 
 ---
 
 ## 1. 커스텀 예외 계층도
 
-`beg { ... } punish (err) { ... }`는 **`LustRuntimeError`와 그 모든 하위 예외**를 포착하며, `punish (TooDeepError, HardLimitError as err) { ... }`처럼 특정 예외 타입만 골라 다중 분기할 수도 있습니다. (`LustSyntaxError`는 실행 전 파싱 단계에서 발생합니다.)
+`beg { ... } punish (err) { ... }`는 **`LustRuntimeError`와 그 모든 하위 예외(사용자 정의 `taboo` 포함)**를 포착하며, `punish (TooDeepError, HardLimitError as err) { ... }` 또는 모듈 예외 `punish (errs.DomainError as err) { ... }`처럼 특정 예외 타입만 골라 다중 분기할 수도 있습니다.
+
+- **구조화 에러 객체 (`Error`)**: `punish`와 `.on_ruin()`으로 전달되는 `err`는 `err.kind`(예외명), `err.message`(순수 메시지), `err.line`, `err.file`, `err.trace`(`[{"name", "file", "line"}, ...]`), `err.trace_text`, `err.cause` 속성을 제공하며, 기존 문자열 결합(`"prefix:" + err`)과 문자열 메서드(`err.hides(...)`)도 하위 호환됩니다.
+- **호출 스택 트레이스**: 미포착 런타임 예외가 최상위로 전파되면 파일명·함수명·줄 번호를 담은 호출 스택이 자동 출력됩니다(`@blindfold` 함수는 위치와 스택을 은폐).
+- **커스텀 예외 선언 (`taboo`) 및 재발생**: `taboo MyErr [sub ParentErr]`로 커스텀 예외 계층을 선언하고 `spank MyErr("msg"[, cause])`로 발생시키며, `punish` 블록 내 단독 `spank` 또는 `spank err`로 원본 타입과 스택을 보존한 채 재발생할 수 있습니다.
 
 ```text
 LustError
@@ -14,28 +18,33 @@ LustError
 └── LustRuntimeError             # 일반 런타임 오류 (beg ... punish 포착 대상)
     ├── LustNameError            # 미정의 변수·함수·모듈 멤버
     ├── LustTypeError            # 타입·인자 개수 불일치
-    │   └── TabooKeyError        # 딕셔너리 금기 키 타입 (리스트/딕셔너리 등)
+    │   └── TabooKeyError        # 딕셔너리·Set 금기 키/원소 타입 (리스트/딕셔너리/NaN 등)
     ├── TooDeepError             # 리스트·문자열 인덱스 범위 초과
-    ├── OverstimulatedError      # 함수·재귀·비동기 체이닝 호출 깊이 150회 초과
-    ├── RangeLimitError          # 범위 표현식(edging/all_the_way) 100,000개 초과
-    ├── DryCollectionError       # 빈 리스트에서 hold_back() / bottom() / peak() / pick() 호출
+    ├── OverstimulatedError      # 함수·재귀·비동기 체이닝 호출 깊이 한도 초과 (기본 150회)
+    ├── RangeLimitError          # 범위 표현식·Flow.collect() 크기 상한 초과 (기본 100,000개)
+    ├── DryCollectionError       # 빈 컬렉션/소진된 Flow 연산 오류
     │   └── DryPullOutError      # 빈 리스트에서 pull_out() 호출
-    ├── HardLimitError           # 딕셔너리에 존재하지 않는 키 접근/해제/증감
+    ├── HardLimitError           # 딕셔너리 미존재 키 접근 또는 Set.dismiss() 미존재 원소
     ├── ChastityViolationError   # chastity 상수 변경·재선언 시도
     │   └── CollarViolationError # collar 잠금 컬렉션 변경 또는 해제 실패
     ├── PrematureClimaxError     # 같은 블록 내 도달 불가 코드를 남기고 climax 실행
-    ├── IgnoredSafewordException # thrust 루프 100,000회 초과
+    ├── IgnoredSafewordException # thrust 루프 상한 초과 (기본 100,000회, --no-limits로 해제)
     ├── BarebackSegfault         # 잘못된 포인터, Use-After-Free, Double Free
     ├── RawRequiredError         # raw { ... } 바깥에서 leash/yank/stretch/drain 호출
-    ├── TangledBondageError      # cuffs 셀프 데드락·타임아웃·비정상 untie, partner/orgy finish() 타임아웃·자기대기
-    ├── SpankError               # 사용자가 spank 키워드로 직접 발생시킨 예외
-    ├── BoundaryViolationError   # locked / intimate 접근 제어 위반
+    ├── TangledBondageError      # cuffs 데드락·타임아웃, partner/orgy/pipe/promise/race 타임아웃·자기대기
+    ├── SpankError               # 사용자가 spank 키워드 또는 기본 taboo로 발생시킨 예외
+    ├── BoundaryViolationError   # 클래스 locked/intimate 또는 모듈 locked 비공개 심볼 접근 위반
     ├── ContractBreachError      # contract 필수 메서드 미구현·비공개·시그니처/crave 불일치
     ├── DisobedienceError        # 상위 dom에 없는(또는 locked) 메서드에 obey 선언
-    ├── RuinedPromiseError       # crave 비동기 작업 또는 체이닝 중 치명적 실패
+    ├── RuinedPromiseError       # crave 비동기 작업 실패 또는 취소된 Promise 대기
     ├── ModuleInviteError        # 모듈 파일 미발견, 읽기 실패, 식별자 바인딩 불가
     │   └── CircularInviteError  # 순환 모듈 invite 감지
-    └── BlindfoldedError         # @blindfold 함수에서 탈출한 예외 (위치·원인 은폐)
+    ├── BlindfoldedError         # @blindfold 함수에서 탈출한 예외 (위치·원인·스택 은폐)
+    ├── VaultError               # std/vault 파일·디렉터리 I/O 오류
+    ├── PillowtalkError          # std/pillowtalk JSON 인코딩/디코딩 오류
+    ├── FetishError              # std/fetish 정규표현식 패턴·플래그 오류
+    ├── TrystError               # std/tryst HTTP 클라이언트/서버·URL 오류
+    └── SwearError               # swear() 또는 std/trial 단언(assertion) 실패
 ```
 
 ---
@@ -56,28 +65,36 @@ LustError
 ### CLI 실행 옵션
 
 ```bash
-python LustScript.py                      # 대화형 REPL 시작 (기본 동작)
-python LustScript.py script.ah            # .ah 파일 실행 (예: demo.ah)
-python LustScript.py -c "moan(1 + 2)"     # 한 줄 코드 즉시 실행 (--eval)
-python LustScript.py -                    # 표준 입력(stdin)에서 코드 실행
-python LustScript.py -i script.ah         # 실행 후 상태를 유지한 채 REPL 진입 (--inspect)
-python LustScript.py --check script.ah    # 실행 없이 문법(렉싱·파싱)만 검사
-python LustScript.py -q script.ah         # whisper() 디버그 출력 비활성화 (--quiet)
-python LustScript.py --repl               # 대화형 REPL 명시 시작
-python LustScript.py -V                   # 버전 정보 출력 (--version)
-python LustScript.py -h                   # 도움말 출력 (--help)
+python LustScript.py                         # 대화형 REPL 시작 (기본 동작)
+python LustScript.py script.ah [arg1 arg2]   # .ah 파일 실행 및 CLI 인자(chamber.args()) 전달
+python LustScript.py -c "moan(1 + 2)"        # 한 줄 코드 즉시 실행 (--eval)
+python LustScript.py -                       # 표준 입력(stdin)에서 코드 실행
+python LustScript.py -i script.ah            # 실행 후 상태를 유지한 채 REPL 진입 (--inspect)
+python LustScript.py --check script.ah       # 실행 없이 문법(렉싱·파싱)만 검사
+python LustScript.py --test [paths...]       # test_*.ah / *_test.ah 테스트 자동 탐색·실행
+python LustScript.py -q script.ah            # whisper() 디버그 출력 비활성화 (--quiet)
+python LustScript.py --no-limits heavy.ah    # thrust/range 무제한, 호출 깊이 1000으로 완화
+python LustScript.py --max-thrust 0 loop.ah  # thrust 상한만 개별 조정 (--max-depth, --max-range 지원)
+python LustScript.py --repl                  # 대화형 REPL 명시 시작
+python LustScript.py -V                      # 버전 정보 출력 (--version)
+python LustScript.py -h                      # 도움말 출력 (--help)
 ```
 
 | 옵션 | 설명 |
 | --- | --- |
-| `file` | 실행할 `.ah` 소스 파일 경로 (`-` 지정 시 `stdin`에서 코드 실행, 생략 시 REPL 시작) |
+| `file [script_args...]` | 실행할 `.ah` 소스 파일 경로 및 스크립트 CLI 인자 (`-` 지정 시 `stdin`, 생략 시 REPL 시작) |
 | `-h`, `--help` | CLI 사용법·옵션·실행 예시 도움말 출력 후 종료 |
-| `-V`, `--version` | 버전 정보(`LustScript v2.3.0 (Full-Immersion Edition)`) 출력 후 종료 |
-| `-c CODE`, `--eval CODE` | 파일 없이 문자열로 전달된 코드를 즉시 실행 |
+| `-V`, `--version` | 버전 정보(`LustScript v2.4.0 (Full-Immersion Edition)`) 출력 후 종료 |
+| `-c CODE`, `--eval CODE` | 파일 없이 문자열로 전달된 코드를 즉시 실행 (`-- arg1 ...`로 인자 전달 가능) |
 | `-i`, `--inspect` | 파일 또는 `-c` 코드 실행이 끝난 뒤 변수·함수·`role` 상태를 유지한 채 REPL 진입 (초기 실행 중 런타임 오류가 나도 REPL 진입) |
 | `--check` | 코드를 실행하지 않고 렉싱·파싱만 수행해 문법 오류 검사 (정상 `0`, 오류 `1`) |
+| `--test [paths...]` | 지정한 파일·디렉터리(생략 시 현재 폴더)에서 `test_*.ah` / `*_test.ah` 파일을 재귀 탐색해 실행하고, 파일 내 `position test_*()` 함수를 자동 실행하여 통과/실패 요약 출력 (전부 통과 `0`, 실패 시 `1`) |
 | `-q`, `--quiet` | `whisper()` 디버그 로그 비활성화 |
 | `--repl` | 대화형 REPL 모드 명시 시작 (파일/`-c`와 동시 지정 불가, 실행 후 진입은 `-i` 사용) |
+| `--max-thrust N` | `thrust` 루프 최대 반복 횟수 지정 (기본 `100000`, `0`은 무제한) |
+| `--max-depth N` | 함수/재귀 최대 호출 깊이 지정 (기본 `150`, `1`~`10000`) |
+| `--max-range N` | 범위 리스트·`Flow.collect()` 최대 크기 지정 (기본 `100000`, `0`은 무제한) |
+| `--no-limits` | `--max-thrust 0`, `--max-range 0`, `--max-depth 1000`을 한 번에 적용 |
 
 ### 대화형 REPL (기본 실행 / `--repl` / `-i`)
 - 파일 경로 없이 `python LustScript.py`(또는 전역 설치 CLI `lustscript` / `ah`)만 실행하면 바로 대화형 REPL로 진입합니다(`--repl` 옵션으로 명시할 수도 있습니다).
@@ -123,7 +140,7 @@ ah> exit
 8. **`thrust` 루프에서 카운터 증가를 빼먹음**
    - 100,000회 도달 시 `IgnoredSafewordException`으로 자동 강제 종료됩니다. 종료 조건이나 `i harder` / `safeword`를 확인하세요.
 9. **예약어를 변수 이름으로 사용함**
-   - `raw`, `role`, `sub`, `dom`, `hard`, `soft`, `dry`, `in`, `as`, `from`, `fits`, `fantasy`, `scene`, `freeuse`, `position`, `soothe` 등 51개 예약 키워드는 변수명으로 쓸 수 없습니다(`LustSyntaxError`). `raw_text`, `user_role`처럼 구분된 이름을 사용하세요.
+   - `raw`, `role`, `sub`, `dom`, `hard`, `soft`, `dry`, `in`, `as`, `from`, `fits`, `fantasy`, `scene`, `freeuse`, `position`, `soothe`, `taboo`, `tease_out`, `vow`, `embrace` 등 55개 예약 키워드는 변수명으로 쓸 수 없습니다(`LustSyntaxError`). `raw_text`, `user_role`처럼 구분된 이름을 사용하세요.
 
 ---
 

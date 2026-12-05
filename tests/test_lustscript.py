@@ -1,4 +1,4 @@
-"""LustScript (.ah) v2.3 표준 라이브러리(unittest) 기반 종합 회귀 테스트 스위트."""
+"""LustScript (.ah) v2.4 표준 라이브러리(unittest) 기반 종합 회귀 테스트 스위트."""
 
 from __future__ import annotations
 

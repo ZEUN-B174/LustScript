@@ -33,8 +33,10 @@ jobs:
         run: python -m unittest discover -s tests -v
 
       - name: Run bundled examples and default REPL
+        shell: bash
         run: |
-          python -c "import subprocess, sys; r = subprocess.run([sys.executable, 'LustScript.py', '-V'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0 and 'v2.3.0' in r.stdout, r.stderr"
+          set -euo pipefail
+          python -c "import subprocess, sys, LustScript as ls; r = subprocess.run([sys.executable, 'LustScript.py', '-V'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0 and ls.LUSTSCRIPT_VERSION in r.stdout, (r.stdout, r.stderr)"
           python -c "import subprocess, sys; r = subprocess.run([sys.executable, 'LustScript.py', '--check', 'demo.ah'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0, r.stderr"
           python -c "import subprocess, sys; r = subprocess.run([sys.executable, 'LustScript.py', '-c', 'moan(40 + 2)'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0 and r.stdout.strip() == '42', r.stderr"
           python -c "import subprocess, sys; r = subprocess.run([sys.executable, 'LustScript.py', 'demo.ah'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0, r.stderr"
@@ -65,7 +67,9 @@ jobs:
       - name: Syntax-check all JavaScript sources
         run: |
           node --check lustscript-vscode/languageData.js
+          node --check lustscript-vscode/parser.js
           node --check lustscript-vscode/analyzer.js
+          node --check lustscript-vscode/runner.js
           node --check lustscript-vscode/extension.js
           node --check web/src/playground/monaco-lustscript.js
           node --check web/src/playground/app.js

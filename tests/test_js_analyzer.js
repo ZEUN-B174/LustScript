@@ -455,7 +455,7 @@ if (fs.existsSync(bundlePath)) {
   const browserLang = sandbox.window.LustScriptLang;
   assert.ok(browserLang && browserLang.ERROR_TYPES, 'Browser bundle must expose ERROR_TYPES');
   assert.ok(typeof browserLang.parseLustScript === 'function', 'Browser bundle must expose parseLustScript');
-  assert.strictEqual(Object.keys(browserLang.ERROR_TYPES).length, 30);
+  assert.strictEqual(Object.keys(browserLang.ERROR_TYPES).length, 32);
   const bInfo = browserLang.analyzeDocument(sampleDoc);
   const bCtx = browserLang.getCallContext(sampleDoc, bInfo, pingCallIdx);
   assert.strictEqual(bCtx.calleeName, 'ping');

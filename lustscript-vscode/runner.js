@@ -115,23 +115,7 @@ function resolveExecutableRuntime(options = {}) {
 
   const binNames = platform === 'win32' ? ['lustscript.exe', 'ah.exe'] : ['lustscript', 'ah'];
 
-  // 1. Local built binary in workspace `dist/`
-  for (const ws of workspaceFolders) {
-    for (const bin of binNames) {
-      const distCandidate = path.join(ws, 'dist', bin);
-      if (isFile(distCandidate)) {
-        return {
-          ok: true,
-          mode: 'executable',
-          executable: distCandidate,
-          argsPrefix: [],
-          source: 'workspace-dist',
-        };
-      }
-    }
-  }
-
-  // 2. PATH lookup
+  // 1. PATH lookup (matches what the user runs directly in terminal)
   const onPath = findOnPath(['lustscript', 'ah'], env.PATH || env.Path, platform);
   if (onPath) {
     return {
@@ -143,7 +127,7 @@ function resolveExecutableRuntime(options = {}) {
     };
   }
 
-  // 3. Default global install directories (install.ps1 / install.sh)
+  // 2. Default global install directories (install.ps1 / install.sh)
   const defaultDirs = [];
   if (platform === 'win32') {
     const localAppData = env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
@@ -161,6 +145,22 @@ function resolveExecutableRuntime(options = {}) {
           executable: full,
           argsPrefix: [],
           source: 'default-install',
+        };
+      }
+    }
+  }
+
+  // 3. Last-resort fallback: locally built binary in workspace `dist/`
+  for (const ws of workspaceFolders) {
+    for (const bin of binNames) {
+      const distCandidate = path.join(ws, 'dist', bin);
+      if (isFile(distCandidate)) {
+        return {
+          ok: true,
+          mode: 'executable',
+          executable: distCandidate,
+          argsPrefix: [],
+          source: 'workspace-dist',
         };
       }
     }
@@ -291,9 +291,16 @@ function resolvePythonRuntime(options = {}) {
     };
   }
 
-  // Auto-detect Python binary
-  const pyCandidates = platform === 'win32' ? ['python', 'python3', 'py'] : ['python3', 'python'];
-  const pyBin = findOnPath(pyCandidates, env.PATH || env.Path, platform);
+  // Auto-detect Python binary (prefer real python/python3 on PATH over Windows py launcher)
+  const pathVal = env.PATH || env.Path;
+  let pyBin = null;
+  if (platform === 'win32') {
+    pyBin =
+      findOnPath(['python', 'python3'], pathVal, platform) ||
+      findOnPath(['py'], pathVal, platform);
+  } else {
+    pyBin = findOnPath(['python3', 'python'], pathVal, platform);
+  }
   if (!pyBin) {
     return {
       ok: false,

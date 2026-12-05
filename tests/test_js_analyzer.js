@@ -326,6 +326,42 @@ for (const ahFile of ['hello.ah', 'hello_world.ah', 'demo.ah', 'velvet_trial.ah'
       workspaceFolders: [tmpDir],
     });
     assert.strictEqual(missingExe.ok, false);
+
+    // PATH executable must take precedence over stale workspace dist/ binary
+    const pathBinDir = path.join(tmpDir, 'global-bin');
+    const wsDistDir = path.join(tmpDir, 'ws', 'dist');
+    fs.mkdirSync(pathBinDir, { recursive: true });
+    fs.mkdirSync(wsDistDir, { recursive: true });
+    const binFileName = process.platform === 'win32' ? 'lustscript.exe' : 'lustscript';
+    const globalBin = path.join(pathBinDir, binFileName);
+    const staleDistBin = path.join(wsDistDir, binFileName);
+    fs.writeFileSync(globalBin, 'global', 'utf8');
+    fs.writeFileSync(staleDistBin, 'stale', 'utf8');
+    const pathPreferred = runner.resolveExecutableRuntime({
+      workspaceFolders: [path.join(tmpDir, 'ws')],
+      env: { PATH: pathBinDir },
+    });
+    assert.strictEqual(pathPreferred.ok, true);
+    assert.strictEqual(pathPreferred.source, 'path');
+    assert.strictEqual(pathPreferred.executable, globalBin);
+
+    // Real python.exe in later PATH entry must take precedence over py.exe in earlier entry
+    if (process.platform === 'win32') {
+      const winDir = path.join(tmpDir, 'win');
+      const pyDir = path.join(tmpDir, 'py313');
+      fs.mkdirSync(winDir, { recursive: true });
+      fs.mkdirSync(pyDir, { recursive: true });
+      fs.writeFileSync(path.join(winDir, 'py.exe'), 'stub', 'utf8');
+      fs.writeFileSync(path.join(pyDir, 'python.exe'), 'stub', 'utf8');
+      const pyPref = runner.resolvePythonRuntime({
+        interpreterPath: path.join(REPO_ROOT, 'LustScript.py'),
+        workspaceFolders: [REPO_ROOT],
+        env: { PATH: `${winDir};${pyDir}` },
+      });
+      assert.strictEqual(pyPref.ok, true);
+      assert.strictEqual(pyPref.executable, path.join(pyDir, 'python.exe'));
+      assert.strictEqual(pyPref.argsPrefix.length, 1);
+    }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

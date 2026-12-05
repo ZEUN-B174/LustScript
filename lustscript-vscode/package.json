@@ -1,15 +1,19 @@
 {
   "name": "lustscript-lang",
   "displayName": "LustScript (.ah) Language Support",
-  "description": "Full language support for LustScript (.ah) v2.3: syntax highlighting, IntelliSense autocomplete, hover docs, signature help, live diagnostics with Quick Fix, Go to Definition, Outline, snippets, icon, and Velvet Manor dark theme.",
-  "version": "1.5.0",
+  "description": "Full language support for LustScript (.ah) v2.3: syntax highlighting, IntelliSense autocomplete, hover docs, signature help, strict parser-backed diagnostics with Quick Fix, one-click exe/Python file runner, Go to Definition, Outline, snippets, icon, and Velvet Manor dark theme.",
+  "version": "1.6.0",
   "publisher": "lustscript",
   "license": "MIT",
   "engines": {
     "vscode": "^1.70.0"
   },
   "activationEvents": [
-    "onLanguage:lustscript"
+    "onLanguage:lustscript",
+    "onCommand:lustscript.runFile",
+    "onCommand:lustscript.runFileExecutable",
+    "onCommand:lustscript.runFilePython",
+    "onCommand:lustscript.checkFile"
   ],
   "main": "./extension.js",
   "categories": [
@@ -57,6 +61,98 @@
         "path": "./themes/velvet-manor-color-theme.json"
       }
     ],
+    "commands": [
+      {
+        "command": "lustscript.runFile",
+        "title": "LustScript: 파일 실행",
+        "icon": "$(play)"
+      },
+      {
+        "command": "lustscript.runFileExecutable",
+        "title": "LustScript: 파일 실행 (exe / lustscript)",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "lustscript.runFilePython",
+        "title": "LustScript: 파일 실행 (Python / LustScript.py)",
+        "icon": "$(play-circle)"
+      },
+      {
+        "command": "lustscript.checkFile",
+        "title": "LustScript: 문법 검사 (--check)",
+        "icon": "$(check)"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "lustscript.runFileExecutable",
+          "when": "resourceExtname == .ah",
+          "group": "lustscript@1"
+        },
+        {
+          "command": "lustscript.runFilePython",
+          "when": "resourceExtname == .ah",
+          "group": "lustscript@2"
+        },
+        {
+          "command": "lustscript.checkFile",
+          "when": "resourceExtname == .ah",
+          "group": "lustscript@3"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "lustscript.runFileExecutable",
+          "when": "editorLangId == lustscript",
+          "group": "lustscript@1"
+        },
+        {
+          "command": "lustscript.runFilePython",
+          "when": "editorLangId == lustscript",
+          "group": "lustscript@2"
+        },
+        {
+          "command": "lustscript.checkFile",
+          "when": "editorLangId == lustscript",
+          "group": "lustscript@3"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "lustscript.runFileExecutable",
+          "when": "resourceExtname == .ah",
+          "group": "lustscript@1"
+        },
+        {
+          "command": "lustscript.runFilePython",
+          "when": "resourceExtname == .ah",
+          "group": "lustscript@2"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "lustscript.runFile",
+          "when": "editorLangId == lustscript",
+          "group": "navigation@1"
+        },
+        {
+          "command": "lustscript.runFileExecutable",
+          "when": "editorLangId == lustscript",
+          "group": "lustscript@1"
+        },
+        {
+          "command": "lustscript.runFilePython",
+          "when": "editorLangId == lustscript",
+          "group": "lustscript@2"
+        },
+        {
+          "command": "lustscript.checkFile",
+          "when": "editorLangId == lustscript",
+          "group": "lustscript@3"
+        }
+      ]
+    },
     "configuration": {
       "title": "LustScript",
       "properties": {
@@ -64,6 +160,64 @@
           "type": "boolean",
           "default": true,
           "description": "Enable live static diagnostics and Quick Fixes for LustScript (.ah) files."
+        },
+        "lustscript.diagnostics.checkUndefined": {
+          "type": "boolean",
+          "default": true,
+          "description": "Report undeclared identifiers and assignments without 'touch' in LustScript (.ah) files."
+        },
+        "lustscript.runner.mode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "executable",
+            "python"
+          ],
+          "enumDescriptions": [
+            "자동 감지 (워크스페이스에 LustScript.py가 있으면 Python, 아니면 전역 lustscript/ah 실행 파일 우선)",
+            "전역 단일 실행 파일 (lustscript / ah)로 실행",
+            "Python + LustScript.py 인터프리터로 실행"
+          ],
+          "default": "auto",
+          "description": "Default runtime mode for 'LustScript: 파일 실행' (Play button / Command Palette)."
+        },
+        "lustscript.runner.executablePath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path to the standalone 'lustscript' or 'ah' executable. Leave empty to auto-detect from PATH or default install directories."
+        },
+        "lustscript.runner.pythonPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path or command for Python (e.g. 'python', 'python3', or full path). Leave empty for auto-detection."
+        },
+        "lustscript.runner.interpreterPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path to 'LustScript.py' (supports ${workspaceFolder}). Leave empty to search automatically near the file or workspace."
+        },
+        "lustscript.runner.quiet": {
+          "type": "boolean",
+          "default": false,
+          "description": "Pass -q (--quiet) to suppress whisper() debug logs when running .ah files."
+        },
+        "lustscript.runner.saveBeforeRun": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically save dirty .ah files before executing or checking syntax."
+        },
+        "lustscript.runner.clearTerminal": {
+          "type": "boolean",
+          "default": false,
+          "description": "Clear the LustScript integrated terminal before each run."
+        },
+        "lustscript.runner.extraArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Additional CLI flags passed before the .ah file path when running (e.g. [\"-i\"] to enter REPL after execution)."
         }
       }
     }

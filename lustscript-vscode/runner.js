@@ -1,0 +1,447 @@
+'use strict';
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+function isFile(filePath) {
+  if (!filePath) return false;
+  try {
+    return fs.statSync(filePath).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function expandWorkspaceVar(rawPath, workspaceFolders) {
+  if (!rawPath || typeof rawPath !== 'string') return '';
+  let resolved = rawPath.trim();
+  if (!resolved) return '';
+  if (resolved.startsWith('~')) {
+    resolved = path.join(os.homedir(), resolved.slice(1));
+  }
+  if (workspaceFolders && workspaceFolders.length > 0 && resolved.includes('${workspaceFolder}')) {
+    resolved = resolved.replace(/\$\{workspaceFolder\}/g, workspaceFolders[0]);
+  }
+  return resolved;
+}
+
+function isWindowsAppsStub(filePath) {
+  return /[/\\]Microsoft[/\\]WindowsApps[/\\]/i.test(filePath);
+}
+
+/**
+ * Searches PATH for one of the candidate binary names.
+ * On Windows, prefers real executables over Microsoft\WindowsApps stubs.
+ */
+function findOnPath(candidates, envPath, platform = process.platform) {
+  const pathStr = envPath !== undefined ? envPath : process.env.PATH || process.env.Path || '';
+  if (!pathStr) return null;
+  const sep = platform === 'win32' ? ';' : ':';
+  const dirs = pathStr.split(sep).filter(Boolean);
+  const exts = platform === 'win32' ? ['.exe', '.cmd', '.bat', ''] : [''];
+
+  let fallbackStub = null;
+
+  for (const rawDir of dirs) {
+    const dir = rawDir.trim().replace(/^"(.*)"$/, '$1');
+    if (!dir) continue;
+    for (const name of candidates) {
+      const hasExt = path.extname(name) !== '';
+      const tryExts = hasExt ? [''] : exts;
+      for (const ext of tryExts) {
+        const full = path.join(dir, name + ext);
+        if (!isFile(full)) continue;
+        if (platform === 'win32' && isWindowsAppsStub(full)) {
+          if (!fallbackStub) fallbackStub = full;
+          continue;
+        }
+        return full;
+      }
+    }
+  }
+
+  return fallbackStub;
+}
+
+/**
+ * Resolves the standalone `lustscript` / `ah` executable.
+ */
+function resolveExecutableRuntime(options = {}) {
+  const platform = options.platform || process.platform;
+  const workspaceFolders = options.workspaceFolders || [];
+  const env = options.env || process.env;
+  const configured = expandWorkspaceVar(options.executablePath || '', workspaceFolders);
+
+  if (configured) {
+    if (path.isAbsolute(configured) || configured.includes('/') || configured.includes('\\')) {
+      const abs =
+        !path.isAbsolute(configured) && workspaceFolders.length > 0
+          ? path.resolve(workspaceFolders[0], configured)
+          : configured;
+      if (isFile(abs)) {
+        return {
+          ok: true,
+          mode: 'executable',
+          executable: abs,
+          argsPrefix: [],
+          source: 'setting',
+        };
+      }
+      return {
+        ok: false,
+        mode: 'executable',
+        missing: 'executable',
+        reason: `설정한 실행 파일을 찾을 수 없습니다: ${abs}`,
+      };
+    }
+    const foundConfigured = findOnPath([configured], env.PATH || env.Path, platform);
+    if (foundConfigured) {
+      return {
+        ok: true,
+        mode: 'executable',
+        executable: foundConfigured,
+        argsPrefix: [],
+        source: 'setting',
+      };
+    }
+    return {
+      ok: false,
+      mode: 'executable',
+      missing: 'executable',
+      reason: `PATH에서 설정한 실행 파일 '${configured}'을(를) 찾을 수 없습니다.`,
+    };
+  }
+
+  const binNames = platform === 'win32' ? ['lustscript.exe', 'ah.exe'] : ['lustscript', 'ah'];
+
+  // 1. Local built binary in workspace `dist/`
+  for (const ws of workspaceFolders) {
+    for (const bin of binNames) {
+      const distCandidate = path.join(ws, 'dist', bin);
+      if (isFile(distCandidate)) {
+        return {
+          ok: true,
+          mode: 'executable',
+          executable: distCandidate,
+          argsPrefix: [],
+          source: 'workspace-dist',
+        };
+      }
+    }
+  }
+
+  // 2. PATH lookup
+  const onPath = findOnPath(['lustscript', 'ah'], env.PATH || env.Path, platform);
+  if (onPath) {
+    return {
+      ok: true,
+      mode: 'executable',
+      executable: onPath,
+      argsPrefix: [],
+      source: 'path',
+    };
+  }
+
+  // 3. Default global install directories (install.ps1 / install.sh)
+  const defaultDirs = [];
+  if (platform === 'win32') {
+    const localAppData = env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+    defaultDirs.push(path.join(localAppData, 'LustScript', 'bin'));
+  } else {
+    defaultDirs.push(path.join(os.homedir(), '.local', 'bin'), '/usr/local/bin', '/opt/homebrew/bin');
+  }
+  for (const dir of defaultDirs) {
+    for (const bin of binNames) {
+      const full = path.join(dir, bin);
+      if (isFile(full)) {
+        return {
+          ok: true,
+          mode: 'executable',
+          executable: full,
+          argsPrefix: [],
+          source: 'default-install',
+        };
+      }
+    }
+  }
+
+  return {
+    ok: false,
+    mode: 'executable',
+    missing: 'executable',
+    reason:
+      "설치된 'lustscript' / 'ah' 실행 파일을 찾지 못했습니다. install.ps1(또는 install.sh)로 설치하거나 설정 'lustscript.runner.executablePath'를 지정하세요.",
+  };
+}
+
+/**
+ * Searches for `LustScript.py` near the target file, in workspaces, or beside the extension.
+ */
+function findInterpreterScript(options = {}) {
+  const workspaceFolders = options.workspaceFolders || [];
+  const configured = expandWorkspaceVar(options.interpreterPath || '', workspaceFolders);
+
+  if (configured) {
+    const abs =
+      !path.isAbsolute(configured) && workspaceFolders.length > 0
+        ? path.resolve(workspaceFolders[0], configured)
+        : configured;
+    if (isFile(abs)) {
+      return { path: abs, source: 'setting' };
+    }
+    return { path: null, configuredPath: abs, source: 'setting-missing' };
+  }
+
+  // 1. Walk up from target .ah file directory (max 6 levels)
+  if (options.targetFile) {
+    let dir = path.dirname(path.resolve(options.targetFile));
+    for (let i = 0; i < 6; i++) {
+      const candidate = path.join(dir, 'LustScript.py');
+      if (isFile(candidate)) {
+        return { path: candidate, source: 'ancestor' };
+      }
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  }
+
+  // 2. Workspace folders
+  for (const ws of workspaceFolders) {
+    const candidate = path.join(ws, 'LustScript.py');
+    if (isFile(candidate)) {
+      return { path: candidate, source: 'workspace' };
+    }
+  }
+
+  // 3. Parent directory of the extension itself (when running directly from the repo)
+  if (options.extensionPath) {
+    const candidate = path.resolve(options.extensionPath, '..', 'LustScript.py');
+    if (isFile(candidate)) {
+      return { path: candidate, source: 'extension-parent' };
+    }
+  }
+
+  return { path: null, source: 'not-found' };
+}
+
+/**
+ * Resolves the Python executable + `LustScript.py` script runtime.
+ */
+function resolvePythonRuntime(options = {}) {
+  const platform = options.platform || process.platform;
+  const workspaceFolders = options.workspaceFolders || [];
+  const env = options.env || process.env;
+
+  const scriptInfo = findInterpreterScript(options);
+  if (!scriptInfo.path) {
+    const msg =
+      scriptInfo.source === 'setting-missing'
+        ? `설정한 LustScript.py 파일을 찾을 수 없습니다: ${scriptInfo.configuredPath}`
+        : "LustScript.py 인터프리터 파일을 찾지 못했습니다. 설정 'lustscript.runner.interpreterPath'에서 경로를 지정하세요.";
+    return {
+      ok: false,
+      mode: 'python',
+      missing: 'script',
+      reason: msg,
+    };
+  }
+
+  const configuredPy = expandWorkspaceVar(options.pythonPath || '', workspaceFolders);
+  if (configuredPy) {
+    if (path.isAbsolute(configuredPy) || configuredPy.includes('/') || configuredPy.includes('\\')) {
+      const abs =
+        !path.isAbsolute(configuredPy) && workspaceFolders.length > 0
+          ? path.resolve(workspaceFolders[0], configuredPy)
+          : configuredPy;
+      if (!isFile(abs)) {
+        return {
+          ok: false,
+          mode: 'python',
+          missing: 'python',
+          reason: `설정한 Python 실행 파일을 찾을 수 없습니다: ${abs}`,
+        };
+      }
+      return {
+        ok: true,
+        mode: 'python',
+        executable: abs,
+        argsPrefix: [scriptInfo.path],
+        scriptPath: scriptInfo.path,
+        source: scriptInfo.source,
+      };
+    }
+    const foundPy = findOnPath([configuredPy], env.PATH || env.Path, platform);
+    if (!foundPy) {
+      return {
+        ok: false,
+        mode: 'python',
+        missing: 'python',
+        reason: `PATH에서 설정한 Python '${configuredPy}'을(를) 찾을 수 없습니다.`,
+      };
+    }
+    return {
+      ok: true,
+      mode: 'python',
+      executable: foundPy,
+      argsPrefix: [scriptInfo.path],
+      scriptPath: scriptInfo.path,
+      source: scriptInfo.source,
+    };
+  }
+
+  // Auto-detect Python binary
+  const pyCandidates = platform === 'win32' ? ['python', 'python3', 'py'] : ['python3', 'python'];
+  const pyBin = findOnPath(pyCandidates, env.PATH || env.Path, platform);
+  if (!pyBin) {
+    return {
+      ok: false,
+      mode: 'python',
+      missing: 'python',
+      reason:
+        "시스템에서 Python 실행 파일(python / python3)을 찾지 못했습니다. Python을 설치하거나 설정 'lustscript.runner.pythonPath'를 지정하세요.",
+    };
+  }
+
+  const baseName = path.basename(pyBin).toLowerCase();
+  const pyExtra = baseName === 'py' || baseName === 'py.exe' ? ['-3'] : [];
+
+  return {
+    ok: true,
+    mode: 'python',
+    executable: pyBin,
+    argsPrefix: [...pyExtra, scriptInfo.path],
+    scriptPath: scriptInfo.path,
+    source: scriptInfo.source,
+  };
+}
+
+/**
+ * Resolves the requested runtime mode ('auto' | 'executable' | 'python').
+ */
+function resolveRuntime(requestedMode, options = {}) {
+  const mode = requestedMode || 'auto';
+  if (mode === 'executable') return resolveExecutableRuntime(options);
+  if (mode === 'python') return resolvePythonRuntime(options);
+
+  // Auto mode:
+  // 1. Respect explicit path configuration
+  if (options.interpreterPath && options.interpreterPath.trim()) {
+    const py = resolvePythonRuntime(options);
+    if (py.ok) return py;
+    const exe = resolveExecutableRuntime(options);
+    return exe.ok ? exe : py;
+  }
+  if (options.executablePath && options.executablePath.trim()) {
+    const exe = resolveExecutableRuntime(options);
+    if (exe.ok) return exe;
+    const py = resolvePythonRuntime(options);
+    return py.ok ? py : exe;
+  }
+
+  // 2. If a local LustScript.py sits in the workspace or file ancestor, prefer Python (repo workflow)
+  const scriptInfo = findInterpreterScript(options);
+  if (scriptInfo.path && (scriptInfo.source === 'ancestor' || scriptInfo.source === 'workspace')) {
+    const py = resolvePythonRuntime(options);
+    if (py.ok) return py;
+  }
+
+  // 3. Otherwise prefer installed standalone executable (`lustscript` / `ah`), falling back to Python
+  const exe = resolveExecutableRuntime(options);
+  if (exe.ok) return exe;
+
+  const py = resolvePythonRuntime(options);
+  if (py.ok) return py;
+
+  return {
+    ok: false,
+    mode: 'auto',
+    missing: 'both',
+    reason:
+      "LustScript 실행기(lustscript/ah 실행 파일 또는 Python + LustScript.py)를 찾지 못했습니다. 설정에서 경로를 지정하거나 실행 파일을 설치하세요.",
+  };
+}
+
+/**
+ * Builds the exact argv array `[executable, ...args]` for running or checking a `.ah` file.
+ */
+function buildRunCommandParts(resolved, filePath, runOptions = {}) {
+  const parts = [resolved.executable, ...(resolved.argsPrefix || [])];
+  if (runOptions.check) {
+    parts.push('--check');
+  } else if (runOptions.quiet) {
+    parts.push('-q');
+  }
+  if (Array.isArray(runOptions.extraArgs)) {
+    for (const arg of runOptions.extraArgs) {
+      if (typeof arg === 'string' && arg.length > 0) {
+        parts.push(arg);
+      }
+    }
+  }
+  parts.push(filePath);
+  return parts;
+}
+
+/**
+ * Detects the shell family for safe quoting in VS Code's integrated terminal.
+ */
+function detectShellKind(shellPath, platform = process.platform) {
+  const s = (shellPath || '').toLowerCase();
+  if (s.includes('powershell') || s.includes('pwsh')) return 'powershell';
+  if (s.includes('cmd.exe') || s === 'cmd') return 'cmd';
+  if (s.includes('bash') || s.includes('zsh') || s.includes('fish') || s.includes('sh') || s.includes('wsl')) {
+    return 'posix';
+  }
+  return platform === 'win32' ? 'powershell' : 'posix';
+}
+
+function quotePowerShell(arg) {
+  return `'${String(arg).replace(/'/g, "''")}'`;
+}
+
+function quoteCmd(arg) {
+  const s = String(arg);
+  if (!/[\s"&|<>^()%!]/.test(s) && s.length > 0) return s;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+function quotePosix(arg) {
+  return `'${String(arg).replace(/'/g, "'\\''")}'`;
+}
+
+/**
+ * Formats a shell-safe command line for sending to an integrated terminal.
+ */
+function formatTerminalCommand(commandParts, shellKind, options = {}) {
+  const segments = [];
+  if (shellKind === 'powershell') {
+    if (options.clear) segments.push('Clear-Host');
+    if (options.cwd) segments.push(`Set-Location -LiteralPath ${quotePowerShell(options.cwd)}`);
+    segments.push(`& ${commandParts.map(quotePowerShell).join(' ')}`);
+    return segments.join('; ');
+  }
+  if (shellKind === 'cmd') {
+    if (options.clear) segments.push('cls');
+    if (options.cwd) segments.push(`cd /d ${quoteCmd(options.cwd)}`);
+    segments.push(commandParts.map(quoteCmd).join(' '));
+    return segments.join(' && ');
+  }
+  // posix (bash / zsh / sh / git-bash)
+  if (options.clear) segments.push('clear');
+  if (options.cwd) segments.push(`cd ${quotePosix(options.cwd)}`);
+  segments.push(commandParts.map(quotePosix).join(' '));
+  return segments.join(' && ');
+}
+
+module.exports = {
+  findOnPath,
+  findInterpreterScript,
+  resolveExecutableRuntime,
+  resolvePythonRuntime,
+  resolveRuntime,
+  buildRunCommandParts,
+  detectShellKind,
+  formatTerminalCommand,
+};

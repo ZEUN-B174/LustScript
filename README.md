@@ -140,11 +140,12 @@ foreplay {
 
 ## VS Code 확장 (에디터 지원)
 
-저장소의 [`lustscript-vscode/`](lustscript-vscode/) 폴더에 **LustScript (`.ah`) 공식 VS Code 확장(`v1.5.0`)**이 포함되어 있습니다. 외부 패키지(`node_modules`) 없이 폴더 복사만으로 바로 동작합니다.
+저장소의 [`lustscript-vscode/`](lustscript-vscode/) 폴더에 **LustScript (`.ah`) 공식 VS Code 확장(`v1.6.0`)**이 포함되어 있습니다. 외부 패키지(`node_modules`) 없이 폴더 복사만으로 바로 동작합니다.
 
 - **문법 하이라이팅**: LustScript v2.3 예약어(51개), 내장 함수(12개), 전용 메서드, 데코레이터(`@gag`, `@blindfold`), 주석(`//`, `/* */`), 확장 숫자/유니코드 이스케이프 지원
+- **원클릭 파일 실행 (exe / Python) & 문법 검사**: 탐색기·에디터 우클릭 메뉴와 에디터 상단 재생(▶) 버튼으로 `lustscript`/`ah` 실행 파일 또는 `python LustScript.py` 기반 실행 및 `--check` 문법 검사 지원
 - **스마트 자동완성 · 호버 설명 · 인자 힌트**: 마우스 호버 시 한글 문서/시그니처 표시(`init`/`moan_as`/`master.init` 포함), 경량 타입 추론 및 `invite` 모듈 별칭 인식으로 `.` 뒤 정확한 메서드 추천, 괄호 입력 시 매개변수 및 자동 생성자 힌트 팝업
-- **실시간 진단 & Quick Fix**: 파이썬/JS 메서드(`.append()`, `.split()`, `len()` 등) 오용 감지 + 원클릭 자동 치환, `aftercare` 누락·`raw` 외부 호출·`climax` 뒤 도달 불가 코드·`chastity` 위반·`role` 내 미선언 `self.필드` 대입 사전 경고
+- **엄격한 실시간 파서 진단 & Quick Fix**: 내장 렉서/파서(`parser.js`)로 타 언어 문법(`if`/`else`/`for`/`while`/`def`/`let`/`const`/`return`/`true`/`false`/`None`/`&&`/`||`/`!`/`#` 주석 등), 미선언 변수/대입, 차단된 파이썬/JS 메서드(`.append()`, `.split()`, `len()`, `console.log()` 등), `aftercare` 누락·`raw` 외부 호출·`climax` 뒤 도달 불가 코드·`chastity`/`obey`/`contract` 위반을 실시간 감지하고 원클릭 치환 제공
 - **정의로 이동 (`F12`) & 아웃라인 (`Ctrl+Shift+O`)**: 파일 내 심볼 및 `invite` 로컬 `.ah` 모듈 탐색 지원
 - **코드 스니펫 & 전용 테마**: 25종 스니펫, **Velvet Manor Dark (LustScript)** 테마 및 `.ah` 보라색 하트 아이콘 제공
 

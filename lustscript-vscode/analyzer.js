@@ -2,11 +2,56 @@
 
 const {
   BUILTINS,
+  FITS_TYPES,
   METHODS_BY_TYPE,
   STDLIB,
   FORBIDDEN_METHODS,
   FORBIDDEN_BUILTINS,
 } = require('./languageData');
+const { parseLustScript } = require('./parser');
+
+const GLOBAL_BUILTIN_NAMES = new Set(
+  Object.keys(BUILTINS).filter((k) => k !== 'leash' && k !== 'yank')
+);
+const BUILTIN_FITS_TYPE_NAMES = new Set(Object.keys(FITS_TYPES));
+
+const FOREIGN_EXPR_MAP = {
+  true: { replacement: 'hard', message: "LustScript에는 'true'가 없습니다. 참 불리언은 'hard'를 사용하세요." },
+  True: { replacement: 'hard', message: "LustScript에는 'True'가 없습니다. 참 불리언은 'hard'를 사용하세요." },
+  false: { replacement: 'soft', message: "LustScript에는 'false'가 없습니다. 거짓 불리언은 'soft'를 사용하세요." },
+  False: { replacement: 'soft', message: "LustScript에는 'False'가 없습니다. 거짓 불리언은 'soft'를 사용하세요." },
+  null: { replacement: 'dry', message: "LustScript에는 'null'이 없습니다. 빈 값은 'dry'를 사용하세요." },
+  None: { replacement: 'dry', message: "LustScript에는 'None'이 없습니다. 빈 값은 'dry'를 사용하세요." },
+  nil: { replacement: 'dry', message: "LustScript에는 'nil'이 없습니다. 빈 값은 'dry'를 사용하세요." },
+  undefined: { replacement: 'dry', message: "LustScript에는 'undefined'가 없습니다. 빈 값은 'dry'를 사용하세요." },
+  return: { replacement: 'climax', message: "LustScript에는 'return'이 없습니다. 함수 반환은 'climax'를 사용하세요." },
+  break: { replacement: 'safeword', message: "LustScript에는 'break'가 없습니다. 반복 탈출은 'safeword'를 사용하세요." },
+  continue: { replacement: 'deeper', message: "LustScript에는 'continue'가 없습니다. 다음 반복은 'deeper'를 사용하세요." },
+  if: { replacement: 'tease', message: "LustScript에는 'if'가 없습니다. 조건문은 'tease'를 사용하세요." },
+  elif: { replacement: 'rough tease', message: "LustScript에는 'elif'가 없습니다. 'rough tease'를 사용하세요." },
+  elseif: { replacement: 'rough tease', message: "LustScript에는 'elseif'가 없습니다. 'rough tease'를 사용하세요." },
+  else: { replacement: 'rough', message: "LustScript에는 'else'가 없습니다. 'rough'를 사용하세요." },
+  while: { replacement: 'thrust', message: "LustScript에는 'while'이 없습니다. 조건 반복은 'thrust'를 사용하세요." },
+  for: { replacement: 'caress', message: "LustScript에는 'for'가 없습니다. 순회 반복은 'caress'를 사용하세요." },
+  def: { replacement: 'position', message: "LustScript에는 'def'가 없습니다. 함수 선언은 'position'을 사용하세요." },
+  function: { replacement: 'position', message: "LustScript에는 'function'이 없습니다. 함수 선언은 'position'을 사용하세요." },
+  let: { replacement: 'touch', message: "LustScript에는 'let'이 없습니다. 변수 선언은 'touch'를 사용하세요." },
+  var: { replacement: 'touch', message: "LustScript에는 'var'가 없습니다. 변수 선언은 'touch'를 사용하세요." },
+  const: { replacement: 'chastity', message: "LustScript에는 'const'가 없습니다. 상수 선언은 'chastity'를 사용하세요." },
+  class: { replacement: 'role', message: "LustScript에는 'class'가 없습니다. 클래스 선언은 'role' 또는 'dom role'을 사용하세요." },
+  interface: { replacement: 'contract', message: "LustScript에는 'interface'가 없습니다. 계약 선언은 'contract'를 사용하세요." },
+  try: { replacement: 'beg', message: "LustScript에는 'try'가 없습니다. 예외 처리는 'beg { ... } punish (err) { ... }'를 사용하세요." },
+  catch: { replacement: 'punish', message: "LustScript에는 'catch'가 없습니다. 예외 포착은 'punish'를 사용하세요." },
+  except: { replacement: 'punish', message: "LustScript에는 'except'가 없습니다. 예외 포착은 'punish'를 사용하세요." },
+  finally: { replacement: 'soothe', message: "LustScript에는 'finally'가 없습니다. 정리 블록은 'soothe'를 사용하세요." },
+  throw: { replacement: 'spank', message: "LustScript에는 'throw'가 없습니다. 예외 발생은 'spank'를 사용하세요." },
+  raise: { replacement: 'spank', message: "LustScript에는 'raise'가 없습니다. 예외 발생은 'spank'를 사용하세요." },
+  switch: { replacement: 'fantasy', message: "LustScript에는 'switch'가 없습니다. 다중 분기는 'fantasy'를 사용하세요." },
+  import: { replacement: 'invite', message: "LustScript에는 'import'가 없습니다. 모듈 가져오기는 'invite'를 사용하세요." },
+  async: { replacement: 'crave', message: "LustScript에는 'async'가 없습니다. 비동기 함수는 'crave position'을 사용하세요." },
+  await: { replacement: 'kneel', message: "LustScript에는 'await'가 없습니다. 비동기 대기는 'kneel'을 사용하세요." },
+  typeof: { replacement: 'taste', message: "LustScript에는 'typeof'가 없습니다. 타입 확인은 'taste(x)' 또는 'x fits Type'을 사용하세요." },
+};
 
 class LineIndex {
   constructor(text) {
@@ -914,7 +959,7 @@ function findStatementBodyOpen(masked, fromOffset, openToClose) {
 /**
  * Full single-document static analysis (zero VS Code dependencies).
  */
-function analyzeDocument(text) {
+function analyzeDocument(text, options = {}) {
   const lineIndex = new LineIndex(text);
   const { masked, stringRanges, commentRanges } = maskCode(text);
   const { openToClose, closeToOpen, blocks } = buildBraceMap(masked);
@@ -1520,8 +1565,10 @@ function analyzeDocument(text) {
   }
   docInfo.customRoleMethodNames = customRoleMethodNames;
 
-  // 9. Run diagnostics
-  docInfo.diagnostics = collectDiagnostics(docInfo);
+  // 9. Run full parser + strict AST/semantic diagnostics
+  const parsed = parseLustScript(text);
+  docInfo.ast = parsed.ast;
+  docInfo.diagnostics = collectDiagnostics(docInfo, parsed.diagnostics, options);
 
   return docInfo;
 }
@@ -1533,7 +1580,7 @@ function isInsideRawBlock(rawBlocks, offset) {
   return false;
 }
 
-function collectDiagnostics(docInfo) {
+function collectDiagnostics(docInfo, parserDiagnostics = [], options = {}) {
   const {
     text,
     masked,
@@ -1550,11 +1597,28 @@ function collectDiagnostics(docInfo) {
     customRoleMethodNames,
   } = docInfo;
   const diagnostics = [];
+  const seenCodeSpan = new Set();
+  const occupiedSpans = new Set();
+
+  function addDiag(diag, skipIfOccupied = false) {
+    const spanKey = `${diag.start}:${diag.end}`;
+    const codeSpanKey = `${diag.code}:${spanKey}`;
+    if (seenCodeSpan.has(codeSpanKey)) return;
+    if (skipIfOccupied && occupiedSpans.has(spanKey)) return;
+    seenCodeSpan.add(codeSpanKey);
+    occupiedSpans.add(spanKey);
+    diagnostics.push(diag);
+  }
+
+  // 0. Lexer & Parser syntax diagnostics (1:1 with LustScript.py grammar + foreign-language recovery)
+  for (const pd of parserDiagnostics) {
+    addDiag(pd);
+  }
 
   // A. Missing aftercare warning
   for (const fb of foreplayBlocks) {
     if (fb.closePos !== undefined && !fb.hasAftercare) {
-      diagnostics.push({
+      addDiag({
         code: 'missing-aftercare',
         severity: 'warning',
         start: fb.closePos,
@@ -1595,7 +1659,7 @@ function collectDiagnostics(docInfo) {
     const nameStart = m.index + 1;
     const nameEnd = nameStart + methodName.length;
 
-    diagnostics.push({
+    addDiag({
       code: 'forbidden-method',
       severity: 'error',
       start: nameStart,
@@ -1616,6 +1680,7 @@ function collectDiagnostics(docInfo) {
   while ((m = forbiddenBuiltinRe.exec(masked)) !== null) {
     const name = m[1];
     if (userFuncNames.has(name)) continue;
+    if (resolveVariableAt(docInfo, name, m.index)) continue;
     const before = masked.slice(Math.max(0, m.index - 20), m.index);
     if (/\bposition\s+$/.test(before)) continue;
 
@@ -1635,7 +1700,7 @@ function collectDiagnostics(docInfo) {
         replaceText: info.replacement,
       };
     }
-    diagnostics.push(diag);
+    addDiag(diag);
   }
 
   // D. RawRequiredError: leash / yank / stretch / drain outside raw { ... }
@@ -1653,7 +1718,7 @@ function collectDiagnostics(docInfo) {
     if (/\bposition\s+$/.test(before)) continue;
     if (!isInsideRawBlock(rawBlocks, m.index)) {
       const insideCallable = callableBodies.some((c) => c.start < m.index && m.index < c.end);
-      diagnostics.push({
+      addDiag({
         code: 'raw-required',
         severity: insideCallable ? 'warning' : 'error',
         start: m.index,
@@ -1715,7 +1780,7 @@ function collectDiagnostics(docInfo) {
       while (endToken < block.end && masked[endToken] !== '\n' && masked[endToken] !== '\r') {
         endToken++;
       }
-      diagnostics.push({
+      addDiag({
         code: 'premature-climax',
         severity: 'error',
         start: k,
@@ -1732,7 +1797,7 @@ function collectDiagnostics(docInfo) {
   ];
   for (const cd of chastityDecls) {
     if (!cd.hasInit) {
-      diagnostics.push({
+      addDiag({
         code: 'chastity-no-init',
         severity: 'error',
         start: cd.start,
@@ -1760,7 +1825,7 @@ function collectDiagnostics(docInfo) {
       const resolved = resolveVariableAt(docInfo, v.name, absPos);
       if (resolved && resolved !== v) continue;
 
-      diagnostics.push({
+      addDiag({
         code: 'chastity-reassign',
         severity: 'error',
         start: absPos,
@@ -1774,7 +1839,7 @@ function collectDiagnostics(docInfo) {
   const strNumRe =
     /(?:m?"[^"]*"|m?'[^']*')[ \t]*\+[ \t]*\d+(?:\.\d+)?\b|\b\d+(?:\.\d+)?[ \t]*\+[ \t]*(?:m?"[^"]*"|m?'[^']*')/g;
   while ((m = strNumRe.exec(masked)) !== null) {
-    diagnostics.push({
+    addDiag({
       code: 'string-number-concat',
       severity: 'error',
       start: m.index,
@@ -1786,7 +1851,7 @@ function collectDiagnostics(docInfo) {
   // I. beg { ... } missing both punish and soothe
   for (const bb of begBlocks) {
     if (!bb.hasPunish && !bb.hasSoothe) {
-      diagnostics.push({
+      addDiag({
         code: 'beg-missing-handler',
         severity: 'error',
         start: bb.closePos,
@@ -1833,7 +1898,7 @@ function collectDiagnostics(docInfo) {
       if (hasInnerContainer(funcScopes, so, m.index)) continue;
 
       if (kw === 'climax') {
-        diagnostics.push({
+        addDiag({
           code: 'soothe-control-flow',
           severity: 'error',
           start: m.index,
@@ -1841,7 +1906,7 @@ function collectDiagnostics(docInfo) {
           message: "LustSyntaxError: soothe 블록 내부에서는 바깥으로 탈출하는 'climax'를 사용할 수 없습니다.",
         });
       } else if (!hasInnerContainer(loopBodyBlocks, so, m.index)) {
-        diagnostics.push({
+        addDiag({
           code: 'soothe-control-flow',
           severity: 'error',
           start: m.index,
@@ -1857,7 +1922,7 @@ function collectDiagnostics(docInfo) {
     if (!r.parentName || r.parentNameStart === null) continue;
     const parentRole = docInfo.rolesByName.get(r.parentName);
     if (parentRole && !parentRole.isDom) {
-      diagnostics.push({
+      addDiag({
         code: 'non-dom-inherit',
         severity: 'error',
         start: r.parentNameStart,
@@ -1885,7 +1950,7 @@ function collectDiagnostics(docInfo) {
     const accessible = accessibleFields.find((f) => f.name === fieldName);
     if (accessible) {
       if (accessible.isConst) {
-        diagnostics.push({
+        addDiag({
           code: 'chastity-field-reassign',
           severity: 'error',
           start: nameStart,
@@ -1897,7 +1962,7 @@ function collectDiagnostics(docInfo) {
     }
     const foreignLocked = findForeignLockedField(docInfo, role.name, fieldName);
     if (foreignLocked) {
-      diagnostics.push({
+      addDiag({
         code: 'locked-field-assign',
         severity: 'error',
         start: nameStart,
@@ -1906,7 +1971,7 @@ function collectDiagnostics(docInfo) {
       });
       continue;
     }
-    diagnostics.push({
+    addDiag({
       code: 'undeclared-field-assign',
       severity: 'error',
       start: nameStart,
@@ -1915,7 +1980,1013 @@ function collectDiagnostics(docInfo) {
     });
   }
 
+  // M. Strict AST semantic checks (scope, foreign literals/keywords, undeclared assign, type ops, obey/contract, stdlib)
+  if (docInfo.ast) {
+    collectAstDiagnostics(docInfo.ast, docInfo, addDiag, options);
+  }
+
   return diagnostics;
+}
+
+function paramArity(params) {
+  let minArgs = 0;
+  let hasVariadic = false;
+  for (const p of params || []) {
+    if (p.isVariadic) {
+      hasVariadic = true;
+    } else if (!p.hasDefault) {
+      minArgs++;
+    }
+  }
+  return [minArgs, hasVariadic ? null : (params || []).length];
+}
+
+function collectPatternBindings(pattern, out) {
+  if (!pattern) return;
+  if (pattern.type === 'IdentBinding') {
+    out.push(pattern);
+  } else if (pattern.type === 'DestructListPattern') {
+    for (const item of pattern.items || []) {
+      collectPatternBindings(item.target, out);
+    }
+  } else if (pattern.type === 'DestructDictPattern') {
+    for (const entry of pattern.entries || []) {
+      collectPatternBindings(entry.target, out);
+    }
+  }
+}
+
+function collectAstDiagnostics(ast, docInfo, addDiag, options = {}) {
+  const checkUndefined = options.checkUndefined !== false;
+
+  // Track AST roles & contracts by name for accurate obey & contract arity checks
+  const astRolesByName = new Map();
+  const astContractsByName = new Map();
+  const mutatedVarNames = new Set();
+
+  function indexDeclarations(stmts) {
+    if (!Array.isArray(stmts)) return;
+    for (const st of stmts) {
+      if (!st) continue;
+      if (st.type === 'RoleDecl') {
+        astRolesByName.set(st.name, st);
+        for (const m of st.methods || []) {
+          if (m.body) indexDeclarations(m.body.statements);
+        }
+      } else if (st.type === 'ContractDecl') {
+        astContractsByName.set(st.name, st);
+      } else if (st.type === 'AssignStmt' || st.type === 'CompoundAssignStmt' || st.type === 'PostfixMutateStmt') {
+        if (st.target && st.target.type === 'VarExpr') {
+          mutatedVarNames.add(st.target.name);
+        }
+      } else if (st.type === 'DestructAssignStmt') {
+        const markTargets = (pat) => {
+          if (!pat) return;
+          if (pat.type === 'VarExpr') mutatedVarNames.add(pat.name);
+          else if (pat.type === 'DestructAssignPattern') {
+            for (const it of pat.items || []) markTargets(it.target);
+          }
+        };
+        markTargets(st.pattern);
+      } else if (st.type === 'PositionDecl' && st.body) {
+        indexDeclarations(st.body.statements);
+      } else if (st.type === 'ForeplayStmt' && st.body) {
+        indexDeclarations(st.body.statements);
+      } else if (st.type === 'RawBlockStmt' && st.body) {
+        indexDeclarations(st.body.statements);
+      } else if (st.type === 'TeaseStmt') {
+        if (st.thenBody) indexDeclarations(st.thenBody.statements);
+        if (st.elseBody) {
+          indexDeclarations(st.elseBody.type === 'Block' ? st.elseBody.statements : [st.elseBody]);
+        }
+      } else if (st.type === 'FantasyStmt') {
+        for (const sc of st.scenes || []) {
+          if (sc.body) indexDeclarations(sc.body.statements);
+        }
+        if (st.defaultBody) indexDeclarations(st.defaultBody.statements);
+      } else if ((st.type === 'ThrustStmt' || st.type === 'CaressStmt') && st.body) {
+        indexDeclarations(st.body.statements);
+      } else if (st.type === 'BegPunishStmt') {
+        if (st.tryBody) indexDeclarations(st.tryBody.statements);
+        for (const c of st.punishClauses || []) {
+          if (c.body) indexDeclarations(c.body.statements);
+        }
+        if (st.sootheBody) indexDeclarations(st.sootheBody.statements);
+      }
+    }
+  }
+  indexDeclarations(ast.statements);
+
+  function findAstInheritableMethod(roleName, methodName) {
+    let curName = roleName;
+    const visited = new Set();
+    while (curName && !visited.has(curName)) {
+      visited.add(curName);
+      const r = astRolesByName.get(curName);
+      if (!r) return null;
+      const m = (r.methods || []).find((x) => !x.isStatic && x.name === methodName);
+      if (m) {
+        if (m.visibility !== 'locked') return m;
+      }
+      curName = r.parentName;
+    }
+    return null;
+  }
+
+  function findAstOwnMethod(roleName, methodName) {
+    const r = astRolesByName.get(roleName);
+    if (!r) return null;
+    return (r.methods || []).find((x) => !x.isStatic && x.name === methodName) || null;
+  }
+
+  function createScope(parent, opts = {}) {
+    return {
+      parent,
+      bindings: new Map(), // name -> { isConst, isHoisted, isBuiltin }
+      isTopLevel: Boolean(opts.isTopLevel),
+      isFunctionBoundary: Boolean(opts.isFunctionBoundary),
+      role: opts.role || (parent ? parent.role : null),
+      isStaticMethod: opts.isStaticMethod !== undefined ? opts.isStaticMethod : parent ? parent.isStaticMethod : false,
+      hasUnknownAncestor: opts.hasUnknownAncestor !== undefined ? opts.hasUnknownAncestor : parent ? parent.hasUnknownAncestor : false,
+      deferredNames: new Set(), // names declared later in same block, visible inside nested functions
+    };
+  }
+
+  function scopeHas(scope, name, insideCallable = false) {
+    let cur = scope;
+    let passedCallable = insideCallable;
+    while (cur) {
+      if (cur.bindings.has(name)) return true;
+      if (passedCallable && cur.deferredNames.has(name)) return true;
+      if (cur.isFunctionBoundary) passedCallable = true;
+      cur = cur.parent;
+    }
+    return false;
+  }
+
+  function declareInScope(scope, name, isConst, tokStart, tokEnd, allowRebind = false) {
+    if (!name) return;
+    if (scope.isTopLevel && GLOBAL_BUILTIN_NAMES.has(name)) {
+      addDiag({
+        code: 'chastity-redeclare',
+        severity: 'error',
+        start: tokStart,
+        end: tokEnd,
+        message: `ChastityViolationError: 최상위 내장 함수 '${name}'은(는) chastity로 보호되어 덮어쓸 수 없습니다.`,
+      });
+      return;
+    }
+    const existing = scope.bindings.get(name);
+    if (existing && existing.isConst && !allowRebind) {
+      addDiag({
+        code: 'chastity-redeclare',
+        severity: 'error',
+        start: tokStart,
+        end: tokEnd,
+        message: `ChastityViolationError: 같은 스코프에서 chastity 상수 '${name}'을(를) 재선언할 수 없습니다.`,
+      });
+      return;
+    }
+    scope.bindings.set(name, { isConst: Boolean(isConst) });
+  }
+
+  function hoistBlockNames(stmts, scope) {
+    if (!Array.isArray(stmts)) return;
+    for (const st of stmts) {
+      if (!st) continue;
+      if (st.type === 'PositionDecl' || st.type === 'RoleDecl' || st.type === 'ContractDecl') {
+        scope.deferredNames.add(st.name);
+      } else if (st.type === 'InviteStmt') {
+        const alias = st.alias || defaultModuleAlias(st.modulePath);
+        if (alias) scope.deferredNames.add(alias);
+      } else if (st.type === 'FromInviteStmt') {
+        for (const it of st.items || []) scope.deferredNames.add(it.bind);
+      } else if (st.type === 'VarDecl') {
+        scope.deferredNames.add(st.name);
+      } else if (st.type === 'DestructVarDecl') {
+        const bs = [];
+        collectPatternBindings(st.pattern, bs);
+        for (const b of bs) scope.deferredNames.add(b.name);
+      }
+    }
+  }
+
+  function getStableVarType(name, offset) {
+    if (mutatedVarNames.has(name)) return null;
+    const v = resolveVariableAt(docInfo, name, offset);
+    if (!v || !v.inferredType || v.inferredType === 'dry') return null;
+    if (['Number', 'String', 'Bool', 'List', 'Dict'].includes(v.inferredType)) {
+      return v.inferredType;
+    }
+    return null;
+  }
+
+  function checkAndInferExpr(node, scope, inFitsTarget = false) {
+    if (!node) return null;
+
+    switch (node.type) {
+      case 'LiteralExpr':
+        return node.valueType;
+
+      case 'MoanStringExpr':
+        for (const sub of node.exprNodes || []) {
+          checkAndInferExpr(sub, scope, false);
+        }
+        return 'String';
+
+      case 'ListExpr':
+        for (const el of node.elements || []) {
+          if (el.type === 'SpreadExpr') checkAndInferExpr(el.expr, scope, false);
+          else checkAndInferExpr(el, scope, false);
+        }
+        return 'List';
+
+      case 'DictExpr':
+        for (const ent of node.entries || []) {
+          if (ent.type === 'DictSpread') {
+            checkAndInferExpr(ent.expr, scope, false);
+          } else {
+            checkAndInferExpr(ent.key, scope, false);
+            checkAndInferExpr(ent.value, scope, false);
+          }
+        }
+        return 'Dict';
+
+      case 'ParenExpr':
+        return checkAndInferExpr(node.expr, scope, inFitsTarget);
+
+      case 'RangeExpr':
+        checkAndInferExpr(node.startExpr, scope, false);
+        checkAndInferExpr(node.endExpr, scope, false);
+        if (node.stepExpr) checkAndInferExpr(node.stepExpr, scope, false);
+        return 'List';
+
+      case 'CastExpr':
+        checkAndInferExpr(node.expr, scope, false);
+        return node.targetType;
+
+      case 'FitsExpr':
+        checkAndInferExpr(node.expr, scope, false);
+        checkAndInferExpr(node.target, scope, true);
+        return 'Bool';
+
+      case 'LeashExpr':
+        checkAndInferExpr(node.target, scope, false);
+        return 'Pointer';
+
+      case 'YankExpr':
+        checkAndInferExpr(node.ptrExpr, scope, false);
+        return null;
+
+      case 'KneelExpr':
+        checkAndInferExpr(node.target, scope, false);
+        return null;
+
+      case 'UnaryExpr': {
+        const opType = checkAndInferExpr(node.operand, scope, false);
+        if (node.op === 'not') return 'Bool';
+        if ((node.op === '-' || node.op === '+') && opType === 'Bool') {
+          addDiag({
+            code: 'invalid-operator-types',
+            severity: 'error',
+            start: node.start,
+            end: node.end,
+            message: `LustTypeError: 불리언(hard/soft)에는 단항 '${node.op}' 연산을 사용할 수 없습니다.`,
+          });
+        }
+        return 'Number';
+      }
+
+      case 'BinaryExpr': {
+        const lt = checkAndInferExpr(node.left, scope, false);
+        const rt = checkAndInferExpr(node.right, scope, false);
+        const op = node.op;
+        if (op === 'and' || op === 'or') return null;
+        if (op === '==' || op === '!=') return 'Bool';
+        if (op === '<' || op === '<=' || op === '>' || op === '>=') {
+          if (lt === 'Bool' || rt === 'Bool') {
+            addDiag({
+              code: 'invalid-operator-types',
+              severity: 'error',
+              start: node.start,
+              end: node.end,
+              message: `LustTypeError: 불리언(hard/soft)에는 비교 연산자 '${op}'를 사용할 수 없습니다.`,
+            });
+          } else if (
+            (lt === 'String' && rt === 'Number') ||
+            (lt === 'Number' && rt === 'String') ||
+            lt === 'List' ||
+            rt === 'List' ||
+            lt === 'Dict' ||
+            rt === 'Dict'
+          ) {
+            addDiag({
+              code: 'invalid-operator-types',
+              severity: 'error',
+              start: node.start,
+              end: node.end,
+              message: `LustTypeError: 연산자 '${op}'는 숫자끼리 또는 문자열끼리만 사용할 수 있습니다.`,
+            });
+          }
+          return 'Bool';
+        }
+        if (op === '-' || op === '*' || op === '/' || op === '%' || op === '**') {
+          if (lt === 'Bool' || rt === 'Bool') {
+            addDiag({
+              code: 'invalid-operator-types',
+              severity: 'error',
+              start: node.start,
+              end: node.end,
+              message: `LustTypeError: 불리언(hard/soft)에는 산술 연산자 '${op}'를 사용할 수 없습니다.`,
+            });
+          } else if (
+            (lt && lt !== 'Number' && ['String', 'List', 'Dict', 'dry'].includes(lt)) ||
+            (rt && rt !== 'Number' && ['String', 'List', 'Dict', 'dry'].includes(rt))
+          ) {
+            addDiag({
+              code: 'invalid-operator-types',
+              severity: 'error',
+              start: node.start,
+              end: node.end,
+              message: `LustTypeError: 연산자 '${op}'는 숫자끼리만 사용할 수 있습니다.`,
+            });
+          }
+          return 'Number';
+        }
+        if (op === '+') {
+          if (lt === 'Bool' || rt === 'Bool') {
+            addDiag({
+              code: 'invalid-operator-types',
+              severity: 'error',
+              start: node.start,
+              end: node.end,
+              message: "LustTypeError: 불리언(hard/soft)에는 '+' 연산을 사용할 수 없습니다.",
+            });
+            return null;
+          }
+          if (lt === 'Dict' || rt === 'Dict') {
+            addDiag({
+              code: 'invalid-operator-types',
+              severity: 'error',
+              start: node.start,
+              end: node.end,
+              message: "LustTypeError: 딕셔너리에는 '+' 연산을 사용할 수 없습니다. d1.entangle(d2) 또는 {**d1, **d2}를 사용하세요.",
+            });
+            return null;
+          }
+          if ((lt === 'String' && rt === 'Number') || (lt === 'Number' && rt === 'String')) {
+            addDiag({
+              code: 'string-number-concat',
+              severity: 'error',
+              start: node.start,
+              end: node.end,
+              message: 'LustTypeError: 문자열과 숫자를 +로 직접 결합할 수 없습니다. Moan-string(m"...{값}...") 또는 (숫자 roleplay_as String)을 사용하세요.',
+            });
+            return null;
+          }
+          if (
+            lt &&
+            rt &&
+            lt !== rt &&
+            ['Number', 'String', 'List', 'dry'].includes(lt) &&
+            ['Number', 'String', 'List', 'dry'].includes(rt)
+          ) {
+            addDiag({
+              code: 'invalid-operator-types',
+              severity: 'error',
+              start: node.start,
+              end: node.end,
+              message: `LustTypeError: 서로 다른 타입(${lt} + ${rt})은 '+'로 결합할 수 없습니다.`,
+            });
+            return null;
+          }
+          return lt && lt === rt ? lt : null;
+        }
+        return null;
+      }
+
+      case 'TernaryExpr': {
+        checkAndInferExpr(node.condition, scope, false);
+        const tt = checkAndInferExpr(node.thenExpr, scope, false);
+        const et = checkAndInferExpr(node.elseExpr, scope, false);
+        return tt && tt === et ? tt : null;
+      }
+
+      case 'MemberExpr':
+        checkAndInferExpr(node.obj, scope, false);
+        return null;
+
+      case 'IndexExpr':
+        checkAndInferExpr(node.obj, scope, false);
+        checkAndInferExpr(node.index, scope, false);
+        return null;
+
+      case 'CallExpr': {
+        // Detect JS console.log / console.warn / console.error / console.debug
+        if (
+          node.callee &&
+          node.callee.type === 'MemberExpr' &&
+          node.callee.obj &&
+          node.callee.obj.type === 'VarExpr' &&
+          node.callee.obj.name === 'console' &&
+          !scopeHas(scope, 'console')
+        ) {
+          const method = node.callee.attr;
+          if (method === 'log' || method === 'info' || method === 'warn' || method === 'error' || method === 'debug') {
+            const rep = method === 'error' || method === 'warn' ? 'whimper' : method === 'debug' ? 'whisper' : 'moan';
+            addDiag({
+              code: 'forbidden-builtin',
+              severity: 'error',
+              start: node.callee.start,
+              end: node.callee.end,
+              message: `LustNameError: JavaScript 'console.${method}()' 대신 LustScript 내장 '${rep}()'를 사용하세요.`,
+              quickFix: {
+                title: `'${rep}'로 변경`,
+                replaceStart: node.callee.start,
+                replaceEnd: node.callee.end,
+                replaceText: rep,
+              },
+            });
+            for (const a of node.args || []) {
+              if (a.type === 'SpreadExpr') checkAndInferExpr(a.expr, scope, false);
+              else checkAndInferExpr(a, scope, false);
+            }
+            return null;
+          }
+        }
+        checkAndInferExpr(node.callee, scope, false);
+        for (const a of node.args || []) {
+          if (a.type === 'SpreadExpr') checkAndInferExpr(a.expr, scope, false);
+          else checkAndInferExpr(a, scope, false);
+        }
+        return null;
+      }
+
+      case 'OneNightExpr': {
+        const fnScope = createScope(scope, { isFunctionBoundary: true });
+        for (const p of node.params || []) {
+          if (p.defaultExpr) checkAndInferExpr(p.defaultExpr, fnScope, false);
+          fnScope.bindings.set(p.name, { isConst: false });
+        }
+        if (node.isBlock) {
+          walkBlock(node.body, fnScope, false);
+        } else {
+          checkAndInferExpr(node.body, fnScope, false);
+        }
+        return 'Position';
+      }
+
+      case 'VarExpr': {
+        const name = node.name;
+        if (inFitsTarget && BUILTIN_FITS_TYPE_NAMES.has(name)) {
+          return null;
+        }
+        if (scope.isStaticMethod && (name === 'self' || name === 'master') && !scopeHas(scope, name)) {
+          addDiag({
+            code: 'invalid-self-in-freeuse',
+            severity: 'error',
+            start: node.start,
+            end: node.end,
+            message: `LustNameError: freeuse(정적) 메서드 내부에서는 '${name}'를 사용할 수 없습니다.`,
+          });
+          return null;
+        }
+        if (scopeHas(scope, name)) {
+          return getStableVarType(name, node.start);
+        }
+        // Foreign `this` / `super` inside a role
+        if (scope.role && !scope.isStaticMethod && name === 'this') {
+          addDiag({
+            code: 'foreign-keyword',
+            severity: 'error',
+            start: node.start,
+            end: node.end,
+            message: "LustNameError: LustScript에서는 'this' 대신 'self'를 사용하세요.",
+            quickFix: { title: "'self'로 변경", replaceStart: node.start, replaceEnd: node.end, replaceText: 'self' },
+          });
+          return null;
+        }
+        if (scope.role && !scope.isStaticMethod && name === 'super') {
+          addDiag({
+            code: 'foreign-keyword',
+            severity: 'error',
+            start: node.start,
+            end: node.end,
+            message: "LustNameError: LustScript에서는 'super' 대신 'master'를 사용하세요.",
+            quickFix: { title: "'master'로 변경", replaceStart: node.start, replaceEnd: node.end, replaceText: 'master' },
+          });
+          return null;
+        }
+        if (Object.prototype.hasOwnProperty.call(FOREIGN_EXPR_MAP, name)) {
+          const info = FOREIGN_EXPR_MAP[name];
+          addDiag(
+            {
+              code: 'foreign-keyword',
+              severity: 'error',
+              start: node.start,
+              end: node.end,
+              message: `LustSyntaxError: ${info.message}`,
+              quickFix: {
+                title: `'${info.replacement}'로 변경`,
+                replaceStart: node.start,
+                replaceEnd: node.end,
+                replaceText: info.replacement,
+              },
+            },
+            true
+          );
+          return null;
+        }
+        if (checkUndefined && !scope.hasUnknownAncestor) {
+          addDiag(
+            {
+              code: 'undefined-identifier',
+              severity: 'error',
+              start: node.start,
+              end: node.end,
+              message: `LustNameError: 선언되지 않은 식별자 '${name}'입니다.`,
+            },
+            true
+          );
+        }
+        return null;
+      }
+
+      default:
+        return null;
+    }
+  }
+
+  function checkAssignTarget(target, scope, offerTouchFix) {
+    if (!target) return;
+    if (target.type === 'VarExpr') {
+      const name = target.name;
+      if (scope.isStaticMethod && (name === 'self' || name === 'master') && !scopeHas(scope, name)) {
+        addDiag({
+          code: 'invalid-self-in-freeuse',
+          severity: 'error',
+          start: target.start,
+          end: target.end,
+          message: `LustNameError: freeuse(정적) 메서드 내부에서는 '${name}'를 사용할 수 없습니다.`,
+        });
+        return;
+      }
+      if (!scopeHas(scope, name) && checkUndefined && !scope.hasUnknownAncestor) {
+        if (Object.prototype.hasOwnProperty.call(FOREIGN_EXPR_MAP, name)) {
+          const info = FOREIGN_EXPR_MAP[name];
+          addDiag(
+            {
+              code: 'foreign-keyword',
+              severity: 'error',
+              start: target.start,
+              end: target.end,
+              message: `LustSyntaxError: ${info.message}`,
+              quickFix: {
+                title: `'${info.replacement}'로 변경`,
+                replaceStart: target.start,
+                replaceEnd: target.end,
+                replaceText: info.replacement,
+              },
+            },
+            true
+          );
+          return;
+        }
+        const diag = {
+          code: 'undeclared-assign',
+          severity: 'error',
+          start: target.start,
+          end: target.end,
+          message: `LustNameError: 선언되지 않은 변수 '${name}'에 대입했습니다. 새 변수는 'touch ${name} = ...'로 먼저 선언하세요.`,
+        };
+        if (offerTouchFix) {
+          diag.quickFix = {
+            title: `'touch ${name}'으로 변수 선언 추가`,
+            insertOffset: target.start,
+            insertText: 'touch ',
+          };
+        }
+        addDiag(diag, true);
+      }
+      return;
+    }
+    if (target.type === 'DestructAssignPattern') {
+      for (const it of target.items || []) {
+        checkAssignTarget(it.target, scope, false);
+      }
+      return;
+    }
+    checkAndInferExpr(target, scope, false);
+  }
+
+  function walkBlock(block, parentScope, createNewScope = true) {
+    if (!block) return;
+    const scope = createNewScope ? createScope(parentScope) : parentScope;
+    const stmts = block.statements || [];
+    hoistBlockNames(stmts, scope);
+    // Functions, roles, contracts can be mutually recursive within the same block
+    for (const st of stmts) {
+      if (!st) continue;
+      if (st.type === 'PositionDecl' || st.type === 'RoleDecl' || st.type === 'ContractDecl') {
+        if (!scope.bindings.has(st.name)) {
+          scope.bindings.set(st.name, { isConst: false, isHoisted: true });
+        }
+      }
+    }
+    for (const st of stmts) {
+      walkStmt(st, scope);
+    }
+  }
+
+  function walkStmt(stmt, scope) {
+    if (!stmt) return;
+
+    switch (stmt.type) {
+      case 'Block':
+        walkBlock(stmt, scope, true);
+        break;
+
+      case 'ForeplayStmt':
+      case 'RawBlockStmt':
+        walkBlock(stmt.body, scope, true);
+        break;
+
+      case 'InviteStmt': {
+        const alias = stmt.alias || defaultModuleAlias(stmt.modulePath);
+        if (alias) {
+          const start = stmt.aliasTok ? stmt.aliasTok.start : stmt.start;
+          const end = stmt.aliasTok ? stmt.aliasTok.end : stmt.end;
+          declareInScope(scope, alias, true, start, end);
+        }
+        break;
+      }
+
+      case 'FromInviteStmt': {
+        const stdMod = STDLIB[stmt.modulePath];
+        for (const it of stmt.items || []) {
+          if (stdMod && !stdMod.members.some((x) => x.label === it.orig)) {
+            addDiag({
+              code: 'unknown-stdlib-member',
+              severity: 'error',
+              start: it.origTok.start,
+              end: it.origTok.end,
+              message: `ModuleInviteError: 표준 모듈 '${stmt.modulePath}'에 '${it.orig}' 멤버가 존재하지 않습니다.`,
+            });
+          }
+          declareInScope(scope, it.bind, true, it.bindTok.start, it.bindTok.end);
+        }
+        break;
+      }
+
+      case 'VarDecl':
+        if (stmt.init) checkAndInferExpr(stmt.init, scope, false);
+        declareInScope(scope, stmt.name, stmt.isConst, stmt.nameTok.start, stmt.nameTok.end);
+        break;
+
+      case 'DestructVarDecl': {
+        checkAndInferExpr(stmt.value, scope, false);
+        const walkPatternDefaults = (pat) => {
+          if (!pat) return;
+          if (pat.type === 'DestructListPattern') {
+            for (const it of pat.items || []) walkPatternDefaults(it.target);
+          } else if (pat.type === 'DestructDictPattern') {
+            for (const e of pat.entries || []) {
+              if (e.defaultExpr) checkAndInferExpr(e.defaultExpr, scope, false);
+              walkPatternDefaults(e.target);
+            }
+          }
+        };
+        walkPatternDefaults(stmt.pattern);
+        const bindings = [];
+        collectPatternBindings(stmt.pattern, bindings);
+        for (const b of bindings) {
+          declareInScope(scope, b.name, stmt.isConst, b.start, b.end);
+        }
+        break;
+      }
+
+      case 'AssignStmt':
+        checkAndInferExpr(stmt.value, scope, false);
+        checkAssignTarget(stmt.target, scope, true);
+        break;
+
+      case 'CompoundAssignStmt': {
+        const valType = checkAndInferExpr(stmt.value, scope, false);
+        checkAssignTarget(stmt.target, scope, false);
+        if (valType === 'Bool') {
+          addDiag({
+            code: 'invalid-operator-types',
+            severity: 'error',
+            start: stmt.start,
+            end: stmt.end,
+            message: `LustTypeError: 불리언(hard/soft)에는 복합 대입 연산자 '${stmt.op}='를 사용할 수 없습니다.`,
+          });
+        }
+        break;
+      }
+
+      case 'DestructAssignStmt':
+        checkAndInferExpr(stmt.value, scope, false);
+        checkAssignTarget(stmt.pattern, scope, false);
+        break;
+
+      case 'PostfixMutateStmt': {
+        checkAssignTarget(stmt.target, scope, false);
+        if (stmt.target && stmt.target.type === 'VarExpr') {
+          const v = resolveVariableAt(docInfo, stmt.target.name, stmt.target.start);
+          if (v && v.inferredType === 'Bool') {
+            addDiag({
+              code: 'invalid-operator-types',
+              severity: 'error',
+              start: stmt.start,
+              end: stmt.end,
+              message: `LustTypeError: 불리언(hard/soft)에는 '${stmt.op}' 연산을 사용할 수 없습니다.`,
+            });
+          }
+        }
+        break;
+      }
+
+      case 'TeaseStmt':
+        checkAndInferExpr(stmt.condition, scope, false);
+        walkBlock(stmt.thenBody, scope, true);
+        if (stmt.elseBody) {
+          if (stmt.elseBody.type === 'Block') walkBlock(stmt.elseBody, scope, true);
+          else walkStmt(stmt.elseBody, scope);
+        }
+        break;
+
+      case 'FantasyStmt':
+        checkAndInferExpr(stmt.subject, scope, false);
+        for (const sc of stmt.scenes || []) {
+          for (const val of sc.values || []) checkAndInferExpr(val, scope, false);
+          walkBlock(sc.body, scope, true);
+        }
+        if (stmt.defaultBody) walkBlock(stmt.defaultBody, scope, true);
+        break;
+
+      case 'ThrustStmt':
+        if (stmt.condition) checkAndInferExpr(stmt.condition, scope, false);
+        walkBlock(stmt.body, scope, true);
+        break;
+
+      case 'CaressStmt': {
+        checkAndInferExpr(stmt.iterable, scope, false);
+        const loopScope = createScope(scope);
+        loopScope.bindings.set(stmt.firstVar, { isConst: false });
+        if (stmt.secondVar) loopScope.bindings.set(stmt.secondVar, { isConst: false });
+        walkBlock(stmt.body, loopScope, false);
+        break;
+      }
+
+      case 'PositionDecl': {
+        declareInScope(scope, stmt.name, false, stmt.nameTok.start, stmt.nameTok.end, true);
+        const fnScope = createScope(scope, { isFunctionBoundary: true });
+        for (const p of stmt.params || []) {
+          if (p.defaultExpr) checkAndInferExpr(p.defaultExpr, fnScope, false);
+          fnScope.bindings.set(p.name, { isConst: false });
+        }
+        walkBlock(stmt.body, fnScope, false);
+        break;
+      }
+
+      case 'ClimaxStmt':
+        if (stmt.value) checkAndInferExpr(stmt.value, scope, false);
+        break;
+
+      case 'SpankStmt':
+        checkAndInferExpr(stmt.value, scope, false);
+        break;
+
+      case 'BegPunishStmt':
+        walkBlock(stmt.tryBody, scope, true);
+        for (const c of stmt.punishClauses || []) {
+          const catchScope = createScope(scope);
+          catchScope.bindings.set(c.errName, { isConst: false });
+          walkBlock(c.body, catchScope, false);
+        }
+        if (stmt.sootheBody) walkBlock(stmt.sootheBody, scope, true);
+        break;
+
+      case 'ContractDecl':
+        declareInScope(scope, stmt.name, false, stmt.nameTok.start, stmt.nameTok.end, true);
+        break;
+
+      case 'RoleDecl': {
+        declareInScope(scope, stmt.name, false, stmt.nameTok.start, stmt.nameTok.end, true);
+        const lineageComplete = isRoleLineageComplete(docInfo, stmt.name);
+
+        // Check parent existence if declared in file / check obey & contract compliance
+        if (stmt.parentName && !scopeHas(scope, stmt.parentName) && checkUndefined) {
+          addDiag(
+            {
+              code: 'undefined-identifier',
+              severity: 'error',
+              start: stmt.parentNameTok.start,
+              end: stmt.parentNameTok.end,
+              message: `LustNameError: 선언되지 않은 상위 dom role '${stmt.parentName}'입니다.`,
+            },
+            true
+          );
+        }
+
+        // Obey validation
+        for (const m of stmt.methods || []) {
+          if (!m.isOverride || m.isStatic) continue;
+          if (m.visibility === 'locked') {
+            addDiag({
+              code: 'disobedience',
+              severity: 'error',
+              start: (m.obeyTok || m.nameTok).start,
+              end: (m.obeyTok || m.nameTok).end,
+              message: `DisobedienceError: locked(비공개) 메서드 '${stmt.name}.${m.name}'에는 obey를 사용할 수 없습니다.`,
+            });
+            continue;
+          }
+          if (!stmt.parentName) {
+            addDiag({
+              code: 'disobedience',
+              severity: 'error',
+              start: (m.obeyTok || m.nameTok).start,
+              end: (m.obeyTok || m.nameTok).end,
+              message: `DisobedienceError: 상위 dom role을 상속하지 않는 '${stmt.name}'에서 '${m.name}'에 obey를 선언할 수 없습니다.`,
+            });
+          } else if (lineageComplete) {
+            const parentMethod = findAstInheritableMethod(stmt.parentName, m.name);
+            if (!parentMethod) {
+              addDiag({
+                code: 'disobedience',
+                severity: 'error',
+                start: (m.obeyTok || m.nameTok).start,
+                end: (m.obeyTok || m.nameTok).end,
+                message: `DisobedienceError: '${stmt.name}.${m.name}'에 obey를 선언했지만 상위 dom 클래스에 오버라이드할 수 있는 메서드가 없습니다.`,
+              });
+            }
+          }
+        }
+
+        // Contract compliance validation
+        for (const cTok of stmt.contracts || []) {
+          const contract = astContractsByName.get(cTok.value);
+          if (!contract) {
+            if (!scopeHas(scope, cTok.value) && checkUndefined) {
+              addDiag(
+                {
+                  code: 'undefined-identifier',
+                  severity: 'error',
+                  start: cTok.start,
+                  end: cTok.end,
+                  message: `LustNameError: 선언되지 않은 contract '${cTok.value}'입니다.`,
+                },
+                true
+              );
+            }
+            continue;
+          }
+          if (!lineageComplete) continue;
+
+          for (const sig of contract.methods || []) {
+            const found = findAstInheritableMethod(stmt.name, sig.name);
+            if (!found) {
+              const ownLocked = findAstOwnMethod(stmt.name, sig.name);
+              if (ownLocked && ownLocked.visibility === 'locked') {
+                addDiag({
+                  code: 'contract-breach',
+                  severity: 'error',
+                  start: ownLocked.nameTok.start,
+                  end: ownLocked.nameTok.end,
+                  message: `ContractBreachError: contract '${contract.name}'의 규약 메서드 '${sig.name}'는 exposed(공개)로 구현해야 합니다.`,
+                });
+              } else {
+                addDiag({
+                  code: 'contract-breach',
+                  severity: 'error',
+                  start: stmt.nameTok.start,
+                  end: stmt.nameTok.end,
+                  message: `ContractBreachError: role '${stmt.name}'이(가) contract '${contract.name}'의 필수 메서드 '${sig.name}()'를 구현하지 않았습니다.`,
+                });
+              }
+              continue;
+            }
+            if (found.visibility !== 'exposed') {
+              addDiag({
+                code: 'contract-breach',
+                severity: 'error',
+                start: found.nameTok.start,
+                end: found.nameTok.end,
+                message: `ContractBreachError: contract '${contract.name}'의 규약 메서드 '${sig.name}'는 exposed(공개)로 구현해야 합니다.`,
+              });
+              continue;
+            }
+            const [sigMin, sigMax] = paramArity(sig.params);
+            const [implMin, implMax] = paramArity(found.params);
+            const arityOk =
+              implMin <= sigMin && (implMax === null || (sigMax !== null && implMax >= sigMax));
+            if (!arityOk) {
+              addDiag({
+                code: 'contract-breach',
+                severity: 'error',
+                start: found.nameTok.start,
+                end: found.nameTok.end,
+                message: `ContractBreachError: contract '${contract.name}'의 '${sig.name}'은(는) 매개변수 ${sig.params.length}개 규약과 호환되지 않습니다 (구현: ${found.params.length}개).`,
+              });
+              continue;
+            }
+            if (sig.isAsync && !found.isAsync) {
+              addDiag({
+                code: 'contract-breach',
+                severity: 'error',
+                start: found.nameTok.start,
+                end: found.nameTok.end,
+                message: `ContractBreachError: contract '${contract.name}'의 '${sig.name}'은(는) 비동기(crave) 메서드로 구현해야 합니다.`,
+              });
+            } else if (!sig.isAsync && found.isAsync) {
+              addDiag({
+                code: 'contract-breach',
+                severity: 'error',
+                start: found.nameTok.start,
+                end: found.nameTok.end,
+                message: `ContractBreachError: contract '${contract.name}'의 '${sig.name}'은(는) 동기(비-crave) 메서드로 구현해야 합니다.`,
+              });
+            }
+          }
+        }
+
+        // Build role member scopes (instance vs freeuse static)
+        const { fields: selfFields, methods: selfMethods } = getRoleMembers(docInfo, stmt.name, 'self');
+        const roleInstScope = createScope(scope, {
+          isFunctionBoundary: true,
+          role: stmt,
+          isStaticMethod: false,
+          hasUnknownAncestor: !lineageComplete,
+        });
+        roleInstScope.bindings.set('self', { isConst: true });
+        roleInstScope.bindings.set('master', { isConst: true });
+        for (const f of selfFields) roleInstScope.bindings.set(f.name, { isConst: f.isConst });
+        for (const mt of selfMethods) roleInstScope.bindings.set(mt.name, { isConst: false });
+
+        const roleStaticScope = createScope(scope, {
+          isFunctionBoundary: true,
+          role: stmt,
+          isStaticMethod: true,
+          hasUnknownAncestor: !lineageComplete,
+        });
+        for (const f of selfFields) {
+          if (f.isStatic) roleStaticScope.bindings.set(f.name, { isConst: f.isConst });
+        }
+        for (const mt of selfMethods) {
+          if (mt.isStatic) roleStaticScope.bindings.set(mt.name, { isConst: false });
+        }
+
+        for (const f of stmt.fields || []) {
+          if (f.init) {
+            checkAndInferExpr(f.init, f.isStatic ? roleStaticScope : roleInstScope, false);
+          }
+        }
+
+        for (const m of stmt.methods || []) {
+          const baseScope = m.isStatic ? roleStaticScope : roleInstScope;
+          const methodScope = createScope(baseScope, {
+            isFunctionBoundary: true,
+            role: stmt,
+            isStaticMethod: m.isStatic,
+            hasUnknownAncestor: !lineageComplete,
+          });
+          for (const p of m.params || []) {
+            if (p.defaultExpr) checkAndInferExpr(p.defaultExpr, methodScope, false);
+            methodScope.bindings.set(p.name, { isConst: false });
+          }
+          walkBlock(m.body, methodScope, false);
+        }
+        break;
+      }
+
+      case 'ExprStmt':
+        checkAndInferExpr(stmt.expr, scope, false);
+        break;
+
+      default:
+        break;
+    }
+  }
+
+  // Root scope with the 12 global built-in functions
+  const rootScope = createScope(null, { isTopLevel: true });
+  for (const b of GLOBAL_BUILTIN_NAMES) {
+    rootScope.bindings.set(b, { isConst: true, isBuiltin: true });
+  }
+  hoistBlockNames(ast.statements, rootScope);
+  for (const st of ast.statements || []) {
+    if (!st) continue;
+    if (st.type === 'PositionDecl' || st.type === 'RoleDecl' || st.type === 'ContractDecl') {
+      if (!rootScope.bindings.has(st.name)) {
+        rootScope.bindings.set(st.name, { isConst: false, isHoisted: true });
+      }
+    }
+  }
+  for (const st of ast.statements || []) {
+    walkStmt(st, rootScope);
+  }
 }
 
 /**

@@ -916,23 +916,32 @@ def render_doc_page(
 
 def build_vscode_lang_bundle() -> str:
     lang_data = (REPO_ROOT / "lustscript-vscode" / "languageData.js").read_text(encoding="utf-8")
+    parser_js = (REPO_ROOT / "lustscript-vscode" / "parser.js").read_text(encoding="utf-8")
     analyzer = (REPO_ROOT / "lustscript-vscode" / "analyzer.js").read_text(encoding="utf-8")
     return (
-        "/* Auto-generated browser bundle from lustscript-vscode/languageData.js & analyzer.js */\n"
+        "/* Auto-generated browser bundle from lustscript-vscode/languageData.js, parser.js & analyzer.js */\n"
         "(function (global) {\n"
         "  'use strict';\n"
         "  const langMod = { exports: {} };\n"
         "  (function (module, exports) {\n"
         + lang_data
         + "\n  })(langMod, langMod.exports);\n"
+        "  const parserMod = { exports: {} };\n"
+        "  (function (module, exports, require) {\n"
+        + parser_js
+        + "\n  })(parserMod, parserMod.exports, function (id) {\n"
+        "    if (id === './languageData') return langMod.exports;\n"
+        "    throw new Error('Unknown module: ' + id);\n"
+        "  });\n"
         "  const analyzerMod = { exports: {} };\n"
         "  (function (module, exports, require) {\n"
         + analyzer
         + "\n  })(analyzerMod, analyzerMod.exports, function (id) {\n"
         "    if (id === './languageData') return langMod.exports;\n"
+        "    if (id === './parser') return parserMod.exports;\n"
         "    throw new Error('Unknown module: ' + id);\n"
         "  });\n"
-        "  global.LustScriptLang = Object.assign({}, langMod.exports, analyzerMod.exports);\n"
+        "  global.LustScriptLang = Object.assign({}, langMod.exports, parserMod.exports, analyzerMod.exports);\n"
         "})(window);\n"
     )
 

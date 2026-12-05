@@ -1,5 +1,6 @@
 'use strict';
 
+const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const vscode = require('vscode');
@@ -28,24 +29,37 @@ const {
   getCallContext,
   isInRanges,
 } = require('./analyzer');
+const {
+  resolveRuntime,
+  resolveExecutableRuntime,
+  resolvePythonRuntime,
+  buildRunCommandParts,
+  detectShellKind,
+  formatTerminalCommand,
+} = require('./runner');
 
 const LANGUAGE_ID = 'lustscript';
 const DIAGNOSTIC_SOURCE = 'LustScript';
+const TERMINAL_NAME = 'LustScript';
 const MAX_EXTERNAL_MODULE_BYTES = 256 * 1024;
 
-// Cache analyzed documents by URI + version
+// Cache analyzed documents by URI + version + options
 const docCache = new Map();
 // Cache external .ah module analyses by absolute file path + mtimeMs
 const externalModuleCache = new Map();
+// Shared LustScript integrated terminal instance
+let lustTerminal = null;
 
 function getAnalysis(document) {
+  const config = vscode.workspace.getConfiguration('lustscript');
+  const checkUndefined = config.get('diagnostics.checkUndefined', true);
   const key = document.uri.toString();
   const cached = docCache.get(key);
-  if (cached && cached.version === document.version) {
+  if (cached && cached.version === document.version && cached.checkUndefined === checkUndefined) {
     return cached.info;
   }
-  const info = analyzeDocument(document.getText());
-  docCache.set(key, { version: document.version, info });
+  const info = analyzeDocument(document.getText(), { checkUndefined });
+  docCache.set(key, { version: document.version, checkUndefined, info });
   return info;
 }
 
@@ -1373,6 +1387,245 @@ function updateDiagnostics(document, collection) {
   collection.set(document.uri, vsDiags);
 }
 
+function getWorkspaceFolderPaths() {
+  return (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath);
+}
+
+function getRunnerOptions(extensionPath, targetFile) {
+  const config = vscode.workspace.getConfiguration('lustscript');
+  return {
+    executablePath: config.get('runner.executablePath', ''),
+    pythonPath: config.get('runner.pythonPath', ''),
+    interpreterPath: config.get('runner.interpreterPath', ''),
+    workspaceFolders: getWorkspaceFolderPaths(),
+    extensionPath,
+    targetFile,
+  };
+}
+
+async function resolveTargetFileUri(resourceUri) {
+  let uri = resourceUri;
+  if (!uri || !(uri instanceof vscode.Uri)) {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor) {
+      vscode.window.showWarningMessage('실행할 LustScript (.ah) 파일을 먼저 열거나 선택하세요.');
+      return null;
+    }
+    uri = editor.document.uri;
+  }
+
+  if (uri.scheme !== 'file') {
+    const pick = await vscode.window.showWarningMessage(
+      '저장되지 않은 파일은 실행할 수 없습니다. 먼저 .ah 파일로 저장할까요?',
+      '저장 후 실행'
+    );
+    if (pick !== '저장 후 실행') return null;
+    await vscode.commands.executeCommand('workbench.action.files.save');
+    const active = vscode.window.activeTextEditor;
+    if (!active || active.document.uri.scheme !== 'file') return null;
+    uri = active.document.uri;
+  }
+
+  const config = vscode.workspace.getConfiguration('lustscript');
+  if (config.get('runner.saveBeforeRun', true)) {
+    const openDoc = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
+    if (openDoc && openDoc.isDirty) {
+      await openDoc.save();
+    }
+  }
+
+  return uri;
+}
+
+function getOrCreateLustTerminal(cwd) {
+  if (lustTerminal && lustTerminal.exitStatus === undefined) {
+    return lustTerminal;
+  }
+  lustTerminal = vscode.window.createTerminal({
+    name: TERMINAL_NAME,
+    cwd,
+    env: {
+      PYTHONUTF8: '1',
+      PYTHONIOENCODING: 'utf-8',
+    },
+  });
+  return lustTerminal;
+}
+
+async function promptMissingRuntime(requestedMode, failedResult, context, targetUri) {
+  const runnerOpts = getRunnerOptions(context.extensionPath, targetUri.fsPath);
+  const buttons = [];
+
+  if (requestedMode === 'executable') {
+    if (resolvePythonRuntime(runnerOpts).ok) {
+      buttons.push('Python으로 실행');
+    }
+    buttons.push('실행 파일 선택...', '설정 열기');
+  } else if (requestedMode === 'python') {
+    if (failedResult.missing === 'script') {
+      buttons.push('LustScript.py 선택...');
+    }
+    if (resolveExecutableRuntime(runnerOpts).ok) {
+      buttons.push('exe로 실행');
+    }
+    buttons.push('설정 열기');
+  } else {
+    buttons.push('LustScript.py 선택...', '실행 파일 선택...', '설정 열기');
+  }
+
+  const choice = await vscode.window.showErrorMessage(failedResult.reason, ...buttons);
+  if (!choice) return;
+
+  if (choice === 'Python으로 실행') {
+    await runLustScriptFile(context, targetUri, 'python');
+    return;
+  }
+  if (choice === 'exe로 실행') {
+    await runLustScriptFile(context, targetUri, 'executable');
+    return;
+  }
+  if (choice === 'LustScript.py 선택...') {
+    const picked = await vscode.window.showOpenDialog({
+      canSelectMany: false,
+      openLabel: 'LustScript.py 선택',
+      filters: { Python: ['py'] },
+    });
+    if (picked && picked[0]) {
+      const cfg = vscode.workspace.getConfiguration('lustscript');
+      await cfg.update('runner.interpreterPath', picked[0].fsPath, vscode.ConfigurationTarget.Global);
+      await runLustScriptFile(context, targetUri, 'python');
+    }
+    return;
+  }
+  if (choice === '실행 파일 선택...') {
+    const filters =
+      process.platform === 'win32'
+        ? { Executable: ['exe', 'cmd', 'bat'] }
+        : undefined;
+    const picked = await vscode.window.showOpenDialog({
+      canSelectMany: false,
+      openLabel: 'lustscript 실행 파일 선택',
+      filters,
+    });
+    if (picked && picked[0]) {
+      const cfg = vscode.workspace.getConfiguration('lustscript');
+      await cfg.update('runner.executablePath', picked[0].fsPath, vscode.ConfigurationTarget.Global);
+      await runLustScriptFile(context, targetUri, 'executable');
+    }
+    return;
+  }
+  if (choice === '설정 열기') {
+    await vscode.commands.executeCommand('workbench.action.openSettings', 'lustscript.runner');
+  }
+}
+
+async function runLustScriptFile(context, resourceUri, forcedMode) {
+  const targetUri = await resolveTargetFileUri(resourceUri);
+  if (!targetUri) return;
+
+  const config = vscode.workspace.getConfiguration('lustscript');
+  const mode = forcedMode || config.get('runner.mode', 'auto');
+  const runnerOpts = getRunnerOptions(context.extensionPath, targetUri.fsPath);
+  const resolved = resolveRuntime(mode, runnerOpts);
+
+  if (!resolved.ok) {
+    await promptMissingRuntime(mode, resolved, context, targetUri);
+    return;
+  }
+
+  const filePath = targetUri.fsPath;
+  const cwd = path.dirname(filePath);
+  const quiet = config.get('runner.quiet', false);
+  const clearTerminal = config.get('runner.clearTerminal', false);
+  const extraArgs = config.get('runner.extraArgs', []);
+
+  const cmdParts = buildRunCommandParts(resolved, filePath, { quiet, extraArgs });
+  const terminal = getOrCreateLustTerminal(cwd);
+  const shellPath =
+    (terminal.creationOptions && terminal.creationOptions.shellPath) || vscode.env.shell || '';
+  const shellKind = detectShellKind(shellPath, process.platform);
+  const cmdLine = formatTerminalCommand(cmdParts, shellKind, {
+    cwd,
+    clear: clearTerminal,
+  });
+
+  terminal.show(true);
+  terminal.sendText(cmdLine, true);
+}
+
+async function checkLustScriptFile(context, resourceUri) {
+  const targetUri = await resolveTargetFileUri(resourceUri);
+  if (!targetUri) return;
+
+  const filePath = targetUri.fsPath;
+  const fileName = path.basename(filePath);
+  const config = vscode.workspace.getConfiguration('lustscript');
+  const mode = config.get('runner.mode', 'auto');
+  const runnerOpts = getRunnerOptions(context.extensionPath, filePath);
+  const resolved = resolveRuntime(mode, runnerOpts);
+
+  if (!resolved.ok) {
+    // Fallback to built-in pure-JS parser when no external interpreter is installed
+    try {
+      const text = fs.readFileSync(filePath, 'utf8');
+      const info = analyzeDocument(text, {
+        checkUndefined: config.get('diagnostics.checkUndefined', true),
+      });
+      const errs = info.diagnostics.filter((d) => d.severity === 'error');
+      if (errs.length === 0) {
+        vscode.window.showInformationMessage(`LustScript 문법 검사 통과! (${fileName}, 내장 파서)`);
+      } else {
+        const first = errs[0];
+        const pos = info.lineIndex.positionAt(first.start);
+        vscode.window.showErrorMessage(
+          `LustScript 문법 오류 ${errs.length}건 (${fileName}:${pos.line + 1}): ${first.message}`
+        );
+      }
+    } catch (err) {
+      vscode.window.showErrorMessage(`파일을 읽을 수 없습니다: ${err.message}`);
+    }
+    return;
+  }
+
+  const cmdParts = buildRunCommandParts(resolved, filePath, { check: true });
+  const exe = cmdParts[0];
+  const args = cmdParts.slice(1);
+  const modeLabel = resolved.mode === 'python' ? 'Python' : 'exe';
+
+  execFile(
+    exe,
+    args,
+    {
+      cwd: path.dirname(filePath),
+      env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
+      timeout: 15000,
+    },
+    (err, _stdout, stderr) => {
+      if (!err) {
+        vscode.window.showInformationMessage(
+          `LustScript --check (${modeLabel}): 문법 검사 통과! (${fileName})`
+        );
+        return;
+      }
+      const detail = (stderr || err.message || '').trim();
+      const lineMatch = detail.match(/\[line\s+(\d+)\]/);
+      vscode.window.showErrorMessage(`LustScript --check (${modeLabel}) 실패: ${detail}`);
+
+      if (lineMatch) {
+        const lineNum = Math.max(0, parseInt(lineMatch[1], 10) - 1);
+        const editor = vscode.window.visibleTextEditors.find(
+          (ed) => ed.document.uri.fsPath === filePath
+        );
+        if (editor) {
+          const pos = new vscode.Position(lineNum, 0);
+          editor.selection = new vscode.Selection(pos, pos);
+          editor.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
+        }
+      }
+    }
+  );
+}
+
 function activate(context) {
   const diagnosticCollection = vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
   const debounceTimers = new Map();
@@ -1398,6 +1651,23 @@ function activate(context) {
     createDefinitionProvider(),
     createDocumentSymbolProvider(),
     createCodeActionProvider(),
+    vscode.commands.registerCommand('lustscript.runFile', (uri) =>
+      runLustScriptFile(context, uri, null)
+    ),
+    vscode.commands.registerCommand('lustscript.runFileExecutable', (uri) =>
+      runLustScriptFile(context, uri, 'executable')
+    ),
+    vscode.commands.registerCommand('lustscript.runFilePython', (uri) =>
+      runLustScriptFile(context, uri, 'python')
+    ),
+    vscode.commands.registerCommand('lustscript.checkFile', (uri) =>
+      checkLustScriptFile(context, uri)
+    ),
+    vscode.window.onDidCloseTerminal((closed) => {
+      if (closed === lustTerminal) {
+        lustTerminal = null;
+      }
+    }),
     vscode.workspace.onDidOpenTextDocument((doc) => updateDiagnostics(doc, diagnosticCollection)),
     vscode.workspace.onDidChangeTextDocument((ev) => scheduleDiagnostics(ev.document)),
     vscode.workspace.onDidSaveTextDocument((doc) => updateDiagnostics(doc, diagnosticCollection)),
@@ -1411,7 +1681,10 @@ function activate(context) {
       diagnosticCollection.delete(doc.uri);
     }),
     vscode.workspace.onDidChangeConfiguration((ev) => {
-      if (ev.affectsConfiguration('lustscript.diagnostics.enable')) {
+      if (
+        ev.affectsConfiguration('lustscript.diagnostics.enable') ||
+        ev.affectsConfiguration('lustscript.diagnostics.checkUndefined')
+      ) {
         for (const doc of vscode.workspace.textDocuments) {
           updateDiagnostics(doc, diagnosticCollection);
         }
@@ -1428,6 +1701,7 @@ function activate(context) {
 function deactivate() {
   docCache.clear();
   externalModuleCache.clear();
+  lustTerminal = null;
 }
 
 module.exports = {

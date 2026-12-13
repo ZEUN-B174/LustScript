@@ -1,6 +1,6 @@
-# LustScript (`.ah`) VS Code Extension (v2.0.0)
+# LustScript (`.ah`) VS Code Extension (v1.0.0)
 
-LustScript **v3.0.0** 전용 VS Code 확장 패키지입니다. 외부 의존성(`node_modules`) 없이 순수 JavaScript로 동작합니다.
+LustScript **v1.0.0** 전용 VS Code 확장 패키지입니다. 외부 의존성(`node_modules`) 없이 순수 JavaScript로 동작합니다.
 
 ## 제공 기능
 
@@ -15,7 +15,7 @@ LustScript **v3.0.0** 전용 VS Code 확장 패키지입니다. 외부 의존성
 - **호버 문서 (Hover)**: 키워드·함수·메서드·특수 메서드(`init`, `moan_as`)·표준 모듈·사용자 정의 심볼에 마우스를 올리면 시그니처, 한글 설명, 예제 표시
 - **함수 인자 힌트 (Signature Help)**: `(` 또는 `,` 입력 시 내장 함수·전용 메서드·표준 모듈·사용자 `position` 및 `role` 생성자(`init` / 자동 생성자) 매개변수 팝업
 - **엄격한 실시간 파서 진단 & Quick Fix (전구 버튼)**:
-  - `lustscript/` v3.0.0 문법과 1:1 호환되는 내장 렉서/재귀 하강 파서(`parser.js`)로 닫히지 않은 문자열/주석/괄호, 잘못된 이스케이프·숫자·데코레이터·`punish` 예외 타입·`roleplay_as` 타입, 함수 밖 `climax`, 루프 밖 `safeword`/`deeper`, 예약어 식별자 오용, 매개변수 중복·순서 오류 등을 실시간 감지
+  - `lustscript/` v1.0.0 문법과 1:1 호환되는 내장 렉서/재귀 하강 파서(`parser.js`)로 닫히지 않은 문자열/주석/괄호, 잘못된 이스케이프·숫자·데코레이터·`punish` 예외 타입·`roleplay_as` 타입, 함수 밖 `climax`, 루프 밖 `safeword`/`deeper`, 예약어 식별자 오용, 매개변수 중복·순서 오류 등을 실시간 감지
   - 타 언어 습관(`if`/`elif`/`else`, `for`/`while`, `def`/`function`, `let`/`var`/`const`, `class`/`extends`/`implements`, `return`/`break`/`continue`, `try`/`catch`/`except`/`finally`, `throw`/`raise`, `true`/`false`/`None`/`null`, `this`/`super`, `&&`/`||`/`!`/`===`/`!==`/`++`/`--`/`#` 주석, `console.log()`)을 즉시 잡아내고 원클릭 LustScript 치환 Quick Fix 제공
   - 선언되지 않은 변수 대입(`x = 1` → `touch x = 1`), 미선언 식별자, `chastity`/내장 함수/전역 예약 타입(41종) 재선언, `.append()`/`.pop()`/`.sort()`/`.split()`/`len()` 등 차단된 파이썬/JS 메서드·함수 감지 및 원클릭 치환
   - `foreplay` 뒤 `aftercare` 누락 경고 및 원클릭 추가, `climax` 뒤 도달 불가 코드(`PrematureClimaxError`), `beg`/`soothe` 탈출문 오류, 일반 `role` 상속·`obey`·`contract` 위반, 표준 모듈 미존재 멤버 검사
@@ -36,7 +36,7 @@ LustScript **v3.0.0** 전용 VS Code 확장 패키지입니다. 외부 의존성
 ```bash
 cd lustscript-vscode
 npx @vscode/vsce package
-code --install-extension lustscript-lang-2.0.0.vsix
+code --install-extension lustscript-lang-1.0.0.vsix
 ```
 
 ## 설정

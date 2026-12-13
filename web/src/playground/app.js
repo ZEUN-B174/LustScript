@@ -453,10 +453,10 @@
 
     // Safewords / Runtime Limits
     if (!safewords) {
-      safewordsSummary.textContent = 'v3.0';
+      safewordsSummary.textContent = 'v1.0';
       safewordsBody.innerHTML = '<div class="inspector-empty">아직 실행 기록이 없습니다.</div>';
     } else {
-      safewordsSummary.textContent = `v${safewords.version || '3.0.0'} · ${safewords.platform || 'web'}`;
+      safewordsSummary.textContent = `v${safewords.version || '1.0.0'} · ${safewords.platform || 'web'}`;
       const rows = [
         ['max_thrust', safewords.max_thrust === 0 ? '무제한 (0)' : String(safewords.max_thrust)],
         ['max_depth', String(safewords.max_depth)],
@@ -553,7 +553,7 @@
         setRuntimeUiState('', msg.message);
       } else if (msg.type === 'ready') {
         engineReady = true;
-        const verLabel = msg.lustscriptVersion ? `v${msg.lustscriptVersion}` : 'v3.0';
+        const verLabel = msg.lustscriptVersion ? `v${msg.lustscriptVersion}` : 'v1.0';
         setRuntimeUiState('ready', `Python ${msg.pythonVersion} · LustScript ${verLabel} 준비 완료`);
         if (pendingAutorun) {
           pendingAutorun = false;
@@ -607,7 +607,7 @@
             replOutput.scrollTop = replOutput.scrollHeight;
           }
         }
-        setRuntimeUiState('ready', 'LustScript v3.0 준비 완료');
+        setRuntimeUiState('ready', 'LustScript v1.0 준비 완료');
         replInput.focus();
       } else if (msg.type === 'fatal') {
         isRunning = false;

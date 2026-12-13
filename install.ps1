@@ -12,7 +12,7 @@
     irm https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.ps1 | iex
 
 .EXAMPLE
-    $env:LUSTSCRIPT_VERSION = "v3.0.0"
+    $env:LUSTSCRIPT_VERSION = "v1.0.0"
     irm https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.ps1 | iex
 
 .EXAMPLE

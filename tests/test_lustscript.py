@@ -1,4 +1,4 @@
-"""Comprehensive regression test suite for LustScript (.ah) v3.0.0."""
+"""Comprehensive regression test suite for LustScript (.ah) v1.0.0."""
 
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ def run_code(code: str, **interp_kwargs) -> tuple[Interpreter, str, str]:
 
 class TestMetadataAndSyntax(unittest.TestCase):
     def test_package_constants(self) -> None:
-        self.assertEqual(__version__, "3.0.0")
+        self.assertEqual(__version__, "1.0.0")
         self.assertEqual(len(KEYWORDS), 48)
         self.assertEqual(len(BUILTIN_TYPE_NAMES), 17)
         self.assertEqual(len(RUNTIME_ERROR_TYPES), 24)
@@ -852,7 +852,7 @@ class TestModulesAndStdlib(unittest.TestCase):
         touch obj = pt.decipher(js)
         swear(obj["a"] == [hard, dry] and obj["b"] == 1)
 
-        swear(ch.edition() == "3.0.0" and ch.is_host() == hard)
+        swear(ch.edition() == "1.0.0" and ch.is_host() == hard)
         swear(ch.whispers() == ["arg1", "arg2"])
         swear(ch.bed() fits String)
         ch.infuse_scent("LUSTSCRIPT_TEST_SCENT", "velvet")

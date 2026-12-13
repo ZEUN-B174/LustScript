@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LustScript v3.0 — Package CLI entrypoint (`python -m lustscript`)."""
+"""LustScript v1.0 — Package CLI entrypoint (`python -m lustscript`)."""
 
 from lustscript.cli import main
 

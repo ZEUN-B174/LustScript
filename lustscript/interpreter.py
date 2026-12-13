@@ -60,7 +60,7 @@ class _TlsState(threading.local):
 
 
 class Interpreter:
-    """LustScript v3.0 AST 인터프리터."""
+    """LustScript v1.0 AST 인터프리터."""
 
     MAX_THRUST_ITERATIONS = 100_000
     MAX_RANGE_SIZE = 100_000

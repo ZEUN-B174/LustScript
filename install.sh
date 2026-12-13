@@ -3,7 +3,7 @@
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.sh | LUSTSCRIPT_VERSION=v3.0.0 sh
+#   curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.sh | LUSTSCRIPT_VERSION=v1.0.0 sh
 #   sh install.sh --from-local ./dist/lustscript
 #   sh install.sh --uninstall
 

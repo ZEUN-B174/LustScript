@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * LustScript (.ah) v3.0.0 Lexer & Recursive-Descent Parser (Pure JS)
+ * LustScript (.ah) v1.0.0 Lexer & Recursive-Descent Parser (Pure JS)
  * Matches lustscript/lexer.py and lustscript/parser.py 1:1.
  */
 

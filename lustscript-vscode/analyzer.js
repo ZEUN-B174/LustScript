@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * LustScript (.ah) v3.0.0 Static Analyzer, Type Inferencer & Quick Fix Provider
+ * LustScript (.ah) v1.0.0 Static Analyzer, Type Inferencer & Quick Fix Provider
  */
 
 const {

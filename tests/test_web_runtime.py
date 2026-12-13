@@ -1,4 +1,4 @@
-"""Regression tests for web/runtime/web_runner.py and web/build.py (v3.0.0)."""
+"""Regression tests for web/runtime/web_runner.py and web/build.py (v1.0.0)."""
 
 from __future__ import annotations
 
@@ -205,7 +205,7 @@ class TestWebRuntime(unittest.TestCase):
             self.assertTrue(r_reset["ok"])
             self.assertEqual(r_reset["inspector"]["globals"], [])
 
-    def test_build_site_v3_artifacts_and_examples_syntax(self) -> None:
+    def test_build_site_artifacts_and_examples_syntax(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             dist = web_build.build_site(Path(tmp) / "dist", quiet=True)
             self.assertTrue((dist / "index.html").is_file())

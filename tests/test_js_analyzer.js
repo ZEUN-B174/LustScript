@@ -13,7 +13,7 @@ const parser = require(path.join(VSCODE_DIR, 'parser.js'));
 const analyzer = require(path.join(VSCODE_DIR, 'analyzer.js'));
 const runner = require(path.join(VSCODE_DIR, 'runner.js'));
 
-// 1. Language spec counts & metadata sync (v3.0.0)
+// 1. Language spec counts & metadata sync (v1.0.0)
 assert.strictEqual(Object.keys(lang.KEYWORDS).length, 48, 'Expected 48 keywords');
 assert.strictEqual(Object.keys(lang.BUILTINS).length, 11, 'Expected 11 global builtins');
 assert.strictEqual(Object.keys(lang.CAST_TYPES).length, 5, 'Expected 5 roleplay_as types');
@@ -277,7 +277,7 @@ for (const ahFile of ['hello.ah', 'hello_world.ah', 'demo.ah', 'velvet_trial.ah'
   try {
     const pkgDir = path.join(tmpDir, 'lustscript');
     fs.mkdirSync(pkgDir);
-    fs.writeFileSync(path.join(pkgDir, '__init__.py'), '__version__ = "3.0.0"\n', 'utf8');
+    fs.writeFileSync(path.join(pkgDir, '__init__.py'), '__version__ = "1.0.0"\n', 'utf8');
     fs.writeFileSync(path.join(pkgDir, '__main__.py'), 'from lustscript.cli import main\n', 'utf8');
     const scriptFile = path.join(tmpDir, 'test.ah');
     fs.writeFileSync(scriptFile, 'moan(1)\n', 'utf8');
@@ -383,4 +383,4 @@ if (fs.existsSync(bundlePath)) {
   assert.strictEqual(bRes.diagnostics.length, 0);
 }
 
-console.log('test_js_analyzer.js: ALL v3.0.0 CHECKS PASSED');
+console.log('test_js_analyzer.js: ALL v1.0.0 CHECKS PASSED');

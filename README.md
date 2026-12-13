@@ -1,4 +1,4 @@
-# LustScript (`.ah`) v3.0.0
+# LustScript (`.ah`) v1.0.0
 
 공식 홈페이지: https://zeun-b174.github.io/LustScript/
 
@@ -51,7 +51,7 @@ python -m lustscript -i hello.ah           # 실행 후 상태 유지한 채 REP
 
 ---
 
-## 한눈에 보는 LustScript v3.0.0 맛보기
+## 한눈에 보는 LustScript v1.0.0 맛보기
 
 ```lustscript
 foreplay {

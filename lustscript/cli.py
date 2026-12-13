@@ -17,7 +17,7 @@ from .parser import check_syntax
 
 
 REPL_HELP_TEXT = """\
-LustScript (.ah) v3.0 REPL 도움말
+LustScript (.ah) v1.0 REPL 도움말
 ----------------------------------
 REPL 명령어:
   help            이 도움말 표시

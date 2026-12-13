@@ -1,6 +1,6 @@
 # 02. 제어문 · 함수 · 데코레이터 · 예외 처리
 
-이 문서는 LustScript v3.0.0의 흐름 제어(`tease`, `fantasy`, `thrust`, `caress`), 범위 표현식, 함수(`position`)·람다(`one_night`), 데코레이터(`@gag`, `@blindfold`), 그리고 구조화 예외 처리(`beg` / `punish` / `soothe` / `spank`)를 다룹니다.
+이 문서는 LustScript v1.0.0의 흐름 제어(`tease`, `fantasy`, `thrust`, `caress`), 범위 표현식, 함수(`position`)·람다(`one_night`), 데코레이터(`@gag`, `@blindfold`), 그리고 구조화 예외 처리(`beg` / `punish` / `soothe` / `spank`)를 다룹니다.
 
 ---
 
@@ -150,7 +150,7 @@ foreplay {
 
 ## 5. 내장 데코레이터 (`@gag`, `@blindfold`)
 
-LustScript v3.0.0에서는 `position` 선언과 `role` 메서드 선언 위에 `@gag` 및 `@blindfold` 데코레이터를 붙일 수 있습니다(중복 적용이나 다른 이름 사용 시 `LustSyntaxError`).
+LustScript v1.0.0에서는 `position` 선언과 `role` 메서드 선언 위에 `@gag` 및 `@blindfold` 데코레이터를 붙일 수 있습니다(중복 적용이나 다른 이름 사용 시 `LustSyntaxError`).
 
 - **`@gag`**: 함수/메서드 실행 동안 모든 `moan()` 출력을 음소거합니다. 내부에서 호출한 하위 함수와 생성한 `partner`/`orgy` 워커에도 전파되지만, 에러 출력(`whimper`)과 디버그 로그(`whisper`)는 유지됩니다.
 - **`@blindfold`**: 함수/메서드에서 바깥으로 탈출하는 모든 `LustRuntimeError`를 위치(`line`/`file`)와 스택 트레이스가 없는 **`BlindfoldedError`**로 감싸 은폐합니다.

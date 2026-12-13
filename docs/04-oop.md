@@ -176,7 +176,7 @@ foreplay {
         }
     }
 
-    touch b = Badge("v3.0")
+    touch b = Badge("v1.0")
     moan(b fits Renderable, b.render(2))
 } aftercare
 ```

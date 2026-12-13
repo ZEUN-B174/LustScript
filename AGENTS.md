@@ -1,6 +1,6 @@
 # AGENTS.md — LustScript (`.ah`) AI 에이전트 작업 가이드
 
-이 저장소는 순수 Python 표준 라이브러리 기반 패키지 `lustscript/`로 실행되는 커스텀 언어 **LustScript (`.ah`) v3.0.0** 프로젝트입니다.
+이 저장소는 순수 Python 표준 라이브러리 기반 패키지 `lustscript/`로 실행되는 커스텀 언어 **LustScript (`.ah`) v1.0.0** 프로젝트입니다.
 `.ah` 스크립트를 작성하거나 `lustscript/` 인터프리터를 수정할 때, **파이썬/JS 문법을 섞어 쓰지 말고 반드시 아래 규칙을 준수**하세요.
 
 ---
@@ -8,10 +8,10 @@
 ## 1. 저장소 구조 및 실행·검증 명령
 
 ```text
-lustscript/            # LustScript v3.0.0 패키지 (외부 의존성 0개, 표준 라이브러리 전용)
+lustscript/            # LustScript v1.0.0 패키지 (외부 의존성 0개, 표준 라이브러리 전용)
   __init__.py          # 공개 심볼 익스포트
   __main__.py          # `python -m lustscript` CLI 진입점
-  errors.py            # __version__("3.0.0"), 26종 LustError 계층, LustExit, 예약 타입/예외명
+  errors.py            # __version__("1.0.0"), 26종 LustError 계층, LustExit, 예약 타입/예외명
   values.py            # 런타임 값(LustList/Dict/Harem/Role/Instance/Scar/Cuffs/Partner/Orgy 등)
   lexer.py             # 토크나이저, 48개 키워드, r"..." raw string 및 m"..." moan-string 스캔
   ast_nodes.py         # AST 노드 정의

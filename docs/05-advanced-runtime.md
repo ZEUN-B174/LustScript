@@ -1,251 +1,130 @@
-# 05. 심화 런타임 (`raw` 메모리 · 비동기 · 동시성)
+# 05. 동시성 (`cuffs` · `partner` · `orgy`) 및 런타임 안전장치
 
-가상 저수준 메모리와 포인터(`raw`), 공용 스레드 풀 기반 비동기 Promise(`crave` / `kneel` / `race`), 자동 자원 관리(`embrace`), 그리고 뮤텍스·단일 스레드·워커 풀·채널 동시성(`cuffs` / `partner` / `orgy` / `pipe`)을 다룹니다.
+LustScript v3.0.0은 뮤텍스 락, 단일 백그라운드 워커, 스레드 풀을 언어 차원에서 내장합니다.
 
 ---
 
-## 1. 가상 메모리와 포인터 (`raw`)
+## 1. 동시성 실행 모델 (네이티브 스레드 & 웹 Pyodide 폴백)
 
-LustScript는 C/Rust의 `unsafe` 블록과 유사한 **`raw { ... }`** 영역과 가상 힙(Virtual Heap)을 제공합니다.
+- **네이티브 환경 (Windows / Linux / macOS)**: `partner()`와 `orgy()`는 Python `threading.Thread` 기반의 데몬 워커 스레드에서 실제로 병렬 실행됩니다.
+- **웹 브라우저 환경 (Pyodide / Emscripten)**: OS 스레드를 만들 수 없는 싱글스레드 환경(`sys.platform == "emscripten"`)에서는 별도 어댑터 없이도 인터프리터 코어가 자동으로 **지연 순차 실행(deferred execution)**으로 폴백합니다. 즉, `.finish()` 호출 시점에 예약된 작업이 안전하게 실행·수집되므로 동일한 `.ah` 동시성 코드가 CLI와 웹 플레이그라운드 모두에서 동작합니다.
+- **컨텍스트 전파**: 워커 생성 시 호출자의 `@gag` 상태, 파일 스택, 모듈 깊이, 인클로징 `role` 컨텍스트가 워커로 전달됩니다.
 
-### `raw` 전용 연산
-`leash()`, `yank()`, `stretch()`, `drain()`은 반드시 **`raw { ... }` 블록 내부**에서만 사용할 수 있습니다(`raw` 여부는 동적 스코프로 판정되므로, `raw { helper() }`처럼 `raw` 블록 안에서 호출한 헬퍼 함수 내부에서도 사용 가능). 바깥에서 호출하면 **`RawRequiredError`**가 발생합니다.
+---
 
-| 구문 / 함수 | 역할 | 비고 |
+## 2. 뮤텍스 락 (`cuffs()`)
+
+`cuffs()`는 데드락과 타임아웃을 감지하는 상호 배제 락(`Cuffs`)을 생성합니다.
+
+- **`tie_up(timeout=2.0)`**: 잠금을 획득합니다. `timeout`은 `0` 이상의 유한한 초(seconds) 단위 숫자입니다.
+  - 동일 스레드가 이미 자신이 소유한 `cuffs`를 다시 잠그려 하면 **즉시 `TangledBondageError`**(Self-Deadlock)가 발생합니다.
+  - 지정한 `timeout` 안에 다른 스레드가 풀지 않아 잠금을 얻지 못하면 **`TangledBondageError`**가 발생합니다.
+- **`untie()`**: 잠금을 해제합니다.
+  - 잠겨 있지 않거나 다른 스레드가 소유한 `cuffs`를 풀려 하면 **`TangledBondageError`**가 발생합니다.
+
+```lustscript
+foreplay {
+    touch lock = cuffs()
+    touch shared = [0]
+
+    position bump(n) {
+        caress _ in 0 edging n {
+            lock.tie_up(2.0)
+            beg {
+                shared[0] = shared[0] + 1
+            } soothe {
+                lock.untie()
+            }
+        }
+    }
+
+    touch p1 = partner("A", bump, 50)
+    touch p2 = partner("B", bump, 50)
+    p1.finish()
+    p2.finish()
+    moan("합계:", shared[0])   // 100
+} aftercare
+```
+
+---
+
+## 3. 단일 워커 (`partner`)
+
+`partner([name,] fn, *args, **kwargs)`는 백그라운드 데몬 스레드를 생성해 즉시 실행하고 `Partner` 객체를 반환합니다.
+
+- `name`을 생략하면 `"partner_1"`, `"partner_2"`처럼 자동 이름이 부여됩니다. `name`은 비어 있지 않은 문자열이어야 합니다(`LustTypeError`).
+- `fn`은 `position`, `one_night`, 또는 바인딩된 `role` 메서드 등 호출 가능한 객체여야 합니다.
+
+### `Partner` 속성 및 메서드
+
+| 멤버 | 반환값 | 설명 |
 | --- | --- | --- |
-| `leash(var)` / `leash(obj.field)` / `leash(Role.field)` | 변수, 인스턴스 필드 또는 `freeuse` 정적 필드를 가리키는 `VarPointer` 생성 | 접근 제어(`locked`/`intimate`) 검사 적용 |
-| `stretch([initial_val])` | 가상 힙(`0x1000`부터 `0x10` 간격)에 값 할당 후 `HeapPointer` 반환 | 기본값 `dry` |
-| `yank(ptr)` | 포인터가 가리키는 값 읽기 | Use-After-Free 시 `BarebackSegfault` |
-| `yank(ptr) = val` / `yank(ptr) += val` | 포인터가 가리키는 대상에 값 대입 / 복합 대입 | `chastity` 대상이면 `ChastityViolationError` |
-| `yank(ptr) harder` / `gentler` | 포인터가 가리키는 숫자 값을 1 증가 / 감소 | 같은 줄에 작성 |
-| `drain(heap_ptr)` | `stretch()`로 할당한 힙 메모리 해제 | 이중 해제(Double Free) 또는 `VarPointer` 전달 시 `BarebackSegfault` |
-| `maid()` | 미해제 힙 메모리를 전부 회수하고 회수 개수를 반환 | **`raw` 블록 바깥에서도 호출 가능** |
-
-> 프로그램 종료 시 `drain()`이나 `maid()`로 해제되지 않은 힙 블록이 남아 있으면 표준 에러(`stderr`)로 **`StickyLeakWarning`** 경고가 출력됩니다. 작업 중 예외나 조기 `climax`가 발생해도 해제를 보장하려면 **`embrace stretch(val) as h { ... }`** 또는 `beg { ... } soothe { drain(h) }` 패턴을 권장합니다.
+| `.name` | `String` | 워커 이름 |
+| `.status` | `String` | `"active"` (실행 중), `"satisfied"` (성공 완료), `"ruined"` (예외로 실패) |
+| `.is_active()` | `Bool` | 현재 실행 중인지 여부 |
+| `.is_satisfied()` | `Bool` | 성공 완료 여부 |
+| `.is_ruined()` | `Bool` | 예외 발생으로 실패했는지 여부 |
+| `.finish(timeout=dry)` | 작업 반환값 | 완료될 때까지 대기 후 반환값 반환 (`timeout`은 초 단위 숫자 또는 `dry`). 타임아웃 또는 자기 자신 대기는 **`TangledBondageError`**. 워커 내부에서 에러가 발생했다면 해당 예외를 그대로 재발생 |
 
 ```lustscript
 foreplay {
-    touch hp = 50
-
-    raw {
-        // 1) 변수 포인터(VarPointer)로 원본 직접 조작
-        touch p_hp = leash(hp)
-        yank(p_hp) = yank(p_hp) - 10
-        yank(p_hp) gentler          // hp는 이제 39
-
-        // 2) 가상 힙 할당(stretch) -> 읽기(yank) -> 해제(drain)
-        touch h = stretch({"note": "힙 데이터"})
-        moan("원본 hp:", hp, "/ 힙 값:", yank(h))
-        drain(h)
-
-        // 3) 해제 후 재접근(Use-After-Free) 차단 확인
-        beg {
-            moan(yank(h))
-        } punish (err) {
-            whimper("메모리 오류 ->", err)
-        }
-
-        // maid()가 치울 잔여 블록 1개 할당
-        touch leftover = stretch("식어가는 찻잔")
+    position work(label, ms) {
+        refractory(ms)
+        climax m"{label}:done"
     }
 
-    // raw 바깥에서 잔여 힙 일괄 정리
-    maid()
+    touch w = partner("worker-1", work, "alpha", 10)
+    moan("완료 결과:", w.finish(5.0), "| 상태:", w.status)
 } aftercare
 ```
 
 ---
 
-## 2. 비동기 함수와 Promise: `crave` / `kneel`
+## 4. 워커 풀 (`orgy`)
 
-`crave position`으로 선언한 함수나 `role` 메서드는 호출 즉시 **공용 비동기 스레드 풀**(기본 64워커)에 작업을 예약하고 **`LustPromise`** 객체를 반환합니다.
+`orgy(n_or_names=2)`는 여러 `partner` 스레드가 작업 큐를 공유해 처리하는 고정 크기 스레드 풀(`Orgy`)을 생성합니다.
 
-### Promise 상태와 API
-Promise는 네 가지 상태 중 하나를 가집니다: `"aching"`(대기 중) → `"satisfied"`(성공), `"ruined"`(실패), 또는 `"cancelled"`(취소됨).
+- 인자로 `1` 이상의 정수(예: `orgy(4)`) 또는 비어 있지 않은 파트너 이름 리스트(예: `orgy(["Luna", "Aria"])`)를 전달할 수 있습니다.
 
-| 속성 / 메서드 | 설명 |
-| --- | --- |
-| `p.status` | 현재 상태 문자열 (`"aching"`, `"satisfied"`, `"ruined"`, `"cancelled"`) |
-| `p.is_aching()` | 아직 완료되지 않았는지 여부 (`Bool`) |
-| `p.is_satisfied()` | 정상 완료되었는지 여부 (`Bool`) |
-| `p.is_ruined()` | 예외로 실패했는지 여부 (`Bool`) |
-| `p.is_cancelled()` | `cancel()`로 취소되었는지 여부 (`Bool`) |
-| `p.cancel()` | 아직 시작/완료 전이면 작업을 취소하고 `hard` 반환(이미 완료 시 `soft`). 취소된 Promise를 `kneel`하면 `RuinedPromiseError` 발생 |
-| `p.await_for(timeout)` | 지정 초(`timeout >= 0`) 내에 완료되기를 대기해 결과 반환. 시간 초과 시 `TangledBondageError` 발생 |
-| `p.then(callback)` | 성공 결과를 `callback(val)`로 이어받아 새 `LustPromise` 반환 (콜백이 Promise를 반환하면 자동 언래핑) |
-| `p.on_ruin(callback)` | 실패 시 에러 객체(`Error`)를 `callback(err)`로 받아 복구하는 새 `LustPromise` 반환 |
+### `Orgy` 속성 및 메서드
 
-### `kneel` 대기 규칙 및 `race(tasks, timeout=dry)`
-- **단일 Promise / Partner / Orgy**: `kneel x` → `LustPromise`, `LustPartner`, 또는 `LustOrgy`가 완료될 때까지 대기 후 결과 반환 (실패 시 원본 `LustRuntimeError` 또는 `RuinedPromiseError` 재발생)
-- **리스트 병렬 대기**: `kneel [x1, x2, ...]` → 리스트에 `LustPromise`·`LustPartner`·`LustOrgy`가 하나 이상 포함되어 있으면 각 비동기/스레드 요소는 대기해 결과값으로 치환하고, 일반 값 요소는 그대로 유지한 결과 리스트를 반환합니다(JS `Promise.all`과 동일).
-- **경주 대기 (`race(tasks, timeout=dry)`)**: 비어 있지 않은 `Promise`/`Partner` 리스트에서 **가장 먼저 완료된 작업** 하나의 결과값을 반환합니다(JS `Promise.race`와 동일). `timeout` 초과 시 `TangledBondageError`, 승자 작업이 실패했을 경우 해당 예외가 전파됩니다.
-- **일반 값**: Promise/Partner/Orgy가 아닌 값이나 해당 요소가 없는 리스트에 `kneel`을 쓰면 그대로 반환
-- **중첩 `kneel` 데드락 방지**: 비동기 스레드 풀 워커나 같은 `orgy` 파트너 스레드 내부에서 아직 시작되지 않은 Promise를 `kneel`할 때는 호출자 TLS를 보존한 채 인라인 실행하여 스레드 기아 데드락을 방지합니다.
-
-> `@gag` 음소거 상태는 호출 스레드에서 비동기 작업(`crave`), `.then()`/`.on_ruin()` 콜백, `partner()` 단일 스레드, 그리고 `orgy.dispatch()` 워커로 자동 전파됩니다. `@blindfold` 역시 `crave`/`partner` 함수에서 발생한 예외를 `BlindfoldedError`로 은폐합니다.
-
-```lustscript
-crave position fetch_word(word, delay_ms) {
-    refractory(delay_ms)
-    tease (word == "") {
-        spank "빈 단어는 불러올 수 없습니다"
-    }
-    climax word.undress()
-}
-
-foreplay {
-    touch p1 = fetch_word("  Hello  ", 60)
-    touch p2 = fetch_word("  world  ", 40)
-        .then(one_night(w) -> w.scream())
-    touch p3 = fetch_word("", 20)
-        .on_ruin(one_night(err) -> "RECOVERED")
-
-    whisper("진행 상태:", p1.status, p2.status, p3.status)
-
-    touch results = kneel [p1, p2, p3]
-    moan("병렬 결과:", results)    // [Hello, WORLD, RECOVERED]
-} aftercare
-```
-
----
-
-## 3. 멀티스레드 동시성: `cuffs` (뮤텍스) · `partner` (단일 스레드) · `orgy` (스레드 풀) · `pipe` (채널)
-
-독립적인 단일 스레드(`partner`)를 직접 띄우거나, 여러 파트너 워커가 모인 스레드 풀(`orgy`)을 만들어 병렬 작업을 돌리고 뮤텍스(`cuffs`)·스레드 안전 채널(`pipe`)로 안전하게 통신할 수 있습니다.
-
-### `cuffs()` — 데드락 감지 뮤텍스
-| 메서드 | 설명 |
-| --- | --- |
-| `lock.tie_up(timeout=2.0)` | 락 획득. `timeout`은 0 이상의 유한한 숫자(불리언 불가, 기본 2.0초). 이미 본인이 잡은 락을 또 잡으려 하면 **Self-Deadlock**, 타임아웃 초과 시 **데드락 타임아웃**으로 `TangledBondageError` 발생 (소유자가 `partner` 스레드면 이름도 메시지에 표시) |
-| `lock.untie()` | 락 해제. 잠겨 있지 않거나 다른 스레드(`partner`)가 소유한 락을 풀려 하면 `TangledBondageError` 발생 |
-
-> **`embrace lock { ... }`**로 감싸면 진입 시 `tie_up()`, 블록 종료 시(예외·조기 `climax` 포함) `untie()`가 자동으로 실행되어 데드락 실수를 원천 방지할 수 있습니다.
-
-### `partner([name,] fn, *args)` — 단일 워커 스레드
-호출 즉시 전용 데몬 스레드(`Partner`)를 시작합니다. 첫 인자로 비어 있지 않은 문자열을 넘기면 스레드 이름으로 지정되고, 생략하면 `"partner-1"`, `"partner-2"`처럼 자동 부여됩니다.
-
-| 속성 / 메서드 | 설명 |
-| --- | --- |
-| `p.name` | 스레드 이름 문자열 (읽기 전용) |
-| `p.status` | 현재 상태 문자열 (`"active"`, `"satisfied"`, `"ruined"`) |
-| `p.is_active()` | 스레드가 아직 실행 중인지 여부 (`Bool`) |
-| `p.is_satisfied()` | 예외 없이 정상 완료되었는지 여부 (`Bool`) |
-| `p.is_ruined()` | 예외로 종료되었는지 여부 (`Bool`) |
-| `p.finish(timeout=dry)` | 스레드 종료를 기다려 반환값 반환(멱등적). `timeout`은 0 이상의 유한한 숫자 또는 무제한 `dry`. 타임아웃 초과 또는 자기 자신 대기(Self-Deadlock) 시 `TangledBondageError`, 스레드 내부 예외는 호출측으로 재발생 |
-
-> `kneel p` 및 `kneel [p1, p2]`로도 `partner` 스레드의 완료를 대기하고 결과를 수집할 수 있습니다. 브라우저(Pyodide WASM) 싱글스레드 환경에서는 `finish()` / `kneel` 시점에 인라인으로 호환 실행됩니다.
+| 멤버 | 반환값 | 설명 |
+| --- | --- | --- |
+| `.partners` | `List` | 풀에 소속된 파트너 이름 리스트 |
+| `.depth()` | `Number` | 풀 크기(워커 수) |
+| `.dispatch(fn, *args, **kwargs)` | `dry` | 작업 큐에 비동기 작업 등록 (이미 `finish()`된 풀에 호출 시 `LustRuntimeError`) |
+| `.finish(timeout=dry)` | `List` | 등록된 모든 작업이 끝날 때까지 대기한 뒤 **등록 순서대로** 결과 리스트 반환. 타임아웃·자기대기 시 **`TangledBondageError`**, 작업 중 에러가 있었다면 첫 번째 실패 예외를 재발생 |
 
 ```lustscript
 foreplay {
-    touch lock = cuffs()
-    touch log = []
-
-    touch p1 = partner("Luna", one_night(tag, delay_ms) -> {
-        refractory(delay_ms)
-        lock.tie_up()
-        beg {
-            log.slide_in(tag)
-        } soothe {
-            lock.untie()
-        }
-        climax m"{tag} 완료"
-    }, "Luna", 50)
-
-    touch p2 = partner(one_night(x) -> x * 3, 14)
-
-    // 타임아웃 체크 후 재대기 가능
-    beg {
-        p1.finish(0.01)
-    } punish (TangledBondageError as err) {
-        whisper("아직 실행 중:", p1.name, p1.is_active())
-    }
-
-    touch results = kneel [p1, p2]
-    moan("결과:", results, "/ 상태:", p1.status, "/ fits:", p1 fits Partner)
-} aftercare
-```
-
-### `orgy(partners=2)` — 파트너 스레드 풀
-여러 `partner` 스레드가 공용 작업 큐를 분담해 병렬 처리하는 스레드 풀입니다.
-- `orgy(n)` (`n >= 1` 정수, 기본값 `2`): 자동 명명된 `partner` 스레드 `n`명 배치
-- `orgy(["Luna", "Aria", ...])` (비어 있지 않은 문자열 리스트): 지정한 이름의 `partner` 스레드들로 풀 구성 (각 파트너가 `cuffs`를 점유할 때도 실제 파트너 이름이 에러에 표시됨)
-
-| 속성 / 메서드 | 설명 |
-| --- | --- |
-| `pool.partners` | 풀에 참여 중인 `partner` 스레드 이름 목록(`List`, 읽기 전용) |
-| `pool.depth()` | 풀의 `partner` 스레드 수(`Number`) |
-| `pool.dispatch(fn, *args)` | `position`, `one_night`, 또는 `role` 메서드를 작업 큐에 제출하고 해당 작업의 **`LustPromise`** 반환 (개별 `.status`, `.then()`, `.on_ruin()`, `kneel job` 가능) |
-| `pool.finish(timeout=dry)` | 제출된 모든 작업이 끝날 때까지 대기하고 파트너 스레드들을 종료한 뒤, **각 작업의 반환값 리스트**를 제출 순서대로 반환. `timeout` 초과(풀은 종료되지 않아 재대기 가능) 또는 풀 내부 파트너의 자기대기(Self-Deadlock) 시 `TangledBondageError` 발생 |
-
-> `kneel pool`로도 `pool.finish()`와 동일하게 모든 작업을 대기할 수 있습니다. `pool.finish()`가 정상 완료되어 풀이 종료된 뒤에는 다시 `dispatch()`나 `finish()`를 호출할 수 없으므로 새 `orgy()`를 생성하세요.
-
-```lustscript
-foreplay {
-    touch lock = cuffs()
     touch pool = orgy(["Luna", "Aria"])
-    touch total = 0
-
-    touch job_a = pool.dispatch(one_night(bonus) -> {
-        refractory(40)
-        lock.tie_up()
-        beg {
-            total = total + bonus
-        } soothe {
-            lock.untie()
-        }
-        climax "A 완료"
-    }, 30)
-
-    pool.dispatch(one_night(bonus) -> {
-        refractory(20)
-        lock.tie_up()
-        beg {
-            total = total + bonus
-        } soothe {
-            lock.untie()
-        }
-        climax "B 완료"
-    }, 70)
-
-    touch note = job_a.then(one_night(msg) -> m"체이닝 -> {msg}")
-    touch reports = kneel pool
-    moan("파트너:", pool.partners, "/ 인원:", pool.depth(), "/ 보고서:", reports, "/ 합계:", total, "/", kneel note)
-} aftercare
-```
-
-### `pipe(capacity=0)` — 스레드 안전 FIFO 채널
-생산자-소비자 스레드 간 메시지를 안전하게 주고받는 FIFO 채널(`Pipe`)입니다. `capacity=0`(기본)은 무제한 버퍼, `capacity > 0`은 최대 버퍼 크기를 제한합니다.
-
-| 메서드 | 설명 |
-| --- | --- |
-| `ch.send(value, timeout=dry)` | 채널에 값 전송. 닫힌 채널에 전송하면 `LustRuntimeError`, 가득 찬 상태에서 `timeout` 초과 시 `TangledBondageError` |
-| `ch.recv(timeout=dry)` | 채널에서 값 수신. 닫히고 비어 있으면 `DryCollectionError`, 대기 중 `timeout` 초과 시 `TangledBondageError` |
-| `ch.try_recv(default=dry)` | 블로킹 없이 즉시 1개 수신 (비어 있으면 `default` 반환) |
-| `ch.close()` | 채널 닫기 (남은 버퍼 요소는 계속 `recv`/`caress` 가능) |
-| `ch.is_closed()` | 닫힘 여부 (`Bool`) |
-| `ch.depth()` | 현재 버퍼에 쌓인 항목 수 (`Number`) |
-
-> `caress msg in ch { ... }`로 채널이 닫히고 빌 때까지 스트리밍 순회할 수 있으며, `embrace pipe(8) as ch { ... }`로 블록 종료 시 자동 `close()`를 보장할 수 있습니다.
-
-```lustscript
-foreplay {
-    touch ch = pipe(4)
-    touch producer = partner("Producer", one_night() -> {
-        caress n in 1 all_the_way 3 {
-            ch.send(n * 10)
-        }
-        ch.close()
-    })
-
-    touch received = []
-    caress item in ch {
-        received.slide_in(item)
+    caress x in 1 all_the_way 4 {
+        pool.dispatch(one_night(v) -> v * v, x)
     }
-    kneel producer
-    moan("수신 완료:", received)     // [10, 20, 30]
+    touch results = pool.finish(5.0)
+    moan("파트너:", pool.partners, "| 결과:", results)   // [1, 4, 9, 16]
 } aftercare
 ```
 
 ---
 
-[← 이전: 04. 객체지향](04-oop.md) | [목차 (README)](../README.md) | [다음: 06. 모듈 시스템과 표준 모듈 →](06-modules-and-stdlib.md)
+## 5. 런타임 안전장치 & 실행 상한
+
+무한 루프나 과도한 메모리 할당으로부터 인터프리터를 보호하기 위해 기본 상한이 설정되어 있습니다.
+
+| 보호 대상 | 기본 상한 | 초과 시 예외 | 조정 방법 |
+| --- | --- | --- | --- |
+| `thrust` 반복 횟수 | `100,000`회 | `IgnoredSafewordError` | `--max-thrust N` (`0` 무제한), `--no-limits`, `chamber.set_safewords()` |
+| 범위 표현식 리스트 크기 | `100,000`개 | `RangeLimitError` | `--max-range N` (`0` 무제한), `--no-limits`, `chamber.set_safewords()` (`caress` 직결 시 상한 미적용) |
+| 함수·메서드 호출 깊이 | `150` (최대 `500`) | `OverstimulatedError` | `--max-depth N` (`1~500`), `--no-limits` (`500`), `chamber.set_safewords()` |
+| 비트 시프트(`<<`) / 정수 `**` | `100,000`비트 | `LustRuntimeError` | 고정 안전 상한 |
+| `String.pant(n)` 결과 길이 | `10,000,000`자 | `LustRuntimeError` | 고정 안전 상한 |
+
+```lustscript
+foreplay {
+    invite "std/chamber" as ch
+    moan("현재 상한:", ch.safewords())
+    ch.set_safewords({"max_thrust": 200000, "max_depth": 250})
+    moan("변경 후:", ch.safewords())
+} aftercare
+```

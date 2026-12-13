@@ -145,54 +145,43 @@
 
     monaco.languages.setMonarchTokensProvider(LANG_ID, {
       defaultToken: '',
-      structKeywords: ['foreplay', 'aftercare', 'from', 'invite', 'embrace'],
+      structKeywords: ['foreplay', 'aftercare', 'from', 'invite'],
       flowKeywords: [
         'tease', 'rough', 'fantasy', 'scene', 'thrust', 'caress', 'in',
         'edging', 'all_the_way', 'pace', 'deeper', 'safeword', 'climax',
-        'tease_out', 'beg', 'punish', 'soothe', 'spank', 'raw', 'crave', 'kneel', 'as',
+        'beg', 'punish', 'soothe', 'spank', 'as',
       ],
-      declKeywords: ['touch', 'chastity', 'position', 'one_night', 'role', 'contract', 'taboo', 'vow'],
+      declKeywords: ['touch', 'chastity', 'position', 'one_night', 'role', 'contract'],
       modifierKeywords: ['dom', 'sub', 'submits_to', 'obey', 'freeuse', 'exposed', 'intimate', 'locked'],
       opKeywords: ['and', 'or', 'not', 'roleplay_as', 'fits', 'harder', 'gentler'],
       constants: ['hard', 'soft', 'dry'],
       selfVars: ['self', 'master'],
-      ioBuiltins: ['moan', 'whimper', 'whisper', 'swallow', 'refractory', 'taste', 'harem', 'flesh', 'swear'],
-      memoryBuiltins: ['leash', 'yank', 'stretch', 'drain', 'maid'],
-      concurrencyBuiltins: ['cuffs', 'partner', 'orgy', 'pipe', 'race'],
+      ioBuiltins: ['moan', 'whimper', 'whisper', 'swallow', 'refractory', 'taste', 'harem', 'swear'],
+      memoryBuiltins: [],
+      concurrencyBuiltins: ['cuffs', 'partner', 'orgy'],
       types: [
-        'String', 'Number', 'Bool', 'Bytes', 'Dry', 'List', 'Dict', 'Set', 'Flow', 'Error', 'Taboo',
-        'Vow', 'Pipe', 'Server',
-        'Position', 'Role', 'Contract', 'Promise', 'Module', 'Pointer', 'Cuffs', 'Partner', 'Orgy',
+        'Dry', 'Bool', 'Number', 'String', 'List', 'Dict', 'Harem',
+        'Position', 'Role', 'Contract', 'Scar', 'Module',
+        'Cuffs', 'Partner', 'Orgy', 'Type', 'ErrorType',
         'LustError', 'LustSyntaxError', 'LustRuntimeError', 'LustNameError', 'LustTypeError',
         'TabooKeyError', 'TooDeepError', 'OverstimulatedError', 'RangeLimitError',
         'DryCollectionError', 'DryPullOutError', 'HardLimitError', 'ChastityViolationError',
-        'CollarViolationError', 'PrematureClimaxError', 'IgnoredSafewordException',
-        'BarebackSegfault', 'RawRequiredError', 'TangledBondageError', 'SpankError',
-        'BoundaryViolationError', 'ContractBreachError', 'DisobedienceError',
-        'RuinedPromiseError', 'ModuleInviteError', 'CircularInviteError', 'BlindfoldedError',
-        'VaultError', 'PillowtalkError', 'FetishError', 'TrystError', 'SwearError',
+        'CollarViolationError', 'PrematureClimaxError', 'IgnoredSafewordError',
+        'TangledBondageError', 'SpankError', 'BoundaryViolationError',
+        'ContractBreachError', 'DisobedienceError', 'ModuleInviteError',
+        'CircularInviteError', 'BlindfoldedError', 'PillowtalkError', 'SwearError',
       ],
-      magicMethods: [
-        'init', 'moan_as', 'caress_flow', 'enter_embrace', 'leave_embrace',
-        'op_add', 'op_sub', 'op_mul', 'op_div', 'op_floordiv', 'op_mod', 'op_pow',
-        'op_eq', 'op_lt', 'op_le', 'op_gt', 'op_ge', 'op_index', 'op_set_index',
-        'op_contains', 'op_neg',
-      ],
+      magicMethods: ['init', 'moan_as'],
       knownMethods: [
         'slide_in', 'slip_in', 'pull_out', 'banish', 'cleanse', 'tame', 'flip',
         'dress_up', 'seduce', 'melt_into', 'stroke', 'holds', 'spot', 'lace',
-        'peel', 'hold_back', 'depth', 'collar', 'uncollar', 'is_collared', 'spoil',
-        'unfasten', 'claim', 'kinks', 'desires', 'pairs', 'into', 'peek',
-        'entangle', 'confess', 'dismiss', 'release', 'to_list', 'overlap', 'exclude',
-        'clash', 'bows_to', 'dominates', 'next', 'is_spent', 'take', 'skip', 'collect', 'close',
+        'peel', 'hold_back', 'depth', 'collar', 'uncollar', 'is_collared', 'mirror',
+        'unfasten', 'kinks', 'desires', 'pairs', 'peek', 'entangle', 'absorb',
+        'claim', 'release', 'lineup', 'overlap', 'exclude', 'clash', 'bows_to', 'dominates',
         'scream', 'purr', 'undress', 'tear', 'swap',
-        'hides', 'leads_with', 'trails_with', 'muffle', 'pant',
-        'is_aching', 'is_active', 'is_satisfied', 'is_ruined', 'is_cancelled',
-        'cancel', 'await_for', 'then', 'on_ruin',
+        'leads_with', 'trails_with', 'muffle', 'pant',
+        'is_active', 'is_satisfied', 'is_ruined',
         'tie_up', 'untie', 'dispatch', 'finish',
-        'decode', 'hex', 'members', 'from_value', 'from_name',
-        'send', 'recv', 'try_recv', 'is_closed',
-        'start', 'stop', 'handle_once', 'is_running',
       ],
       tokenizer: {
         root: [
@@ -200,8 +189,8 @@
           [/@[A-Za-z_]\w*/, 'decorator'],
           [/m"/, { token: 'string', next: '@moanDouble' }],
           [/m'/, { token: 'string', next: '@moanSingle' }],
-          [/b"/, { token: 'string', next: '@stringDouble' }],
-          [/b'/, { token: 'string', next: '@stringSingle' }],
+          [/[rR]"/, { token: 'string', next: '@rawDouble' }],
+          [/[rR]'/, { token: 'string', next: '@rawSingle' }],
           [/"/, { token: 'string', next: '@stringDouble' }],
           [/'/, { token: 'string', next: '@stringSingle' }],
           [/0[xX][0-9a-fA-F_]+/, 'number'],
@@ -241,7 +230,7 @@
               },
             },
           ],
-          [/\*\*=|~\/=|\?\?=|<<=|>>=|->|==|!=|<=|>=|\+=|-=|\*=|\/=|%=|&=|\|=|\^=|\*\*|~\/|<<|>>|\?\?|\?\./, 'operator'],
+          [/\*\*=|~\/=|<<=|>>=|->|==|!=|<=|>=|\+=|-=|\*=|\/=|%=|&=|\|=|\^=|\*\*|~\/|<<|>>/, 'operator'],
           [/[+\-*/%&|^~<>=?!]/, 'operator'],
           [/[{}()\[\],.:;]/, 'delimiter'],
         ],
@@ -256,25 +245,35 @@
           [/[\/*]/, 'comment'],
         ],
         stringDouble: [
-          [/\\(?:[ntrv"'\\0]|x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4})/, 'string.escape'],
+          [/\\(?:[ntr"'\\0]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4})/, 'string.escape'],
           [/[^\\"]+/, 'string'],
           [/"/, 'string', '@pop'],
         ],
         stringSingle: [
-          [/\\(?:[ntrv"'\\0]|x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4})/, 'string.escape'],
+          [/\\(?:[ntr"'\\0]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4})/, 'string.escape'],
+          [/[^\\']+/, 'string'],
+          [/'/, 'string', '@pop'],
+        ],
+        rawDouble: [
+          [/\\./, 'string'],
+          [/[^\\"]+/, 'string'],
+          [/"/, 'string', '@pop'],
+        ],
+        rawSingle: [
+          [/\\./, 'string'],
           [/[^\\']+/, 'string'],
           [/'/, 'string', '@pop'],
         ],
         moanDouble: [
-          [/\{\{|\}\}|\\[{}]/, 'string.escape'],
-          [/\\(?:[ntrv"'\\0]|x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4})/, 'string.escape'],
+          [/\{\{|\}\}/, 'string.escape'],
+          [/\\(?:[ntr"'\\0]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4})/, 'string.escape'],
           [/\{/, { token: 'delimiter.interpolation', next: '@interpExpr' }],
           [/[^\\"{}]+/, 'string'],
           [/"/, 'string', '@pop'],
         ],
         moanSingle: [
-          [/\{\{|\}\}|\\[{}]/, 'string.escape'],
-          [/\\(?:[ntrv"'\\0]|x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4})/, 'string.escape'],
+          [/\{\{|\}\}/, 'string.escape'],
+          [/\\(?:[ntr"'\\0]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4})/, 'string.escape'],
           [/\{/, { token: 'delimiter.interpolation', next: '@interpExpr' }],
           [/[^\\'{}]+/, 'string'],
           [/'/, 'string', '@pop'],
@@ -500,7 +499,7 @@
               suggestions.push({
                 label: m.name,
                 kind: monaco.languages.CompletionItemKind.Method,
-                detail: `${m.visibility}${m.isStatic ? ' freeuse' : ''}${m.isAsync ? ' crave' : ''} position ${m.name}(${(m.params || []).join(', ')})`,
+                detail: `${m.visibility}${m.isStatic ? ' freeuse' : ''} position ${m.name}(${(m.params || []).join(', ')})`,
                 insertText: m.name + '($0)',
                 insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
                 sortText: '0_' + m.name,
@@ -554,7 +553,7 @@
           suggestions.push({
             label: fn.name,
             kind: monaco.languages.CompletionItemKind.Function,
-            detail: `${fn.isAsync ? 'crave ' : ''}position ${fn.name}(${(fn.params || []).join(', ')})`,
+            detail: `position ${fn.name}(${(fn.params || []).join(', ')})`,
             insertText: fn.name + '($0)',
             insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
             sortText: '0_' + fn.name,
@@ -660,7 +659,7 @@
             const members = Lang.getRoleMembers(info, roleName, accessMode);
             const mMatch = members.methods.find((m) => m.name === word);
             if (mMatch) {
-              const sig = `${mMatch.visibility}${mMatch.isStatic ? ' freeuse' : ''}${mMatch.isAsync ? ' crave' : ''} position ${mMatch.name}(${(mMatch.params || []).join(', ')})`;
+              const sig = `${mMatch.visibility}${mMatch.isStatic ? ' freeuse' : ''} position ${mMatch.name}(${(mMatch.params || []).join(', ')})`;
               return { contents: [{ value: buildDocMarkdown(sig, `${mMatch.declaredIn} 메서드`, '') }] };
             }
             const fMatch = members.fields.find((f) => f.name === word);
@@ -737,7 +736,7 @@
           const userFn = info.functions.find((f) => f.name === ctx.calleeName);
           if (userFn) {
             spec = {
-              signature: `${userFn.isAsync ? 'crave ' : ''}position ${userFn.name}(${(userFn.params || []).join(', ')})`,
+              signature: `position ${userFn.name}(${(userFn.params || []).join(', ')})`,
               detail: '사용자 정의 함수',
               params: (userFn.params || []).map((p) => ({ label: p, doc: '' })),
             };
@@ -784,7 +783,7 @@
           const rm = members.methods.find((m) => m.name === ctx.calleeName);
           if (rm) {
             spec = {
-              signature: `${rm.visibility}${rm.isStatic ? ' freeuse' : ''}${rm.isAsync ? ' crave' : ''} position ${rm.name}(${(rm.params || []).join(', ')})`,
+              signature: `${rm.visibility}${rm.isStatic ? ' freeuse' : ''} position ${rm.name}(${(rm.params || []).join(', ')})`,
               detail: `${rm.declaredIn} 메서드`,
               params: (rm.params || []).map((p) => ({ label: p, doc: '' })),
             };

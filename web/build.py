@@ -3,7 +3,7 @@
 LustScript (.ah) Static Documentation + Web Playground Site Builder
 ===================================================================
 외부 패키지 의존성 0개(Python 표준 라이브러리 전용)로 루트의 README.md, docs/*.md,
-LustScript.py, 예제 .ah 파일, lustscript-vscode 자산을 통합 빌드해 web/dist/를 생성합니다.
+lustscript/ 패키지, 예제 .ah 파일, lustscript-vscode 자산을 통합 빌드해 web/dist/를 생성합니다.
 
 사용법:
     python web/build.py
@@ -47,7 +47,7 @@ DOC_SPECS: List[DocSpec] = [
         out_rel="index.html",
         nav_num="00",
         nav_title="소개 & 치트시트",
-        page_title="LustScript (.ah) v2.4 — 공식 문서 & 웹 인터프리터",
+        page_title="LustScript (.ah) v3.0 — 공식 문서 & 웹 인터프리터",
         is_home=True,
     ),
     DocSpec(
@@ -87,8 +87,8 @@ DOC_SPECS: List[DocSpec] = [
         src_path=REPO_ROOT / "docs" / "05-advanced-runtime.md",
         out_rel="docs/05-advanced-runtime.html",
         nav_num="05",
-        nav_title="raw 메모리 · 비동기 · 동시성",
-        page_title="05. 심화 런타임 (raw 메모리 · 비동기 · 동시성) — LustScript",
+        nav_title="동시성 & 런타임 안전장치",
+        page_title="05. 동시성 (cuffs · partner · orgy) & 런타임 안전장치 — LustScript",
     ),
     DocSpec(
         slug="06-modules-and-stdlib",
@@ -121,61 +121,48 @@ DOC_SPECS: List[DocSpec] = [
 # LustScript Velvet Manor Static Syntax Highlighter (Zero External Dependencies)
 # =============================================================================
 
-_KW_STRUCT = frozenset({"foreplay", "aftercare", "from", "invite", "embrace"})
+_KW_STRUCT = frozenset({"foreplay", "aftercare", "from", "invite"})
 _KW_FLOW = frozenset(
     {
         "tease", "rough", "fantasy", "scene", "thrust", "caress", "in",
         "edging", "all_the_way", "pace", "deeper", "safeword", "climax",
-        "tease_out", "beg", "punish", "soothe", "spank", "raw", "crave", "kneel", "as",
+        "beg", "punish", "soothe", "spank", "as",
     }
 )
-_KW_DECL = frozenset({"touch", "chastity", "position", "one_night", "role", "contract", "taboo", "vow"})
+_KW_DECL = frozenset({"touch", "chastity", "position", "one_night", "role", "contract"})
 _KW_MOD = frozenset({"dom", "sub", "submits_to", "obey", "freeuse", "exposed", "intimate", "locked"})
 _KW_OP = frozenset({"and", "or", "not", "roleplay_as", "fits", "harder", "gentler"})
 _CONSTANTS = frozenset({"hard", "soft", "dry"})
 _SELF_VARS = frozenset({"self", "master"})
-_IO_BUILTINS = frozenset({"moan", "whimper", "whisper", "swallow", "refractory", "taste", "harem", "flesh", "swear"})
-_MEM_BUILTINS = frozenset({"leash", "yank", "stretch", "drain", "maid"})
-_CONC_BUILTINS = frozenset({"cuffs", "partner", "orgy", "pipe", "race"})
+_IO_BUILTINS = frozenset({"moan", "whimper", "whisper", "swallow", "refractory", "taste", "harem", "swear"})
+_MEM_BUILTINS: frozenset[str] = frozenset()
+_CONC_BUILTINS = frozenset({"cuffs", "partner", "orgy"})
 _TYPES = frozenset(
     {
-        "String", "Number", "Bool", "Bytes", "Dry", "List", "Dict", "Set", "Flow", "Error", "Taboo",
-        "Vow", "Pipe", "Server",
-        "Position", "Role", "Contract", "Promise", "Module", "Pointer", "Cuffs", "Partner", "Orgy",
+        "Dry", "Bool", "Number", "String", "List", "Dict", "Harem",
+        "Position", "Role", "Contract", "Scar", "Module",
+        "Cuffs", "Partner", "Orgy", "Type", "ErrorType",
         "LustError", "LustSyntaxError", "LustRuntimeError", "LustNameError", "LustTypeError",
         "TabooKeyError", "TooDeepError", "OverstimulatedError", "RangeLimitError",
         "DryCollectionError", "DryPullOutError", "HardLimitError", "ChastityViolationError",
-        "CollarViolationError", "PrematureClimaxError", "IgnoredSafewordException",
-        "BarebackSegfault", "RawRequiredError", "TangledBondageError", "SpankError",
-        "BoundaryViolationError", "ContractBreachError", "DisobedienceError",
-        "RuinedPromiseError", "ModuleInviteError", "CircularInviteError", "BlindfoldedError",
-        "VaultError", "PillowtalkError", "FetishError", "TrystError", "SwearError",
+        "CollarViolationError", "PrematureClimaxError", "IgnoredSafewordError",
+        "TangledBondageError", "SpankError", "BoundaryViolationError",
+        "ContractBreachError", "DisobedienceError", "ModuleInviteError",
+        "CircularInviteError", "BlindfoldedError", "PillowtalkError", "SwearError",
     }
 )
-_MAGIC = frozenset(
-    {
-        "init", "moan_as", "caress_flow", "enter_embrace", "leave_embrace",
-        "op_add", "op_sub", "op_mul", "op_div", "op_floordiv", "op_mod", "op_pow",
-        "op_eq", "op_lt", "op_le", "op_gt", "op_ge", "op_index", "op_set_index",
-        "op_contains", "op_neg",
-    }
-)
+_MAGIC = frozenset({"init", "moan_as"})
 _METHODS = frozenset(
     {
         "slide_in", "slip_in", "pull_out", "banish", "cleanse", "tame", "flip",
         "dress_up", "seduce", "melt_into", "stroke", "holds", "spot", "lace",
-        "peel", "hold_back", "depth", "collar", "uncollar", "is_collared", "spoil",
-        "unfasten", "claim", "kinks", "desires", "pairs", "into", "peek",
-        "entangle", "confess", "dismiss", "release", "to_list", "overlap", "exclude",
-        "clash", "bows_to", "dominates", "next", "is_spent", "take", "skip", "collect", "close",
+        "peel", "hold_back", "depth", "collar", "uncollar", "is_collared", "mirror",
+        "unfasten", "kinks", "desires", "pairs", "peek", "entangle", "absorb",
+        "claim", "release", "lineup", "overlap", "exclude", "clash", "bows_to", "dominates",
         "scream", "purr", "undress", "tear", "swap",
-        "hides", "leads_with", "trails_with", "muffle", "pant",
-        "is_aching", "is_active", "is_satisfied", "is_ruined", "is_cancelled",
-        "cancel", "await_for", "then", "on_ruin",
+        "leads_with", "trails_with", "muffle", "pant",
+        "is_active", "is_satisfied", "is_ruined",
         "tie_up", "untie", "dispatch", "finish",
-        "decode", "hex", "members", "from_value", "from_name",
-        "send", "recv", "try_recv", "is_closed",
-        "start", "stop", "handle_once", "is_running",
     }
 )
 
@@ -183,8 +170,8 @@ _NUM_RE = re.compile(
     r"0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d[\d_]*)?"
 )
 _IDENT_RE = re.compile(r"[A-Za-z_]\w*")
-_ESCAPE_RE = re.compile(r'\\(?:[ntrv"\'\\0]|x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4})')
-_OP_RE = re.compile(r"\*\*=|~/=|\?\?=|<<=|>>=|->|==|!=|<=|>=|\+=|-=|\*=|/=|%=|&=|\|=|\^=|\*\*|~/|<<|>>|\?\?|\?\.|[+\-*/%&|^~<>=?!]")
+_ESCAPE_RE = re.compile(r'\\(?:[ntr"\'\\0]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4})')
+_OP_RE = re.compile(r"\*\*=|~/=|<<=|>>=|->|==|!=|<=|>=|\+=|-=|\*=|/=|%=|&=|\|=|\^=|\*\*|~/|<<|>>|[+\-*/%&|^~<>=?!]")
 
 
 def _span(cls: str, text: str) -> str:
@@ -197,9 +184,9 @@ def highlight_lustscript(code: str) -> str:
     n = len(code)
     prev_was_dot = False
 
-    def scan_string(start: int, quote: str, is_moan: bool) -> int:
+    def scan_string(start: int, quote: str, *, is_moan: bool = False, is_raw: bool = False) -> int:
         idx = start
-        prefix = "m" + quote if is_moan else quote
+        prefix = code[start] + quote if (is_moan or is_raw) else quote
         out.append(_span("tok-string", prefix))
         idx += len(prefix)
         buf: List[str] = []
@@ -221,9 +208,8 @@ def highlight_lustscript(code: str) -> str:
                 idx += 2
                 continue
             if ch == "\\":
-                if is_moan and idx + 1 < n and code[idx + 1] in ("{", "}"):
-                    flush_buf()
-                    out.append(_span("tok-escape", code[idx : idx + 2]))
+                if is_raw:
+                    buf.append(code[idx : idx + 2])
                     idx += 2
                     continue
                 esc_m = _ESCAPE_RE.match(code, idx)
@@ -298,14 +284,13 @@ def highlight_lustscript(code: str) -> str:
                 i = m.end()
                 prev_was_dot = False
                 continue
-        # Moan-string or Bytes literal
-        if ch in ("m", "b") and i + 1 < n and code[i + 1] in ('"', "'"):
+        # Moan-string or Raw string literal
+        if ch in ("m", "r", "R") and i + 1 < n and code[i + 1] in ('"', "'"):
             if i == 0 or not (code[i - 1].isalnum() or code[i - 1] == "_"):
                 if ch == "m":
                     i = scan_string(i, code[i + 1], is_moan=True)
                 else:
-                    out.append(_span("tok-string", "b"))
-                    i = scan_string(i + 1, code[i + 1], is_moan=False)
+                    i = scan_string(i, code[i + 1], is_raw=True)
                 prev_was_dot = False
                 continue
         # Regular string
@@ -791,9 +776,9 @@ def render_doc_page(
         hero_html = f"""
         <section class="hero-banner">
           <div class="hero-eyebrow">Velvet Manor Edition · Python 무의존성 + 브라우저 Pyodide WASM</div>
-          <h1 class="hero-title">LustScript (.ah) v2.4</h1>
+          <h1 class="hero-title">LustScript (.ah) v3.0</h1>
           <p class="hero-desc">
-            단일 파일 파이썬 인터프리터와 브라우저 내장 웹 IDE를 한곳에서 만나보세요.
+            순수 Python 표준 라이브러리 기반 인터프리터와 브라우저 내장 웹 IDE를 한곳에서 만나보세요.
             문서의 모든 예제 코드 블록에서 <strong>▶ 실행</strong> 버튼을 누르면 즉시 웹 플레이그라운드에서 실행됩니다.
           </p>
           <div class="hero-actions">
@@ -802,9 +787,9 @@ def render_doc_page(
             <a class="btn btn-ghost" href="./docs/01-basics.html">기초 문법 시작하기 →</a>
           </div>
           <div class="hero-chips">
-            <span class="hero-chip"><strong>55</strong>개 전용 예약어</span>
-            <span class="hero-chip"><strong>32</strong>종 커스텀 예외</span>
-            <span class="hero-chip"><strong>OOP · async · raw 힙 · invite</strong></span>
+            <span class="hero-chip"><strong>48</strong>개 전용 키워드</span>
+            <span class="hero-chip"><strong>26</strong>종 커스텀 예외</span>
+            <span class="hero-chip"><strong>OOP · 동시성 · collar · invite</strong></span>
             <span class="hero-chip"><strong>서버 0대</strong> · 브라우저 WASM 실행</span>
           </div>
         </section>
@@ -849,7 +834,7 @@ def render_doc_page(
           <img src="{root_prefix}assets/lustscript-dark.svg" width="18" height="18" alt="" />
         </span>
         <span>LustScript</span>
-        <span class="brand-badge">v2.4</span>
+        <span class="brand-badge">v3.0</span>
       </a>
       <nav class="nav-links" aria-label="주요 메뉴">
         <a class="nav-link{" active" if doc.is_home else ""}" href="{root_prefix}index.html">홈</a>
@@ -914,7 +899,7 @@ def render_doc_page(
     <div class="search-modal">
       <div class="search-input-wrap">
         <span aria-hidden="true">🔍</span>
-        <input id="search-input" class="search-input" type="text" placeholder="제목, 본문 내용, 메서드, 에러명으로 검색... (예: collar, 영구 잠금, StickyLeakWarning)" autocomplete="off" />
+        <input id="search-input" class="search-input" type="text" placeholder="제목, 본문 내용, 메서드, 에러명으로 검색... (예: collar, 영구 잠금, NoAftercareWarning)" autocomplete="off" />
         <kbd class="search-esc-kbd">ESC</kbd>
         <button id="search-close" class="search-close-btn" type="button" aria-label="검색 닫기">✕</button>
       </div>
@@ -987,6 +972,7 @@ foreplay {
 """
     multifile_atelier = """// atelier.ah — main.ah에서 invite되는 커스텀 모듈
 chastity MANOR_NAME = "Velvet Manor"
+locked touch internal_secret = "외부 비공개"
 
 position house_motto() {
     climax m"[{MANOR_NAME}] 완벽한 몰입, 철저한 뒤처리."
@@ -1006,29 +992,37 @@ role VelvetGuest {
     }
 }
 """
-    heap_inspector_code = """// raw 가상 힙 & crave Promise 인스펙터 체험 예제
-// 실행 후 우측 '인스펙터' 탭을 열어 힙 슬롯과 Promise 상태를 확인해 보세요!
+    concurrency_inspector_code = """// 동시성 워커(partner · orgy · cuffs) & 인스펙터 체험 예제
+// 실행 후 우측 '인스펙터' 탭을 열어 워커 상태, safewords 상한, 전역 심볼을 확인해 보세요!
 
-crave position prepare_token(label) {
-    refractory(30)
+invite "std/chamber" as ch
+
+position prepare_token(label) {
+    refractory(20)
     climax label.scream()
 }
 
 foreplay {
-    touch p1 = prepare_token("velvet")
-    touch p2 = prepare_token("manor").then(one_night(s) -> m"[{s}]")
-    touch tokens = kneel [p1, p2]
-    moan("비동기 토큰:", tokens)
+    touch lock = cuffs()
+    touch p1 = partner("Aria", prepare_token, "velvet")
+    touch p2 = partner("Luna", prepare_token, "manor")
+    moan("파트너 결과:", p1.finish(), p2.finish())
 
-    raw {
-        touch safe_ptr = stretch({"status": "clean", "token": tokens[0]})
-        touch leak_ptr = stretch("일부러 drain하지 않은 누수 슬롯!")
-        moan("안전 슬롯:", yank(safe_ptr))
-        moan("누수 슬롯:", yank(leak_ptr))
-
-        // safe_ptr만 해제 → 실행 종료 시 StickyLeakWarning과 인스펙터 누수 배지 확인!
-        drain(safe_ptr)
+    touch pool = orgy(["Sera", "Kira"])
+    touch box = [0]
+    caress n in 1 all_the_way 4 {
+        pool.dispatch(one_night(v) -> {
+            lock.tie_up(2.0)
+            beg {
+                box[0] += v
+            } soothe {
+                lock.untie()
+            }
+            climax v * 10
+        }, n)
     }
+    moan("풀 결과:", pool.finish(), "| 합계:", box[0])
+    moan("안전장치:", ch.safewords())
 } aftercare
 """
 
@@ -1051,17 +1045,17 @@ foreplay {
         "demo": {
             "entry": "demo.ah",
             "files": {"demo.ah": demo_code},
-            "note": "demo.ah v2.4 종합 데모를 불러왔습니다.",
+            "note": "demo.ah v3.0 종합 데모를 불러왔습니다.",
         },
         "multifile": {
             "entry": "main.ah",
             "files": {"main.ah": multifile_main, "atelier.ah": multifile_atelier},
             "note": "멀티파일 워크스페이스(main.ah + atelier.ah)를 불러왔습니다.",
         },
-        "heap_inspector": {
-            "entry": "heap_demo.ah",
-            "files": {"heap_demo.ah": heap_inspector_code},
-            "note": "실행 후 우측 '인스펙터' 탭에서 힙 누수와 Promise 상태를 확인해 보세요!",
+        "concurrency_inspector": {
+            "entry": "concurrency_demo.ah",
+            "files": {"concurrency_demo.ah": concurrency_inspector_code},
+            "note": "실행 후 우측 '인스펙터' 탭에서 워커와 실행 상한, 전역 심볼을 확인해 보세요!",
         },
     }
     return (
@@ -1242,7 +1236,10 @@ def build_site(out_dir: Optional[Path] = None, *, quiet: bool = False) -> Path:
         if src_file.is_file():
             shutil.copy2(src_file, dist_root / "playground" / src_file.name)
 
-    shutil.copy2(REPO_ROOT / "LustScript.py", dist_root / "playground" / "runtime" / "LustScript.py")
+    lust_pkg_dst = dist_root / "playground" / "runtime" / "lustscript"
+    lust_pkg_dst.mkdir(parents=True, exist_ok=True)
+    for py_file in sorted((REPO_ROOT / "lustscript").glob("*.py")):
+        shutil.copy2(py_file, lust_pkg_dst / py_file.name)
     shutil.copy2(
         WEB_ROOT / "runtime" / "web_runner.py",
         dist_root / "playground" / "runtime" / "web_runner.py",

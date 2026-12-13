@@ -1,7 +1,19 @@
-/* LustScript Web Worker — Runs Pyodide + LustScript.py + web_runner.py */
+/* LustScript Web Worker — Runs Pyodide + lustscript package + web_runner.py */
 'use strict';
 
 const PYODIDE_BASE = 'https://cdn.jsdelivr.net/pyodide/v0.27.5/full/';
+const LUSTSCRIPT_FILES = [
+  '__init__.py',
+  '__main__.py',
+  'ast_nodes.py',
+  'cli.py',
+  'environment.py',
+  'errors.py',
+  'interpreter.py',
+  'lexer.py',
+  'parser.py',
+  'values.py',
+];
 
 let pyodide = null;
 let runtime = null;
@@ -75,6 +87,14 @@ function emitBridge(eventProxy) {
   self.postMessage({ type: 'event', event: payload });
 }
 
+async function fetchRuntimeText(url, label) {
+  const resp = await fetch(url, { cache: 'no-cache' });
+  if (!resp.ok) {
+    throw new Error(`${label} 로드 실패 (${resp.status})`);
+  }
+  return resp.text();
+}
+
 async function initEngine(sharedBuffer) {
   if (sharedBuffer && typeof SharedArrayBuffer !== 'undefined') {
     sab = sharedBuffer;
@@ -87,18 +107,21 @@ async function initEngine(sharedBuffer) {
   importScripts(PYODIDE_BASE + 'pyodide.js');
   pyodide = await loadPyodide({ indexURL: PYODIDE_BASE });
 
-  postStatus('loading', 'LustScript.py 인터프리터를 마운트하는 중...');
-  const [lustResp, runnerResp] = await Promise.all([
-    fetch('./runtime/LustScript.py', { cache: 'no-cache' }),
-    fetch('./runtime/web_runner.py', { cache: 'no-cache' }),
+  postStatus('loading', 'LustScript v3.0 인터프리터 패키지를 마운트하는 중...');
+  const [pkgSources, runnerSrc] = await Promise.all([
+    Promise.all(
+      LUSTSCRIPT_FILES.map((name) =>
+        fetchRuntimeText(`./runtime/lustscript/${name}`, `lustscript/${name}`)
+      )
+    ),
+    fetchRuntimeText('./runtime/web_runner.py', 'web_runner.py'),
   ]);
-  if (!lustResp.ok) throw new Error(`LustScript.py 로드 실패 (${lustResp.status})`);
-  if (!runnerResp.ok) throw new Error(`web_runner.py 로드 실패 (${runnerResp.status})`);
 
-  const [lustSrc, runnerSrc] = await Promise.all([lustResp.text(), runnerResp.text()]);
-  pyodide.FS.mkdirTree('/lustscript_sys');
+  pyodide.FS.mkdirTree('/lustscript_sys/lustscript');
   pyodide.FS.mkdirTree('/workspace');
-  pyodide.FS.writeFile('/lustscript_sys/LustScript.py', lustSrc, { encoding: 'utf8' });
+  LUSTSCRIPT_FILES.forEach((name, idx) => {
+    pyodide.FS.writeFile(`/lustscript_sys/lustscript/${name}`, pkgSources[idx], { encoding: 'utf8' });
+  });
   pyodide.FS.writeFile('/lustscript_sys/web_runner.py', runnerSrc, { encoding: 'utf8' });
 
   pyodide.globals.set('_js_emit', emitBridge);
@@ -109,6 +132,7 @@ async function initEngine(sharedBuffer) {
 import sys
 if "/lustscript_sys" not in sys.path:
     sys.path.insert(0, "/lustscript_sys")
+import lustscript
 import web_runner
 _runtime = web_runner.WebRuntime(
     workspace_root="/workspace",
@@ -124,6 +148,7 @@ _runtime = web_runner.WebRuntime(
     type: 'ready',
     sabEnabled: Boolean(ctrl),
     pythonVersion: pyodide.runPython('import sys; sys.version.split()[0]'),
+    lustscriptVersion: pyodide.runPython('import lustscript; lustscript.__version__'),
   });
 }
 

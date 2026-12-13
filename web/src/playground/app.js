@@ -46,10 +46,10 @@
   const replInput = document.getElementById('repl-input');
   const replSubmit = document.getElementById('repl-submit');
 
-  const heapSummary = document.getElementById('heap-summary');
-  const heapBody = document.getElementById('heap-body');
-  const promiseSummary = document.getElementById('promise-summary');
-  const promiseBody = document.getElementById('promise-body');
+  const workersSummary = document.getElementById('workers-summary');
+  const workersBody = document.getElementById('workers-body');
+  const safewordsSummary = document.getElementById('safewords-summary');
+  const safewordsBody = document.getElementById('safewords-body');
   const globalsSummary = document.getElementById('globals-summary');
   const globalsBody = document.getElementById('globals-body');
   const toastEl = document.getElementById('toast');
@@ -354,9 +354,6 @@
     } else if (kind === 'whimper') {
       addTag('whimper');
       body.textContent = evt.text || '';
-    } else if (kind === 'maid') {
-      addTag('maid');
-      body.textContent = evt.text || '';
     } else if (kind === 'warning') {
       addTag(evt.name || 'WARNING');
       body.textContent = evt.text || '';
@@ -407,68 +404,64 @@
   // Runtime Inspector Rendering
   function renderInspector(inspector) {
     if (!inspector) return;
-    const heap = inspector.heap || { active: [], freed: [], leakedCount: 0 };
-    const promises = inspector.promises || [];
+    const workers = inspector.workers || [];
+    const safewords = inspector.safewords || null;
     const globals = inspector.globals || [];
 
-    // Heap
-    heapSummary.textContent = `활성 ${heap.active.length} · 해제 ${heap.freed.length}`;
-    if (heap.leakedCount > 0) {
-      leakBadge.style.display = '';
-      leakBadge.className = 'tab-badge danger';
-      leakBadge.textContent = `누수 ${heap.leakedCount}`;
-    } else {
-      leakBadge.style.display = 'none';
-    }
+    if (leakBadge) leakBadge.style.display = 'none';
 
-    if (heap.active.length === 0 && heap.freed.length === 0) {
-      heapBody.innerHTML = '<div class="inspector-empty">할당된 raw 가상 힙 슬롯이 없습니다.</div>';
+    // Workers (Partner / Orgy)
+    workersSummary.textContent = `${workers.length}개`;
+    if (workers.length === 0) {
+      workersBody.innerHTML = '<div class="inspector-empty">실행된 partner/orgy 워커가 없습니다.</div>';
     } else {
-      let html = '';
-      if (heap.active.length > 0) {
-        html += '<div class="heap-grid">';
-        for (const slot of heap.active) {
-          html += `
-            <div class="heap-slot">
-              <div class="heap-slot-addr">${escapeHtml(slot.addr)} · ${escapeHtml(slot.type)}</div>
-              <div class="heap-slot-val">${escapeHtml(slot.value)}</div>
-            </div>
-          `;
-        }
-        html += '</div>';
-      } else {
-        html += '<div class="inspector-empty" style="color:var(--mint);">모든 가상 힙 블록이 안전하게 해제되었습니다.</div>';
-      }
-      if (heap.freed.length > 0) {
-        html += '<div class="freed-list">';
-        for (const addr of heap.freed) {
-          html += `<span class="freed-chip" title="drain/maid로 해제됨">${escapeHtml(addr)}</span>`;
-        }
-        html += '</div>';
-      }
-      heapBody.innerHTML = html;
-    }
-
-    // Promises
-    promiseSummary.textContent = `${promises.length}개`;
-    if (promises.length === 0) {
-      promiseBody.innerHTML = '<div class="inspector-empty">실행된 crave Promise가 없습니다.</div>';
-    } else {
-      promiseBody.innerHTML =
+      workersBody.innerHTML =
         '<div class="promise-list">' +
-        promises
-          .map(
-            (p) => `
+        workers
+          .map((w) => {
+            const badgeClass =
+              w.status === 'satisfied' || w.status === 'finished'
+                ? 'satisfied'
+                : w.status === 'ruined'
+                  ? 'ruined'
+                  : 'active';
+            return `
           <div class="promise-row">
-            <span>#${p.id} <strong>${escapeHtml(p.name)}</strong>${
-              p.detail ? ` <span style="color:var(--text-muted)">→ ${escapeHtml(p.detail)}</span>` : ''
+            <span>#${escapeHtml(w.id)} <strong>${escapeHtml(w.name)}</strong>${
+              w.detail ? ` <span style="color:var(--text-muted)">→ ${escapeHtml(w.detail)}</span>` : ''
             }</span>
-            <span class="promise-badge ${escapeHtml(p.status)}">${escapeHtml(p.status)}</span>
+            <span class="promise-badge ${badgeClass}">${escapeHtml(w.status)}</span>
           </div>
-        `
-          )
+        `;
+          })
           .join('') +
         '</div>';
+    }
+
+    // Safewords / Runtime Limits
+    if (!safewords) {
+      safewordsSummary.textContent = 'v3.0';
+      safewordsBody.innerHTML = '<div class="inspector-empty">아직 실행 기록이 없습니다.</div>';
+    } else {
+      safewordsSummary.textContent = `v${safewords.version || '3.0.0'} · ${safewords.platform || 'web'}`;
+      const rows = [
+        ['max_thrust', safewords.max_thrust === 0 ? '무제한 (0)' : String(safewords.max_thrust)],
+        ['max_depth', String(safewords.max_depth)],
+        ['max_range', safewords.max_range === 0 ? '무제한 (0)' : String(safewords.max_range)],
+      ];
+      safewordsBody.innerHTML = `
+        <table class="globals-table">
+          <thead><tr><th>항목</th><th>현재 상한</th></tr></thead>
+          <tbody>
+            ${rows
+              .map(
+                ([k, v]) =>
+                  `<tr><td><strong>${escapeHtml(k)}</strong></td><td style="color:var(--mint)">${escapeHtml(v)}</td></tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>
+      `;
     }
 
     // Globals
@@ -547,7 +540,8 @@
         setRuntimeUiState('', msg.message);
       } else if (msg.type === 'ready') {
         engineReady = true;
-        setRuntimeUiState('ready', `Python ${msg.pythonVersion} · LustScript v2.4 준비 완료`);
+        const verLabel = msg.lustscriptVersion ? `v${msg.lustscriptVersion}` : 'v3.0';
+        setRuntimeUiState('ready', `Python ${msg.pythonVersion} · LustScript ${verLabel} 준비 완료`);
         if (pendingAutorun) {
           pendingAutorun = false;
           runCurrentWorkspace();
@@ -600,7 +594,7 @@
             replOutput.scrollTop = replOutput.scrollHeight;
           }
         }
-        setRuntimeUiState('ready', 'LustScript v2.4 준비 완료');
+        setRuntimeUiState('ready', 'LustScript v3.0 준비 완료');
         replInput.focus();
       } else if (msg.type === 'fatal') {
         isRunning = false;

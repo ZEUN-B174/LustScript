@@ -72,7 +72,6 @@
         { token: 'type', foreground: '6EE7B7', fontStyle: 'bold' },
         { token: 'variable.self', foreground: 'FF85A1', fontStyle: 'italic' },
         { token: 'support.io', foreground: '56CFE1' },
-        { token: 'support.memory', foreground: 'FF6B6B', fontStyle: 'bold' },
         { token: 'support.method', foreground: 'F79D65' },
         { token: 'support.magic', foreground: '56CFE1', fontStyle: 'bold' },
         { token: 'entity.function', foreground: '7CC6FE' },
@@ -157,7 +156,6 @@
       constants: ['hard', 'soft', 'dry'],
       selfVars: ['self', 'master'],
       ioBuiltins: ['moan', 'whimper', 'whisper', 'swallow', 'refractory', 'taste', 'harem', 'swear'],
-      memoryBuiltins: [],
       concurrencyBuiltins: ['cuffs', 'partner', 'orgy'],
       types: [
         'Dry', 'Bool', 'Number', 'String', 'List', 'Dict', 'Harem',
@@ -222,7 +220,6 @@
                 '@constants': 'constant.language',
                 '@selfVars': 'variable.self',
                 '@ioBuiltins': 'support.io',
-                '@memoryBuiltins': 'support.memory',
                 '@concurrencyBuiltins': 'support.method',
                 '@types': 'type',
                 '@magicMethods': 'support.magic',
@@ -547,6 +544,23 @@
           });
         }
 
+        for (const imp of info.imports) {
+          if (!imp.alias || seen.has(imp.alias)) continue;
+          seen.add(imp.alias);
+          const stdMod = Lang.STDLIB[imp.modulePath];
+          suggestions.push({
+            label: imp.alias,
+            kind: monaco.languages.CompletionItemKind.Module,
+            detail: `모듈 "${imp.modulePath}"`,
+            documentation: stdMod
+              ? { value: stdMod.doc }
+              : { value: `외부 모듈 \`"${imp.modulePath}"\`` },
+            insertText: imp.alias,
+            sortText: '0_' + imp.alias,
+            range,
+          });
+        }
+
         for (const fn of info.functions) {
           if (seen.has(fn.name)) continue;
           seen.add(fn.name);
@@ -570,6 +584,19 @@
             detail: `${r.isDom ? 'dom role' : 'role'} ${r.name}`,
             insertText: r.name,
             sortText: '0_' + r.name,
+            range,
+          });
+        }
+
+        for (const c of info.contracts) {
+          if (seen.has(c.name)) continue;
+          seen.add(c.name);
+          suggestions.push({
+            label: c.name,
+            kind: monaco.languages.CompletionItemKind.Interface,
+            detail: `contract ${c.name}`,
+            insertText: c.name,
+            sortText: '0_' + c.name,
             range,
           });
         }

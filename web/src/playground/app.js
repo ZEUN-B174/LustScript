@@ -28,7 +28,6 @@
   };
   const consoleOutput = document.getElementById('console-output');
   const consoleCount = document.getElementById('console-count');
-  const leakBadge = document.getElementById('leak-badge');
   const elapsedLabel = document.getElementById('elapsed-label');
   const clearConsoleBtn = document.getElementById('clear-console-btn');
   const resetReplBtn = document.getElementById('reset-repl-btn');
@@ -330,6 +329,19 @@
     elapsedLabel.textContent = '';
   }
 
+  function openFileAndHighlightLine(fileName, line) {
+    if (!editor || !line) return;
+    if (fileName && files[fileName] !== undefined && fileName !== activeFile) {
+      files[activeFile] = editor.getValue();
+      activeFile = fileName;
+      renderFileTabs();
+      suppressEditorChange = true;
+      editor.setValue(files[activeFile] || '');
+      suppressEditorChange = false;
+    }
+    editor.highlightErrorLine(line);
+  }
+
   function appendLogEvent(targetContainer, evt, countOutput) {
     if (countOutput && logCount === 0) {
       consoleOutput.innerHTML = '';
@@ -365,12 +377,15 @@
         const jump = document.createElement('button');
         jump.type = 'button';
         jump.className = 'jump-line-btn';
-        jump.textContent = `L${evt.line} 이동 →`;
+        jump.textContent =
+          evt.file && evt.file !== activeFile
+            ? `${evt.file}:L${evt.line} 이동 →`
+            : `L${evt.line} 이동 →`;
         jump.addEventListener('click', () => {
           if (isMobileLayout() && mobileView === 'output') {
             setMobileView('editor');
           }
-          requestAnimationFrame(() => editor.highlightErrorLine(evt.line));
+          requestAnimationFrame(() => openFileAndHighlightLine(evt.file, evt.line));
         });
         row.appendChild(jump);
       }
@@ -408,15 +423,13 @@
     const safewords = inspector.safewords || null;
     const globals = inspector.globals || [];
 
-    if (leakBadge) leakBadge.style.display = 'none';
-
     // Workers (Partner / Orgy)
     workersSummary.textContent = `${workers.length}개`;
     if (workers.length === 0) {
       workersBody.innerHTML = '<div class="inspector-empty">실행된 partner/orgy 워커가 없습니다.</div>';
     } else {
       workersBody.innerHTML =
-        '<div class="promise-list">' +
+        '<div class="worker-list">' +
         workers
           .map((w) => {
             const badgeClass =
@@ -426,11 +439,11 @@
                   ? 'ruined'
                   : 'active';
             return `
-          <div class="promise-row">
+          <div class="worker-row">
             <span>#${escapeHtml(w.id)} <strong>${escapeHtml(w.name)}</strong>${
               w.detail ? ` <span style="color:var(--text-muted)">→ ${escapeHtml(w.detail)}</span>` : ''
             }</span>
-            <span class="promise-badge ${badgeClass}">${escapeHtml(w.status)}</span>
+            <span class="worker-badge ${badgeClass}">${escapeHtml(w.status)}</span>
           </div>
         `;
           })
@@ -572,7 +585,7 @@
         } else {
           setRuntimeUiState('error', `${res.errorType || 'LustError'} 발생`);
           if (res.line && editor) {
-            editor.highlightErrorLine(res.line);
+            openFileAndHighlightLine(res.file, res.line);
           }
         }
       } else if (msg.type === 'repl_done') {
@@ -641,6 +654,9 @@
     Atomics.store(ctrl, 1, len);
     Atomics.store(ctrl, 0, 1);
     Atomics.notify(ctrl, 0, 1);
+    if (activeRunMode === 'repl') {
+      setActivePanel('repl');
+    }
   });
 
   // Execute Active Workspace

@@ -1009,7 +1009,7 @@ class LustPartner:
                     self._thread_id = None
                 self._done.set()
 
-        if sys.platform == "emscripten":
+        if interpreter.single_thread or sys.platform == "emscripten":
             self._deferred = lambda: _execute(restore_tls=True)
         else:
             def runner() -> None:
@@ -1031,6 +1031,15 @@ class LustPartner:
     def is_active(self) -> bool: return self.status == "active"
     def is_satisfied(self) -> bool: return self.status == "satisfied"
     def is_ruined(self) -> bool: return self.status == "ruined"
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "name": self._name,
+                "status": self._status,
+                "value": self._value,
+                "error": self._error,
+            }
 
     def finish(self, timeout: Any = None, *, _line: Optional[int] = None) -> Any:
         wait_secs = _validate_wait_timeout(timeout, "partner.finish", _line)
@@ -1124,7 +1133,7 @@ class LustOrgy:
         self._worker_tids: set[int] = set()
         self._closing = False
         self._finished = False
-        self._single_thread = sys.platform == "emscripten"
+        self._single_thread = interpreter.single_thread or sys.platform == "emscripten"
         self._threads: list[threading.Thread] = []
         if not self._single_thread:
             for pname in self._partner_names:
@@ -1142,6 +1151,15 @@ class LustOrgy:
 
     def depth(self) -> int:
         return len(self._partner_names)
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "partners": list(self._partner_names),
+                "depth": len(self._partner_names),
+                "status": "finished" if self._finished else "active",
+                "pending_tasks": len(self._tasks),
+            }
 
     def dispatch(self, fn: Any, /, *args: Any, **kwargs: Any) -> None:
         if not isinstance(fn, _CALLABLE_TYPES):

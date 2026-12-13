@@ -416,7 +416,8 @@ function detectShellKind(shellPath, platform = process.platform) {
   const s = (shellPath || '').toLowerCase();
   if (s.includes('powershell') || s.includes('pwsh')) return 'powershell';
   if (s.includes('cmd.exe') || s === 'cmd') return 'cmd';
-  if (s.includes('bash') || s.includes('zsh') || s.includes('fish') || s.includes('sh') || s.includes('wsl')) {
+  if (s.includes('fish')) return 'fish';
+  if (s.includes('bash') || s.includes('zsh') || s.includes('sh') || s.includes('wsl')) {
     return 'posix';
   }
   return platform === 'win32' ? 'powershell' : 'posix';
@@ -460,6 +461,17 @@ function formatTerminalCommand(commandParts, shellKind, options = {}) {
     }
     segments.push(commandParts.map(quoteCmd).join(' '));
     return segments.join(' && ');
+  }
+  if (shellKind === 'fish') {
+    if (options.clear) segments.push('clear');
+    if (options.cwd) segments.push(`cd ${quotePosix(options.cwd)}`);
+    const cmdStr = commandParts.map(quotePosix).join(' ');
+    if (options.pythonPath) {
+      segments.push(`env PYTHONPATH=(string join ':' -- ${quotePosix(options.pythonPath)} $PYTHONPATH) ${cmdStr}`);
+    } else {
+      segments.push(cmdStr);
+    }
+    return segments.join('; and ');
   }
   // posix (bash / zsh / sh / git-bash)
   if (options.clear) segments.push('clear');

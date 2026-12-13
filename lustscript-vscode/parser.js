@@ -238,7 +238,6 @@ function tokenize(source, baseOffset = 0, baseLine = 1) {
         const c = advance();
         if (c === '\\') {
           if (pos >= n) {
-            addDiag(diagnostics, baseOffset + startPos, baseOffset + pos, 'LustSyntaxError: 닫히지 않은 raw 문자열 리터럴입니다.');
             break;
           }
           advance();
@@ -659,13 +658,16 @@ class Parser {
     return this.pos === 0 || this.current().line === this.previous().endLine;
   }
 
-  synchronize() {
+  synchronize(startPos = -1) {
     const starters = new Set([
       'FOREPLAY', 'TOUCH', 'CHASTITY', 'TEASE', 'FANTASY', 'THRUST', 'CARESS',
       'POSITION', 'CONTRACT', 'DOM', 'ROLE', 'LOCKED', 'INVITE', 'FROM', 'BEG', 'RBRACE', 'EOF',
     ]);
+    if (startPos >= 0 && this.pos <= startPos && !this.check('EOF')) {
+      this.advanceToken();
+    }
     while (!this.check('EOF')) {
-      if (this.previous().kind === 'SEMI' || this.previous().kind === 'RBRACE') return;
+      if (this.pos > startPos && (this.previous().kind === 'SEMI' || this.previous().kind === 'RBRACE')) return;
       if (starters.has(this.current().kind)) return;
       this.advanceToken();
     }
@@ -675,11 +677,15 @@ class Parser {
     const body = [];
     this.skipSemicolons();
     while (!this.check('EOF')) {
+      const beforePos = this.pos;
       try {
         body.push(this.parseStatement());
       } catch (err) {
         if (!(err instanceof ParseBailout)) throw err;
-        this.synchronize();
+        this.synchronize(beforePos);
+        if (this.pos === beforePos && !this.check('EOF')) {
+          this.advanceToken();
+        }
       }
       this.skipSemicolons();
     }
@@ -702,12 +708,16 @@ class Parser {
     try {
       this.skipSemicolons();
       while (!this.check('RBRACE') && !this.check('EOF')) {
+        const beforePos = this.pos;
         try {
           stmts.push(this.parseStatement());
         } catch (err) {
           if (!(err instanceof ParseBailout)) throw err;
-          this.synchronize();
+          this.synchronize(beforePos);
           if (this.check('RBRACE')) break;
+          if (this.pos === beforePos && !this.check('EOF')) {
+            this.advanceToken();
+          }
         }
         this.skipSemicolons();
       }
@@ -814,6 +824,7 @@ class Parser {
       body: block.stmts,
       hasAftercare: Boolean(afterTok),
       blockEnd: block.end,
+      keywordEnd: tok.end,
       start: tok.start,
       end: afterTok ? afterTok.end : block.end,
       line: tok.line,
@@ -1049,6 +1060,8 @@ class Parser {
       nameTok,
       params,
       body: block.stmts,
+      bodyStart: block.start,
+      bodyEnd: block.end,
       gag,
       blindfold,
       start: tok.start,
@@ -1076,6 +1089,7 @@ class Parser {
     const methods = [];
     this.skipSemicolons();
     while (!this.check('RBRACE') && !this.check('EOF')) {
+      const mStart = this.current().start;
       if (this.match('EXPOSED')) {
         if (this.check('EXPOSED')) {
           this.report(this.current(), "LustSyntaxError: 'exposed' 수식어는 메서드당 한 번만 지정할 수 있습니다.");
@@ -1083,8 +1097,8 @@ class Parser {
       }
       this.expect('POSITION', "contract 내부에는 '[exposed] position 이름(매개변수)' 형식의 메서드 규약만 선언할 수 있습니다.");
       const mTok = this.expectAttrName('규약 메서드 이름이 필요합니다.');
-      const { params } = this.parseParams();
-      methods.push({ name: mTok.value, nameTok: mTok, params });
+      const { params, rpEnd } = this.parseParams();
+      methods.push({ name: mTok.value, nameTok: mTok, params, start: mStart, end: rpEnd });
       this.skipSemicolons();
     }
     const rb = this.expect('RBRACE', "contract 본문을 닫는 '}'가 필요합니다.");
@@ -1191,6 +1205,8 @@ class Parser {
           nameTok: pd.nameTok,
           params: pd.params,
           body: pd.body,
+          bodyStart: pd.bodyStart,
+          bodyEnd: pd.bodyEnd,
           gag: pd.gag,
           blindfold: pd.blindfold,
           visibility,

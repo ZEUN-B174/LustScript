@@ -334,7 +334,10 @@ function inferAstType(node, ctx) {
       return null;
     case 'VarExpr': {
       if (node.name === 'self' && ctx.currentRole) return `role:${ctx.currentRole}`;
-      if (node.name === 'master' && ctx.currentRole) return `master:${ctx.currentRole}`;
+      if (node.name === 'master' && ctx.currentRole) {
+        const curRole = ctx.rolesByName.get(ctx.currentRole);
+        return curRole && curRole.parentName ? `master:${curRole.parentName}` : null;
+      }
       const imp = ctx.importsByAlias.get(node.name);
       if (imp) return `module:${imp.modulePath}`;
       if (ctx.rolesByName.has(node.name)) return `role-static:${node.name}`;
@@ -409,7 +412,6 @@ function getRoleMembersFromMaps(rolesByName, roleName, accessMode = 'external') 
   for (const cls of lineage) {
     const isOwner = cls.name === roleName;
     const isParent = cls.name !== roleName;
-    if (accessMode === 'master' && isOwner) continue;
 
     for (const f of cls.fields) {
       if (accessMode === 'static' && !f.isStatic) continue;
@@ -566,15 +568,23 @@ function analyzeDocument(text, options = {}) {
         if (Object.prototype.hasOwnProperty.call(FORBIDDEN_METHODS, expr.attr)) {
           const fm = FORBIDDEN_METHODS[expr.attr];
           const recvType = inferAstType(expr.obj, ctx);
-          const rep = (recvType && fm.byType[recvType]) || fm.defaultReplacement;
-          addLocalDiag(
-            expr.attrTok.start,
-            expr.attrTok.end,
-            fm.reason,
-            'forbidden-method',
-            'error',
-            { title: `'.${expr.attr}'를 '.${rep}'로 변경`, replaceStart: expr.attrTok.start, replaceEnd: expr.attrTok.end, replaceText: rep }
-          );
+          const isUserOrModule =
+            recvType &&
+            (recvType.startsWith('role:') ||
+              recvType.startsWith('role-static:') ||
+              recvType.startsWith('master:') ||
+              recvType.startsWith('module:'));
+          if (!isUserOrModule) {
+            const rep = (recvType && fm.byType[recvType]) || fm.defaultReplacement;
+            addLocalDiag(
+              expr.attrTok.start,
+              expr.attrTok.end,
+              fm.reason,
+              'forbidden-method',
+              'error',
+              { title: `'.${expr.attr}'를 '.${rep}'로 변경`, replaceStart: expr.attrTok.start, replaceEnd: expr.attrTok.end, replaceText: rep }
+            );
+          }
         }
         return;
       }
@@ -679,7 +689,135 @@ function analyzeDocument(text, options = {}) {
     }
   }
 
+  const predeclared = new WeakMap();
+
+  function buildPositionObj(stmt, isLocked) {
+    return {
+      name: stmt.name,
+      params: stmt.params.map((p) => p.name),
+      isLocked: Boolean(isLocked),
+      start: stmt.start,
+      end: stmt.end,
+      nameStart: stmt.nameTok.start,
+      nameEnd: stmt.nameTok.end,
+      gag: stmt.gag,
+      blindfold: stmt.blindfold,
+    };
+  }
+
+  function buildContractObj(stmt, isLocked) {
+    return {
+      name: stmt.name,
+      isLocked: Boolean(isLocked),
+      start: stmt.start,
+      end: stmt.end,
+      nameStart: stmt.nameTok.start,
+      nameEnd: stmt.nameTok.end,
+      methods: stmt.methods.map((m) => ({
+        name: m.name,
+        params: m.params.map((p) => p.name),
+        start: m.start,
+        end: m.end,
+        nameStart: m.nameTok.start,
+        nameEnd: m.nameTok.end,
+      })),
+    };
+  }
+
+  function buildRoleObj(stmt, isLocked) {
+    const fieldsList = stmt.fields.map((f) => ({
+      name: f.name,
+      isConst: f.isConst,
+      visibility: f.visibility,
+      isStatic: f.isStatic,
+      start: f.nameTok.start,
+      end: f.nameTok.end,
+      declStart: f.start,
+      declEnd: f.end,
+      nameStart: f.nameTok.start,
+      nameEnd: f.nameTok.end,
+      initExpr: f.init ? text.slice(f.init.start, f.init.end).trim() : null,
+      inferredType: null,
+      declaredIn: stmt.name,
+    }));
+    const methodsList = stmt.methods.map((m) => ({
+      name: m.name,
+      params: m.params.map((p) => p.name),
+      visibility: m.visibility,
+      isOverride: m.isOverride,
+      isStatic: m.isStatic,
+      gag: m.gag,
+      blindfold: m.blindfold,
+      start: m.start,
+      end: m.end,
+      bodyStart: m.bodyStart ?? null,
+      bodyEnd: m.bodyEnd ?? null,
+      nameStart: m.nameTok.start,
+      nameEnd: m.nameTok.end,
+      declaredIn: stmt.name,
+    }));
+    return {
+      name: stmt.name,
+      isDom: stmt.isDom,
+      isLocked: Boolean(isLocked),
+      parentName: stmt.parentName,
+      contracts: stmt.contracts,
+      start: stmt.start,
+      end: stmt.end,
+      nameStart: stmt.nameTok.start,
+      nameEnd: stmt.nameTok.end,
+      fields: fieldsList,
+      methods: methodsList,
+    };
+  }
+
+  function predeclareStmt(stmt, isLocked, isRootScope) {
+    if (!stmt) return;
+    if (stmt.type === 'LockedDeclStmt') {
+      predeclareStmt(stmt.decl, true, isRootScope);
+      return;
+    }
+    if (stmt.type === 'ForeplayStmt') {
+      if (isRootScope) predeclareBlock(stmt.body, true);
+      return;
+    }
+    if (stmt.type === 'PositionDecl') {
+      if (!predeclared.has(stmt)) {
+        const fnObj = buildPositionObj(stmt, isLocked);
+        predeclared.set(stmt, fnObj);
+        if (!functionsByName.has(stmt.name)) functionsByName.set(stmt.name, fnObj);
+        if (!currentScope().has(stmt.name)) defineSymbol(stmt.name, fnObj);
+      }
+      return;
+    }
+    if (stmt.type === 'ContractDecl') {
+      if (!predeclared.has(stmt)) {
+        const cObj = buildContractObj(stmt, isLocked);
+        predeclared.set(stmt, cObj);
+        if (!contractsByName.has(stmt.name)) contractsByName.set(stmt.name, cObj);
+        if (!currentScope().has(stmt.name)) defineSymbol(stmt.name, cObj);
+      }
+      return;
+    }
+    if (stmt.type === 'RoleDecl') {
+      if (!predeclared.has(stmt)) {
+        const roleObj = buildRoleObj(stmt, isLocked);
+        predeclared.set(stmt, roleObj);
+        if (!rolesByName.has(stmt.name)) rolesByName.set(stmt.name, roleObj);
+        if (!currentScope().has(stmt.name)) defineSymbol(stmt.name, roleObj);
+      }
+    }
+  }
+
+  function predeclareBlock(stmts, isRootScope = false) {
+    if (!Array.isArray(stmts)) return;
+    for (const stmt of stmts) {
+      predeclareStmt(stmt, false, isRootScope);
+    }
+  }
+
   function checkBlock(stmts, blockStart, blockEnd) {
+    predeclareBlock(stmts, false);
     let sawClimax = false;
     for (const stmt of stmts) {
       if (!stmt) continue;
@@ -697,14 +835,21 @@ function analyzeDocument(text, options = {}) {
     }
   }
 
-  function checkStmt(stmt, scopeStart, scopeEnd) {
+  function checkStmt(stmt, scopeStart, scopeEnd, isLocked = false) {
     if (!stmt) return;
     switch (stmt.type) {
       case 'LockedDeclStmt':
-        checkStmt(stmt.decl, scopeStart, scopeEnd);
+        checkStmt(stmt.decl, scopeStart, scopeEnd, true);
         return;
-      case 'ForeplayStmt':
-        foreplayBlocks.push({ start: stmt.start, end: stmt.end });
+      case 'ForeplayStmt': {
+        foreplayBlocks.push({
+          start: stmt.start,
+          end: stmt.end,
+          keywordStart: stmt.start,
+          keywordEnd: stmt.keywordEnd ?? stmt.start + 'foreplay'.length,
+          closePos: stmt.blockEnd - 1,
+          hasAftercare: stmt.hasAftercare,
+        });
         if (!stmt.hasAftercare) {
           addLocalDiag(
             stmt.blockEnd - 1,
@@ -715,17 +860,44 @@ function analyzeDocument(text, options = {}) {
             { title: 'aftercare 키워드 추가', insertOffset: stmt.blockEnd, insertText: ' aftercare' }
           );
         }
-        scopeStack.push(new Map());
-        checkBlock(stmt.body, stmt.start, stmt.end);
-        scopeStack.pop();
+        const isRootForeplay = scopeStack.length === 1;
+        if (isRootForeplay) {
+          checkBlock(stmt.body, scopeStart, scopeEnd);
+        } else {
+          scopeStack.push(new Map());
+          checkBlock(stmt.body, stmt.start, stmt.end);
+          scopeStack.pop();
+        }
         return;
+      }
       case 'InviteStmt': {
         const alias = stmt.alias || defaultModuleAlias(stmt.modulePath);
+        const aliasStart = (stmt.aliasTok || { start: stmt.pathStart }).start;
+        const aliasEnd = (stmt.aliasTok || { end: stmt.pathEnd }).end;
+        const existingAlias = currentScope().get(alias);
+        if (RESERVED_GLOBAL_NAMES.has(alias) || Object.prototype.hasOwnProperty.call(BUILTINS, alias)) {
+          addLocalDiag(
+            aliasStart,
+            aliasEnd,
+            `ChastityViolationError: 전역 예약 이름 또는 내장 함수 '${alias}'은(는) 모듈 별칭으로 가릴 수 없습니다.`,
+            'chastity-violation',
+            'error'
+          );
+        } else if (existingAlias && existingAlias.isConst) {
+          addLocalDiag(
+            aliasStart,
+            aliasEnd,
+            `ChastityViolationError: chastity 상수 '${alias}'을(를) 모듈 별칭으로 덮어쓸 수 없습니다.`,
+            'chastity-violation',
+            'error'
+          );
+        }
         const imp = {
           modulePath: stmt.modulePath,
           alias,
-          aliasStart: (stmt.aliasTok || { start: stmt.pathStart }).start,
-          aliasEnd: (stmt.aliasTok || { end: stmt.pathEnd }).end,
+          isConst: true,
+          aliasStart,
+          aliasEnd,
           pathStart: stmt.pathStart,
           pathEnd: stmt.pathEnd,
           start: stmt.start,
@@ -737,6 +909,16 @@ function analyzeDocument(text, options = {}) {
         return;
       }
       case 'FromInviteStmt': {
+        imports.push({
+          modulePath: stmt.modulePath,
+          alias: null,
+          aliasStart: stmt.pathStart,
+          aliasEnd: stmt.pathEnd,
+          pathStart: stmt.pathStart,
+          pathEnd: stmt.pathEnd,
+          start: stmt.start,
+          end: stmt.end,
+        });
         const stdMod = STDLIB[stmt.modulePath];
         for (const item of stmt.items) {
           let inferred = null;
@@ -799,6 +981,7 @@ function analyzeDocument(text, options = {}) {
         const vEntry = {
           name: stmt.name,
           isConst: stmt.isConst,
+          isLocked: Boolean(isLocked),
           isParam: false,
           isLoopVar: false,
           scopeStart,
@@ -820,7 +1003,10 @@ function analyzeDocument(text, options = {}) {
         if (stmt.target.type === 'VarExpr') {
           const tName = stmt.target.name;
           const existing = lookupSymbol(tName);
-          if (existing && existing.isConst) {
+          if (
+            (existing && existing.isConst) ||
+            (!existing && (RESERVED_GLOBAL_NAMES.has(tName) || Object.prototype.hasOwnProperty.call(BUILTINS, tName)))
+          ) {
             addLocalDiag(
               stmt.target.start,
               stmt.target.end,
@@ -828,17 +1014,27 @@ function analyzeDocument(text, options = {}) {
               'chastity-violation',
               'error'
             );
-          } else if (checkUndefined && stmt.type === 'AssignStmt' && !existing && !knownGlobals.has(tName)) {
+          } else if (checkUndefined && !existing && !knownGlobals.has(tName)) {
             const isRoleField = ctx.currentRole && getRoleMembersFromMaps(rolesByName, ctx.currentRole, 'self').fields.some((f) => f.name === tName);
             if (!isRoleField) {
-              addLocalDiag(
-                stmt.target.start,
-                stmt.target.end,
-                `선언되지 않은 변수 '${tName}'에 대입했습니다. 'touch ${tName} = ...'로 먼저 선언하세요.`,
-                'undeclared-assign',
-                'error',
-                { title: `'touch ' 추가하여 변수 선언`, insertOffset: stmt.start, insertText: 'touch ' }
-              );
+              if (stmt.type === 'AssignStmt') {
+                addLocalDiag(
+                  stmt.target.start,
+                  stmt.target.end,
+                  `선언되지 않은 변수 '${tName}'에 대입했습니다. 'touch ${tName} = ...'로 먼저 선언하세요.`,
+                  'undeclared-assign',
+                  'error',
+                  { title: `'touch ' 추가하여 변수 선언`, insertOffset: stmt.start, insertText: 'touch ' }
+                );
+              } else {
+                addLocalDiag(
+                  stmt.target.start,
+                  stmt.target.end,
+                  `정의되지 않은 변수 '${tName}'를 변경하려고 했습니다.`,
+                  'undefined-identifier',
+                  'error'
+                );
+              }
             }
           }
         } else {
@@ -923,16 +1119,7 @@ function analyzeDocument(text, options = {}) {
         return;
       }
       case 'PositionDecl': {
-        const fnObj = {
-          name: stmt.name,
-          params: stmt.params.map((p) => p.name),
-          start: stmt.start,
-          end: stmt.end,
-          nameStart: stmt.nameTok.start,
-          nameEnd: stmt.nameTok.end,
-          gag: stmt.gag,
-          blindfold: stmt.blindfold,
-        };
+        const fnObj = predeclared.get(stmt) || buildPositionObj(stmt, isLocked);
         functions.push(fnObj);
         functionsByName.set(stmt.name, fnObj);
         defineSymbol(stmt.name, fnObj);
@@ -962,19 +1149,7 @@ function analyzeDocument(text, options = {}) {
         return;
       }
       case 'ContractDecl': {
-        const cObj = {
-          name: stmt.name,
-          start: stmt.start,
-          end: stmt.end,
-          nameStart: stmt.nameTok.start,
-          nameEnd: stmt.nameTok.end,
-          methods: stmt.methods.map((m) => ({
-            name: m.name,
-            params: m.params.map((p) => p.name),
-            nameStart: m.nameTok.start,
-            nameEnd: m.nameTok.end,
-          })),
-        };
+        const cObj = predeclared.get(stmt) || buildContractObj(stmt, isLocked);
         contracts.push(cObj);
         contractsByName.set(stmt.name, cObj);
         defineSymbol(stmt.name, cObj);
@@ -996,45 +1171,13 @@ function analyzeDocument(text, options = {}) {
             );
           }
         }
-        const fieldsList = stmt.fields.map((f) => ({
-          name: f.name,
-          isConst: f.isConst,
-          visibility: f.visibility,
-          isStatic: f.isStatic,
-          start: f.start,
-          end: f.end,
-          nameStart: f.nameTok.start,
-          nameEnd: f.nameTok.end,
-          initExpr: f.init ? text.slice(f.init.start, f.init.end).trim() : null,
-          inferredType: f.init ? inferAstType(f.init, ctx) : null,
-          declaredIn: stmt.name,
-        }));
-        const methodsList = stmt.methods.map((m) => ({
-          name: m.name,
-          params: m.params.map((p) => p.name),
-          visibility: m.visibility,
-          isOverride: m.isOverride,
-          isStatic: m.isStatic,
-          gag: m.gag,
-          blindfold: m.blindfold,
-          start: m.start,
-          end: m.end,
-          nameStart: m.nameTok.start,
-          nameEnd: m.nameTok.end,
-          declaredIn: stmt.name,
-        }));
-        const roleObj = {
-          name: stmt.name,
-          isDom: stmt.isDom,
-          parentName: stmt.parentName,
-          contracts: stmt.contracts,
-          start: stmt.start,
-          end: stmt.end,
-          nameStart: stmt.nameTok.start,
-          nameEnd: stmt.nameTok.end,
-          fields: fieldsList,
-          methods: methodsList,
-        };
+        const roleObj = predeclared.get(stmt) || buildRoleObj(stmt, isLocked);
+        for (let idx = 0; idx < stmt.fields.length; idx++) {
+          const f = stmt.fields[idx];
+          if (f.init && roleObj.fields[idx]) {
+            roleObj.fields[idx].inferredType = inferAstType(f.init, ctx);
+          }
+        }
         roles.push(roleObj);
         rolesByName.set(stmt.name, roleObj);
         defineSymbol(stmt.name, roleObj);
@@ -1144,6 +1287,8 @@ function analyzeDocument(text, options = {}) {
         return;
     }
   }
+
+  predeclareBlock(ast.body, true);
 
   for (const stmt of ast.body) {
     checkStmt(stmt, 0, text.length);

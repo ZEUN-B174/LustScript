@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lustscript"
+dynamic = ["version"]
+description = "LustScript (.ah) — zero-dependency Python tree-walking interpreter with OOP, concurrency, modules, and Velvet Manor Web IDE"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = []
+
+[project.scripts]
+lustscript = "lustscript.cli:main"
+ah = "lustscript.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "lustscript.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["lustscript*"]

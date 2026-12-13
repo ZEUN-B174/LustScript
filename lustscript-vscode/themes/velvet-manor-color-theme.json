@@ -71,6 +71,7 @@
     },
     {
       "scope": [
+        "constant.language",
         "constant.language.boolean",
         "constant.language.null"
       ],
@@ -81,8 +82,7 @@
     },
     {
       "scope": [
-        "keyword.control.structure",
-        "keyword.control.import"
+        "keyword.control.structure"
       ],
       "settings": {
         "foreground": "#FF3B7F",
@@ -91,8 +91,7 @@
     },
     {
       "scope": [
-        "keyword.control.flow",
-        "keyword.control.import.as"
+        "keyword.control.flow"
       ],
       "settings": {
         "foreground": "#E95C9E"
@@ -101,9 +100,8 @@
     {
       "scope": [
         "storage.type",
-        "storage.type.function",
-        "storage.type.class",
-        "storage.type.interface"
+        "storage.type.string",
+        "storage.type.declaration"
       ],
       "settings": {
         "foreground": "#C77DFF"
@@ -111,9 +109,7 @@
     },
     {
       "scope": [
-        "storage.modifier",
-        "storage.modifier.dom",
-        "storage.modifier.inheritance"
+        "storage.modifier"
       ],
       "settings": {
         "foreground": "#A970FF",
@@ -140,6 +136,7 @@
     },
     {
       "scope": [
+        "storage.type.annotation.decorator",
         "entity.name.function.decorator",
         "entity.name.function.decorator.builtin",
         "punctuation.definition.decorator"
@@ -151,8 +148,10 @@
     },
     {
       "scope": [
+        "entity.name.type",
         "entity.name.type.class",
         "entity.name.type.interface",
+        "entity.name.type.exception",
         "entity.other.inherited-class",
         "entity.name.namespace",
         "support.type.primitive"
@@ -164,6 +163,7 @@
     },
     {
       "scope": [
+        "variable.language",
         "variable.language.self"
       ],
       "settings": {
@@ -173,6 +173,7 @@
     },
     {
       "scope": [
+        "support.function.builtin.io",
         "support.function.io"
       ],
       "settings": {
@@ -181,21 +182,9 @@
     },
     {
       "scope": [
-        "support.function.memory"
-      ],
-      "settings": {
-        "foreground": "#FF6B6B",
-        "fontStyle": "bold"
-      }
-    },
-    {
-      "scope": [
+        "support.function.builtin.concurrency",
         "support.function.concurrency",
-        "support.function.method",
-        "support.function.method.collection",
-        "support.function.method.string",
-        "support.function.method.runtime",
-        "support.function.method.stdlib"
+        "support.function.method"
       ],
       "settings": {
         "foreground": "#F79D65"

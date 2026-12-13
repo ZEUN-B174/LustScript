@@ -13,9 +13,11 @@ import argparse
 import functools
 import http.server
 import socketserver
-from pathlib import Path
 
-from build import DIST_ROOT, build_site
+try:
+    from build import DIST_ROOT, build_site
+except ImportError:
+    from web.build import DIST_ROOT, build_site
 
 
 class IsolatedHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):

@@ -3,7 +3,7 @@
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.sh | LUSTSCRIPT_VERSION=v2.3.0 sh
+#   curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.sh | LUSTSCRIPT_VERSION=v3.0.0 sh
 #   sh install.sh --from-local ./dist/lustscript
 #   sh install.sh --uninstall
 
@@ -99,7 +99,7 @@ detect_asset() {
             ;;
         *)
             echo "[LustScript] Unsupported OS: $os_name" >&2
-            echo "  You can still run LustScript directly with: python3 LustScript.py" >&2
+            echo "  You can still run LustScript directly with: python3 -m lustscript" >&2
             exit 1
             ;;
     esac
@@ -113,7 +113,7 @@ detect_asset() {
             ;;
         *)
             echo "[LustScript] Unsupported CPU architecture: $arch_name" >&2
-            echo "  You can still run LustScript directly with: python3 LustScript.py" >&2
+            echo "  You can still run LustScript directly with: python3 -m lustscript" >&2
             exit 1
             ;;
     esac

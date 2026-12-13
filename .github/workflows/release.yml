@@ -22,9 +22,16 @@ jobs:
         with:
           python-version: "3.13"
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Run unit tests and sample scripts
         run: |
           python -m unittest discover -s tests -v
+          python web/build.py
+          node tests/test_js_analyzer.js
           python -m lustscript -V
           python -m lustscript --check demo.ah
           python -m lustscript demo.ah

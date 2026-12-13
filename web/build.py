@@ -23,10 +23,17 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+import lustscript  # noqa: E402
+
 WEB_ROOT = REPO_ROOT / "web"
 SRC_ROOT = WEB_ROOT / "src"
 DIST_ROOT = WEB_ROOT / "dist"
 GITHUB_REPO_URL = "https://github.com/ZEUN-B174/LustScript"
+LUSTSCRIPT_VERSION = lustscript.__version__
+LUSTSCRIPT_SHORT_VERSION = ".".join(LUSTSCRIPT_VERSION.split(".")[:2])
 
 
 @dataclass
@@ -135,7 +142,6 @@ _KW_OP = frozenset({"and", "or", "not", "roleplay_as", "fits", "harder", "gentle
 _CONSTANTS = frozenset({"hard", "soft", "dry"})
 _SELF_VARS = frozenset({"self", "master"})
 _IO_BUILTINS = frozenset({"moan", "whimper", "whisper", "swallow", "refractory", "taste", "harem", "swear"})
-_MEM_BUILTINS: frozenset[str] = frozenset()
 _CONC_BUILTINS = frozenset({"cuffs", "partner", "orgy"})
 _TYPES = frozenset(
     {
@@ -337,8 +343,6 @@ def highlight_lustscript(code: str) -> str:
                 out.append(_span("tok-self", word))
             elif word in _IO_BUILTINS:
                 out.append(_span("tok-io", word))
-            elif word in _MEM_BUILTINS:
-                out.append(_span("tok-mem", word))
             elif word in _CONC_BUILTINS:
                 out.append(_span("tok-method", word))
             elif word in _TYPES:
@@ -430,6 +434,8 @@ def rewrite_href(href: str, doc: DocSpec) -> str:
     if path_part in ("AGENTS.md", "../AGENTS.md"):
         return f"{GITHUB_REPO_URL}/blob/main/AGENTS.md{anchor}"
     if path_part in ("LICENSE", "../LICENSE"):
+        if doc.slug == "vscode-extension" and path_part == "LICENSE":
+            return f"{GITHUB_REPO_URL}/blob/main/lustscript-vscode/LICENSE{anchor}"
         return f"{GITHUB_REPO_URL}/blob/main/LICENSE{anchor}"
     if path_part.startswith("docs/") and path_part.endswith(".md"):
         stem = Path(path_part).stem
@@ -444,6 +450,112 @@ def rewrite_href(href: str, doc: DocSpec) -> str:
         return f"{GITHUB_REPO_URL}/blob/main/{rel}{anchor}"
 
     return href
+
+
+_MATH_SYMBOLS: Dict[str, str] = {
+    "pi": "π",
+    "cup": "∪",
+    "cap": "∩",
+    "setminus": "∖",
+    "triangle": "△",
+    "subseteq": "⊆",
+    "supseteq": "⊇",
+    "times": "×",
+    "cdot": "·",
+    "le": "≤",
+    "ge": "≥",
+    "ne": "≠",
+    "infty": "∞",
+    "pm": "±",
+    "sin": "sin",
+    "cos": "cos",
+    "tan": "tan",
+    "log": "log",
+}
+
+
+def _read_braced_arg(expr: str, pos: int) -> Optional[Tuple[str, int]]:
+    while pos < len(expr) and expr[pos].isspace():
+        pos += 1
+    if pos >= len(expr) or expr[pos] != "{":
+        return None
+    depth = 1
+    i = pos + 1
+    while i < len(expr) and depth > 0:
+        if expr[i] == "{":
+            depth += 1
+        elif expr[i] == "}":
+            depth -= 1
+        i += 1
+    if depth != 0:
+        return None
+    return expr[pos + 1 : i - 1], i
+
+
+def _render_math_fragment(expr: str) -> str:
+    out: List[str] = []
+    i = 0
+    n = len(expr)
+    while i < n:
+        ch = expr[i]
+        if ch == "\\":
+            m = re.match(r"\\([A-Za-z]+)", expr[i:])
+            if m:
+                cmd = m.group(1)
+                after = i + len(m.group(0))
+                if cmd == "frac":
+                    num_res = _read_braced_arg(expr, after)
+                    if num_res is not None:
+                        den_res = _read_braced_arg(expr, num_res[1])
+                        if den_res is not None:
+                            num_html = _render_math_fragment(num_res[0].strip())
+                            den_html = _render_math_fragment(den_res[0].strip())
+                            num_plain = re.sub(r"<[^>]+>", "", num_html)
+                            den_plain = re.sub(r"<[^>]+>", "", den_html)
+                            num_part = f"({num_html})" if any(c.isspace() or c in "+-*/" for c in num_plain) else num_html
+                            den_part = f"({den_html})" if any(c.isspace() or c in "+-*/" for c in den_plain) else den_html
+                            out.append(f"{num_part} / {den_part}")
+                            i = den_res[1]
+                            continue
+                if cmd == "sqrt":
+                    arg_res = _read_braced_arg(expr, after)
+                    if arg_res is not None:
+                        inner_raw = arg_res[0].strip()
+                        inner_html = _render_math_fragment(inner_raw)
+                        inner_plain = re.sub(r"<[^>]+>", "", inner_html)
+                        if len(inner_plain) > 1 and not re.fullmatch(r"[A-Za-z0-9]+", inner_plain):
+                            out.append(f"√({inner_html})")
+                        else:
+                            out.append(f"√{inner_html}")
+                        i = arg_res[1]
+                        continue
+                if cmd in _MATH_SYMBOLS:
+                    out.append(html.escape(_MATH_SYMBOLS[cmd]))
+                    i = after
+                    continue
+            i += 1
+            if i < n:
+                out.append(html.escape(expr[i]))
+                i += 1
+            continue
+        if ch in ("^", "_"):
+            tag = "sup" if ch == "^" else "sub"
+            arg_res = _read_braced_arg(expr, i + 1)
+            if arg_res is not None:
+                out.append(f"<{tag}>{_render_math_fragment(arg_res[0].strip())}</{tag}>")
+                i = arg_res[1]
+                continue
+            if i + 1 < n and expr[i + 1].isalnum():
+                out.append(f"<{tag}>{html.escape(expr[i + 1])}</{tag}>")
+                i += 2
+                continue
+        out.append(html.escape(ch))
+        i += 1
+    return "".join(out)
+
+
+def render_inline_math(expr: str) -> str:
+    return f'<span class="math">{_render_math_fragment(expr.strip())}</span>'
 
 
 def render_inline(text: str, doc: DocSpec) -> str:
@@ -476,6 +588,13 @@ def render_inline(text: str, doc: DocSpec) -> str:
         return stash(f'<a href="{html.escape(url, quote=True)}"{extra}>{label}</a>')
 
     s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", repl_link, s)
+
+    # 2b. Inline LaTeX math $...$
+    s = re.sub(
+        r"(?<!\\)\$([^\s$](?:[^$\n]*?[^\s$])?)\$(?!\w)",
+        lambda m: stash(render_inline_math(m.group(1))),
+        s,
+    )
 
     # 3. Escape remaining raw HTML and apply bold / italic / strikethrough
     s = format_emphasis(s)
@@ -1238,11 +1357,17 @@ def build_site(out_dir: Optional[Path] = None, *, quiet: bool = False) -> Path:
 
     lust_pkg_dst = dist_root / "playground" / "runtime" / "lustscript"
     lust_pkg_dst.mkdir(parents=True, exist_ok=True)
+    pkg_filenames: List[str] = []
     for py_file in sorted((REPO_ROOT / "lustscript").glob("*.py")):
         shutil.copy2(py_file, lust_pkg_dst / py_file.name)
+        pkg_filenames.append(py_file.name)
     shutil.copy2(
         WEB_ROOT / "runtime" / "web_runner.py",
         dist_root / "playground" / "runtime" / "web_runner.py",
+    )
+    (dist_root / "playground" / "runtime" / "manifest.json").write_text(
+        json.dumps({"version": LUSTSCRIPT_VERSION, "files": pkg_filenames}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
     )
 
     # Generate browser bundles

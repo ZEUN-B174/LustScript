@@ -185,6 +185,7 @@ function makeRoleMethodCompletion(m, textAfterCursor, sortPrefix = '0') {
 function makeExternalModuleCompletions(modInfo, modulePath, textAfterCursor) {
   const items = [];
   for (const fn of modInfo.functions) {
+    if (fn.isLocked) continue;
     const item = new vscode.CompletionItem(fn.name, vscode.CompletionItemKind.Function);
     const sig = `position ${fn.name}(${fn.params.join(', ')})`;
     item.detail = `[${modulePath}] ${sig}`;
@@ -193,6 +194,7 @@ function makeExternalModuleCompletions(modInfo, modulePath, textAfterCursor) {
     items.push(item);
   }
   for (const r of modInfo.roles) {
+    if (r.isLocked) continue;
     const item = new vscode.CompletionItem(r.name, vscode.CompletionItemKind.Class);
     const sig = `${r.isDom ? 'dom ' : ''}role ${r.name}`;
     item.detail = `[${modulePath}] ${sig}`;
@@ -200,12 +202,13 @@ function makeExternalModuleCompletions(modInfo, modulePath, textAfterCursor) {
     items.push(item);
   }
   for (const c of modInfo.contracts) {
+    if (c.isLocked) continue;
     const item = new vscode.CompletionItem(c.name, vscode.CompletionItemKind.Interface);
     item.detail = `[${modulePath}] contract ${c.name}`;
     items.push(item);
   }
   for (const v of modInfo.variables) {
-    if (v.scopeStart !== 0) continue; // Only top-level exports
+    if (v.scopeStart !== 0 || v.isLocked) continue; // Only top-level public exports
     const item = new vscode.CompletionItem(
       v.name,
       v.isConst ? vscode.CompletionItemKind.Constant : vscode.CompletionItemKind.Variable
@@ -661,7 +664,7 @@ function createHoverProvider() {
             if (extFile) {
               const extInfo = getExternalModuleAnalysis(extFile);
               if (extInfo) {
-                const extFn = extInfo.functions.find((f) => f.name === word);
+                const extFn = extInfo.functions.find((f) => f.name === word && !f.isLocked);
                 if (extFn) {
                   const sig = `position ${extFn.name}(${extFn.params.join(', ')})`;
                   return new vscode.Hover(
@@ -670,14 +673,14 @@ function createHoverProvider() {
                   );
                 }
                 const extRole = extInfo.rolesByName.get(word);
-                if (extRole) {
+                if (extRole && !extRole.isLocked) {
                   const sig = `${extRole.isDom ? 'dom ' : ''}role ${extRole.name}`;
                   return new vscode.Hover(
                     buildMarkdownDoc(sig, `모듈 "${modPath}" 클래스`, ''),
                     wordRange
                   );
                 }
-                const extVar = extInfo.variables.find((v) => v.name === word && v.scopeStart === 0);
+                const extVar = extInfo.variables.find((v) => v.name === word && v.scopeStart === 0 && !v.isLocked);
                 if (extVar) {
                   const sig = `${extVar.isConst ? 'chastity' : 'touch'} ${extVar.name}${extVar.inferredType ? `: ${extVar.inferredType}` : ''}`;
                   return new vscode.Hover(
@@ -981,7 +984,7 @@ function createSignatureHelpProvider() {
               const extFile = resolveLocalModuleFile(document, modPath);
               if (extFile) {
                 const extInfo = getExternalModuleAnalysis(extFile);
-                const extFn = extInfo && extInfo.functions.find((f) => f.name === calleeName);
+                const extFn = extInfo && extInfo.functions.find((f) => f.name === calleeName && !f.isLocked);
                 if (extFn) {
                   signatures.push(
                     toSignatureInfo(
@@ -1146,19 +1149,19 @@ function createDefinitionProvider() {
             const extInfo = getExternalModuleAnalysis(extFile);
             if (extInfo) {
               const extUri = vscode.Uri.file(extFile);
-              const extFn = extInfo.functions.find((f) => f.name === word);
+              const extFn = extInfo.functions.find((f) => f.name === word && !f.isLocked);
               if (extFn) {
                 return new vscode.Location(extUri, toVscodeRange(extInfo.lineIndex, extFn.nameStart, extFn.nameEnd));
               }
               const extRole = extInfo.rolesByName.get(word);
-              if (extRole) {
+              if (extRole && !extRole.isLocked) {
                 return new vscode.Location(extUri, toVscodeRange(extInfo.lineIndex, extRole.nameStart, extRole.nameEnd));
               }
               const extContract = extInfo.contractsByName.get(word);
-              if (extContract) {
+              if (extContract && !extContract.isLocked) {
                 return new vscode.Location(extUri, toVscodeRange(extInfo.lineIndex, extContract.nameStart, extContract.nameEnd));
               }
-              const extVar = extInfo.variables.find((v) => v.name === word && v.scopeStart === 0);
+              const extVar = extInfo.variables.find((v) => v.name === word && v.scopeStart === 0 && !v.isLocked);
               if (extVar) {
                 return new vscode.Location(extUri, toVscodeRange(extInfo.lineIndex, extVar.start, extVar.end));
               }

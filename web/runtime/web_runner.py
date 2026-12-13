@@ -8,12 +8,10 @@ lustscript 패키지 코어를 수정하지 않고 브라우저(Emscripten/Pyodi
 from __future__ import annotations
 
 import json
-import math as py_math
 from pathlib import Path
 import platform
 import shutil
 import sys
-import threading
 import time
 from typing import Any, Callable, Optional
 
@@ -23,7 +21,6 @@ from lustscript.errors import (
     LustError,
     LustExit,
     LustRuntimeError,
-    LustTypeError,
     OverstimulatedError,
     _ClimaxSignal,
     _DeeperSignal,
@@ -37,8 +34,6 @@ from lustscript.values import (
     format_lust_value,
     lust_type_name,
 )
-
-_PLATFORM_PATCH_LOCK = threading.Lock()
 
 
 def _safe_preview(val: Any, max_len: int = 120) -> str:
@@ -70,7 +65,7 @@ class WebInterpreter(lustscript.Interpreter):
         )
         self._tracked_partners: list[LustPartner] = []
         self._tracked_orgies: list[LustOrgy] = []
-        super().__init__(debug=debug)
+        super().__init__(debug=debug, single_thread=single_thread)
 
     def _emit_event(self, event: dict[str, Any]) -> None:
         self._emit_fn(event)
@@ -89,30 +84,12 @@ class WebInterpreter(lustscript.Interpreter):
             self._emit_event({"kind": "warning", "name": name, "text": message})
 
     def _create_partner(self, raw_args: tuple[Any, ...], call_kwargs: dict[str, Any]) -> LustPartner:
-        if self._single_thread and sys.platform != "emscripten":
-            with _PLATFORM_PATCH_LOCK:
-                orig_platform = sys.platform
-                sys.platform = "emscripten"
-                try:
-                    p = LustPartner(raw_args, self, call_kwargs=call_kwargs)
-                finally:
-                    sys.platform = orig_platform
-        else:
-            p = LustPartner(raw_args, self, call_kwargs=call_kwargs)
+        p = LustPartner(raw_args, self, call_kwargs=call_kwargs)
         self._tracked_partners.append(p)
         return p
 
     def _create_orgy(self, n_or_names: Any) -> LustOrgy:
-        if self._single_thread and sys.platform != "emscripten":
-            with _PLATFORM_PATCH_LOCK:
-                orig_platform = sys.platform
-                sys.platform = "emscripten"
-                try:
-                    o = LustOrgy(n_or_names, self)
-                finally:
-                    sys.platform = orig_platform
-        else:
-            o = LustOrgy(n_or_names, self)
+        o = LustOrgy(n_or_names, self)
         self._tracked_orgies.append(o)
         return o
 
@@ -164,15 +141,8 @@ class WebInterpreter(lustscript.Interpreter):
             if name in self.builtins_env.cells:
                 self.builtins_env.cells[name].value = LustBuiltin(name, fn)
 
-    def _register_std_modules(self) -> None:
-        super()._register_std_modules()
-        if self._single_thread and "std/chamber" in self._module_cache:
-            self._module_cache["std/chamber"].exports["bed"] = LustBuiltin(
-                "chamber.bed", lambda: "web"
-            )
-
     def _platform_label(self) -> str:
-        if self._single_thread or sys.platform == "emscripten":
+        if self.single_thread or sys.platform == "emscripten":
             return "web"
         sys_name = platform.system().lower()
         return "macos" if sys_name == "darwin" else (sys_name or sys.platform)
@@ -181,28 +151,31 @@ class WebInterpreter(lustscript.Interpreter):
         """현재 동시성 워커, 실행 안전장치 상한, 최상위 변수 스냅샷을 반환합니다."""
         workers: list[dict[str, Any]] = []
         for idx, p in enumerate(self._tracked_partners[-25:], start=1):
-            st = p.status
+            snap = p.snapshot()
+            st = snap["status"]
             entry: dict[str, Any] = {
                 "id": f"P{idx}",
                 "kind": "partner",
-                "name": p.name,
+                "name": snap["name"],
                 "status": st,
             }
             if st == "satisfied":
-                entry["detail"] = _safe_preview(p._value, 80)
-            elif st == "ruined" and p._error is not None:
-                entry["detail"] = str(p._error)[:100]
+                entry["detail"] = _safe_preview(snap["value"], 80)
+            elif st == "ruined" and snap["error"] is not None:
+                entry["detail"] = str(snap["error"])[:100]
             workers.append(entry)
 
         for idx, o in enumerate(self._tracked_orgies[-25:], start=1):
-            st = "finished" if o._finished else "active"
+            snap = o.snapshot()
+            partners = snap["partners"]
+            depth = snap["depth"]
             workers.append(
                 {
                     "id": f"O{idx}",
                     "kind": "orgy",
-                    "name": f"orgy({o.depth()}): " + ", ".join(o._partner_names[:4]) + ("…" if o.depth() > 4 else ""),
-                    "status": st,
-                    "detail": f"작업 대기 {len(o._tasks)}건",
+                    "name": f"orgy({depth}): " + ", ".join(partners[:4]) + ("…" if depth > 4 else ""),
+                    "status": snap["status"],
+                    "detail": f"작업 대기 {snap['pending_tasks']}건",
                 }
             )
 
@@ -248,6 +221,7 @@ class WebRuntime:
         self.single_thread = single_thread
         self._repl_interp: Optional[WebInterpreter] = None
         self._repl_buffer: list[str] = []
+        self._workspace_files: dict[str, str] = {}
 
     def _safe_workspace_path(self, rel_name: str) -> Path:
         cleaned = rel_name.replace("\\", "/").lstrip("/")
@@ -257,6 +231,7 @@ class WebRuntime:
         return self.workspace_root.joinpath(*parts)
 
     def _sync_workspace(self, files: dict[str, str]) -> None:
+        self._workspace_files = dict(files)
         if self.workspace_root.exists():
             shutil.rmtree(self.workspace_root)
         self.workspace_root.mkdir(parents=True, exist_ok=True)
@@ -265,11 +240,50 @@ class WebRuntime:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
 
-    def _error_payload(self, err: LustError, *, needs_more: Optional[bool] = None) -> dict[str, Any]:
+    def _resolve_error_file(
+        self, err: LustError, workspace_files: Optional[dict[str, str]] = None
+    ) -> Optional[str]:
+        if getattr(err, "_is_blindfolded", False) or not err.file:
+            return None
+        raw = str(err.file).replace("\\", "/")
+        if raw.startswith("<") or raw == "__repl__.ah" or raw.endswith("/__repl__.ah"):
+            return None
+        if workspace_files:
+            if raw in workspace_files:
+                return raw
+            ws_posix = str(self.workspace_root).replace("\\", "/").rstrip("/") + "/"
+            if raw.startswith(ws_posix):
+                rel = raw[len(ws_posix) :]
+                if rel in workspace_files:
+                    return rel
+            try:
+                ws_resolved = str(self.workspace_root.resolve()).replace("\\", "/").rstrip("/") + "/"
+                raw_resolved = str(Path(err.file).resolve()).replace("\\", "/")
+                if raw_resolved.startswith(ws_resolved):
+                    rel = raw_resolved[len(ws_resolved) :]
+                    if rel in workspace_files:
+                        return rel
+            except Exception:
+                pass
+            target_name = Path(raw).name
+            matches = [k for k in workspace_files if Path(k).name == target_name]
+            if len(matches) == 1:
+                return matches[0]
+        return raw
+
+    def _error_payload(
+        self,
+        err: LustError,
+        *,
+        needs_more: Optional[bool] = None,
+        workspace_files: Optional[dict[str, str]] = None,
+    ) -> dict[str, Any]:
+        err_file = self._resolve_error_file(err, workspace_files)
         payload: dict[str, Any] = {
             "ok": False,
             "errorType": err.kind,
             "line": err.line,
+            "file": err_file,
             "message": err.raw_message,
             "fullError": str(err),
         }
@@ -280,6 +294,7 @@ class WebRuntime:
                 "kind": "error",
                 "errorType": err.kind,
                 "line": err.line,
+                "file": err_file,
                 "message": err.raw_message,
                 "text": str(err),
             }
@@ -317,7 +332,7 @@ class WebRuntime:
                 OverstimulatedError("호출 또는 표현식 중첩 깊이가 한도를 초과했습니다.")
             )
         except LustError as err:
-            result = self._error_payload(err)
+            result = self._error_payload(err, workspace_files=files)
         except Exception as exc:
             result = {
                 "ok": False,
@@ -435,7 +450,7 @@ class WebRuntime:
         except LustError as err:
             if isinstance(err, LustRuntimeError):
                 interp._attach_error_context(err, err.line)
-            result = self._error_payload(err, needs_more=False)
+            result = self._error_payload(err, needs_more=False, workspace_files=self._workspace_files)
         except Exception as exc:
             result = {
                 "ok": False,

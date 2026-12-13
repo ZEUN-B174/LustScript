@@ -761,6 +761,10 @@ class TestConcurrencyAndEmscripten(unittest.TestCase):
         with mock.patch.object(sys, "platform", "emscripten"):
             run_code(code)
 
+        # Explicit single_thread=True without mutating sys.platform
+        with mock.patch.object(sys, "platform", "win32"):
+            Interpreter(single_thread=True).run_source(code)
+
 
 class TestModulesAndStdlib(unittest.TestCase):
     def test_file_modules_locked_and_circular_invite(self) -> None:
@@ -870,6 +874,21 @@ class TestModulesAndStdlib(unittest.TestCase):
         with self.assertRaises(LustExit) as ctx:
             run_code('invite "std/chamber" as ch\nbeg { ch.retreat(7) } punish (e) { moan("bad") }')
         self.assertEqual(ctx.exception.code, 7)
+
+        # smooth() large digits must not hang and invite alias must bind as chastity
+        run_code(
+            """
+            invite "std/pleasure" as p
+            swear(p.smooth(12345, -(10 ** 10)) == 0)
+            swear(p.smooth(12345, 10 ** 10) == 12345)
+            swear(p.smooth(1.5, -(10 ** 10)) == 0.0)
+            swear(p.smooth(1.5, 10 ** 10) == 1.5)
+            """
+        )
+        with self.assertRaises(ChastityViolationError):
+            run_code('invite "std/pleasure" as p\np = 1')
+        with self.assertRaises(ChastityViolationError):
+            run_code('invite "std/pleasure" as p\ntouch p = 1')
 
 
 class TestCLIReplAndExamples(unittest.TestCase):

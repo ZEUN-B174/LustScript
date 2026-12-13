@@ -56,7 +56,7 @@
       if (!codeEl) return;
       const code = (codeEl.textContent || '').replace(/\n$/, '');
       const encoded = await encodeSnippetForUrl(code);
-      const targetUrl = `${rootPrefix}playground/#code=${encodeURIComponent(encoded)}&autorun=1`;
+      const targetUrl = `${rootPrefix}playground/index.html#code=${encodeURIComponent(encoded)}&autorun=1`;
       if (event.ctrlKey || event.metaKey) {
         window.open(targetUrl, '_blank', 'noopener');
       } else {

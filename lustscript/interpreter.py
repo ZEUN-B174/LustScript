@@ -79,8 +79,10 @@ class Interpreter:
         max_range: Optional[int] = MAX_RANGE_SIZE,
         script_args: Optional[list[str]] = None,
         main_script_path: Optional[str] = None,
+        single_thread: Optional[bool] = None,
     ) -> None:
         self.debug = debug
+        self.single_thread: bool = (sys.platform == "emscripten") if single_thread is None else bool(single_thread)
         self.max_thrust = 0 if (max_thrust is None or int(max_thrust) <= 0) else int(max_thrust)
         self.max_range = 0 if (max_range is None or int(max_range) <= 0) else int(max_range)
         depth = self.MAX_CALL_DEPTH if max_depth is None else int(max_depth)
@@ -356,8 +358,21 @@ class Interpreter:
         def p_smooth(x: Any, *rest: Any) -> Any:
             v = _req_num(x, "smooth()")
             try:
-                if not rest: return round(v)
-                if len(rest) == 1 and _is_int(rest[0]): return round(v, rest[0])
+                if not rest:
+                    return round(v)
+                if len(rest) == 1 and _is_int(rest[0]):
+                    digits = rest[0]
+                    if abs(digits) > 1000:
+                        if isinstance(v, float):
+                            if not math.isfinite(v):
+                                raise ValueError("cannot round non-finite float")
+                            return 0.0 if digits < 0 else v
+                        if digits > 0:
+                            return v
+                        if v == 0 or abs(v).bit_length() < abs(digits) * 3:
+                            return 0
+                        raise OverflowError("자릿수(digits) 범위가 허용 한도를 초과했습니다.")
+                    return round(v, digits)
             except (ValueError, OverflowError) as err:
                 raise LustRuntimeError(f"smooth() 계산 오류: {err}")
             raise LustTypeError("smooth()의 자릿수 인자는 정수여야 합니다 (최대 2개 인자).")
@@ -593,7 +608,7 @@ class Interpreter:
             return os.environ.pop(_require_env_name(name, "clear_scent"), None) is not None
 
         def c_bed() -> str:
-            if sys.platform == "emscripten": return "web"
+            if self.single_thread or sys.platform == "emscripten": return "web"
             sys_name = platform.system().lower()
             return "macos" if sys_name == "darwin" else (sys_name or sys.platform)
 
@@ -673,6 +688,8 @@ class Interpreter:
                 cur_line = getattr(stmt, "line", None)
                 last_val = self.exec_stmt(stmt, self.global_env)
             return last_val
+        except LustRuntimeError as err:
+            raise self._attach_error_context(err, err.line if err.line is not None else cur_line)
         except RecursionError:
             raise self._attach_error_context(
                 OverstimulatedError("호출 또는 표현식 중첩 깊이가 파이썬 실행 한도를 초과했습니다."),
@@ -811,7 +828,7 @@ class Interpreter:
                     f"모듈 이름 '{alias}'를 식별자로 사용할 수 없습니다. 'invite \"{stmt.module_path}\" as 별칭'으로 지정하세요.",
                     stmt.line,
                 )
-            env.define(alias, mod, line=stmt.line)
+            env.define(alias, mod, is_const=True, line=stmt.line)
         elif isinstance(stmt, FromInviteStmt):
             mod = self._load_module(stmt.module_path, stmt.line)
             for orig, bind in stmt.items:

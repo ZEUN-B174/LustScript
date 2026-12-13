@@ -739,10 +739,15 @@ kbd {
 .tok-type { color: #6ee7b7; font-weight: 700; }
 .tok-self { color: #ff85a1; font-style: italic; }
 .tok-io { color: #56cfe1; }
-.tok-mem { color: #ff6b6b; font-weight: 700; }
 .tok-method { color: #f79d65; }
 .tok-prop { color: #d7a1f9; }
 .tok-op { color: #f48fb1; }
+
+.math {
+  font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif;
+  color: #f4d8e8;
+  padding: 0 2px;
+}
 
 /* Prev / Next Navigation */
 .pager {

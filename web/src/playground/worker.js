@@ -107,10 +107,26 @@ async function initEngine(sharedBuffer) {
   importScripts(PYODIDE_BASE + 'pyodide.js');
   pyodide = await loadPyodide({ indexURL: PYODIDE_BASE });
 
-  postStatus('loading', 'LustScript v3.0 인터프리터 패키지를 마운트하는 중...');
+  let manifest = { version: '3.0.0', files: LUSTSCRIPT_FILES };
+  try {
+    const manifestResp = await fetch('./runtime/manifest.json', { cache: 'no-cache' });
+    if (manifestResp.ok) {
+      const parsed = await manifestResp.json();
+      if (parsed && Array.isArray(parsed.files) && parsed.files.length > 0) {
+        manifest = {
+          version: typeof parsed.version === 'string' && parsed.version ? parsed.version : manifest.version,
+          files: parsed.files,
+        };
+      }
+    }
+  } catch (_err) {
+    // Fallback to embedded file list if manifest.json is unavailable
+  }
+
+  postStatus('loading', `LustScript v${manifest.version} 인터프리터 패키지를 마운트하는 중...`);
   const [pkgSources, runnerSrc] = await Promise.all([
     Promise.all(
-      LUSTSCRIPT_FILES.map((name) =>
+      manifest.files.map((name) =>
         fetchRuntimeText(`./runtime/lustscript/${name}`, `lustscript/${name}`)
       )
     ),
@@ -119,7 +135,7 @@ async function initEngine(sharedBuffer) {
 
   pyodide.FS.mkdirTree('/lustscript_sys/lustscript');
   pyodide.FS.mkdirTree('/workspace');
-  LUSTSCRIPT_FILES.forEach((name, idx) => {
+  manifest.files.forEach((name, idx) => {
     pyodide.FS.writeFile(`/lustscript_sys/lustscript/${name}`, pkgSources[idx], { encoding: 'utf8' });
   });
   pyodide.FS.writeFile('/lustscript_sys/web_runner.py', runnerSrc, { encoding: 'utf8' });

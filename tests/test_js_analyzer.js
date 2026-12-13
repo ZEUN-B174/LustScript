@@ -99,6 +99,116 @@ assert.deepStrictEqual(
   'Auto constructor must include only exposed mutable touch fields'
 );
 
+// 3b. Symbol offset metadata & FromInvite / master / obey regression checks
+{
+  const metaDoc = [
+    'from "./mod.ah" invite helper',
+    'contract Pingable { exposed position ping(a) }',
+    'dom role Base {',
+    '    exposed touch hp = 10',
+    '    freeuse position util() { climax 1 }',
+    '    locked position secret() { climax 0 }',
+    '    exposed position ping(a) { climax a }',
+    '}',
+    'role Child sub Base submits_to Pingable {',
+    '    obey exposed position ping(a) { climax master.ping(a) + 1 }',
+    '}',
+    'foreplay {',
+    '    touch c = Child()',
+    '} aftercare',
+  ].join('\n');
+
+  const mInfo = analyzer.analyzeDocument(metaDoc);
+  assert.strictEqual(mInfo.foreplayBlocks.length, 1);
+  const fb = mInfo.foreplayBlocks[0];
+  assert.strictEqual(typeof fb.keywordStart, 'number');
+  assert.strictEqual(typeof fb.keywordEnd, 'number');
+  assert.strictEqual(typeof fb.closePos, 'number');
+  assert.strictEqual(fb.hasAftercare, true);
+
+  const baseRole = mInfo.rolesByName.get('Base');
+  assert.strictEqual(typeof baseRole.fields[0].declStart, 'number');
+  assert.strictEqual(typeof baseRole.fields[0].declEnd, 'number');
+  assert.strictEqual(typeof baseRole.fields[0].start, 'number');
+  assert.strictEqual(typeof baseRole.fields[0].end, 'number');
+  assert.strictEqual(typeof baseRole.fields[0].nameStart, 'number');
+  assert.strictEqual(typeof baseRole.fields[0].nameEnd, 'number');
+  assert.ok(
+    baseRole.fields[0].declStart <= baseRole.fields[0].start &&
+      baseRole.fields[0].start <= baseRole.fields[0].end &&
+      baseRole.fields[0].end <= baseRole.fields[0].declEnd,
+    'Role field offsets must satisfy declStart <= start <= end <= declEnd'
+  );
+
+  const pingMethod = baseRole.methods.find((m) => m.name === 'ping');
+  assert.strictEqual(typeof pingMethod.bodyStart, 'number');
+  assert.strictEqual(typeof pingMethod.bodyEnd, 'number');
+  assert.ok(pingMethod.bodyStart < pingMethod.bodyEnd, 'Role method bodyStart must be < bodyEnd');
+
+  const pingContract = mInfo.contractsByName.get('Pingable');
+  const cm = pingContract.methods[0];
+  assert.strictEqual(typeof cm.start, 'number');
+  assert.strictEqual(typeof cm.end, 'number');
+  assert.strictEqual(typeof cm.nameStart, 'number');
+  assert.strictEqual(typeof cm.nameEnd, 'number');
+  assert.ok(
+    cm.start <= cm.nameStart && cm.nameStart <= cm.nameEnd && cm.nameEnd <= cm.end,
+    'Contract method offsets must satisfy start <= nameStart <= nameEnd <= end'
+  );
+
+  assert.ok(
+    !mInfo.diagnostics.some((d) => d.code === 'disobedience'),
+    `Valid obey on direct parent dom role method must not report disobedience: ${JSON.stringify(mInfo.diagnostics)}`
+  );
+
+  const masterOffset = metaDoc.indexOf('master.ping');
+  assert.strictEqual(analyzer.inferExpressionType('master', mInfo, masterOffset), 'master:Base');
+  const masterMembers = analyzer.getRoleMembers(mInfo, 'Base', 'master');
+  assert.ok(masterMembers.methods.some((m) => m.name === 'ping'), 'master mode must include parent exposed method');
+  assert.ok(!masterMembers.methods.some((m) => m.name === 'secret'), 'master mode must exclude parent locked method');
+  assert.ok(!masterMembers.methods.some((m) => m.name === 'util'), 'master mode must exclude parent freeuse method');
+
+  const fromImp = mInfo.imports.find((im) => im.modulePath === './mod.ah');
+  assert.ok(fromImp && fromImp.alias === null, 'from ... invite should record path import with alias: null');
+  assert.strictEqual(typeof fromImp.pathStart, 'number');
+  assert.strictEqual(typeof fromImp.pathEnd, 'number');
+
+  const badObeyDoc = [
+    'dom role Base { locked position secret() {} }',
+    'role Child sub Base {',
+    '    obey exposed position secret() {}',
+    '    obey exposed position ghost() {}',
+    '}',
+  ].join('\n');
+  const badInfo = analyzer.analyzeDocument(badObeyDoc);
+  const disDiags = badInfo.diagnostics.filter((d) => d.code === 'disobedience');
+  assert.strictEqual(disDiags.length, 2, 'obey on locked or missing parent method must report disobedience');
+
+  const lockedDoc = [
+    'locked touch priv_v = 1',
+    'locked chastity PRIV_C = 2',
+    'locked position priv_fn() { climax 3 }',
+    'locked role PrivRole {}',
+    'locked contract PrivContract { exposed position ok() }',
+    'touch pub_v = 1',
+    'chastity PUB_C = 2',
+    'position pub_fn() { climax 3 }',
+    'role PubRole {}',
+    'contract PubContract { exposed position ok() }',
+  ].join('\n');
+  const lockInfo = analyzer.analyzeDocument(lockedDoc);
+  assert.strictEqual(lockInfo.variables.find((v) => v.name === 'priv_v').isLocked, true);
+  assert.strictEqual(lockInfo.variables.find((v) => v.name === 'PRIV_C').isLocked, true);
+  assert.strictEqual(lockInfo.functions.find((f) => f.name === 'priv_fn').isLocked, true);
+  assert.strictEqual(lockInfo.rolesByName.get('PrivRole').isLocked, true);
+  assert.strictEqual(lockInfo.contractsByName.get('PrivContract').isLocked, true);
+  assert.strictEqual(lockInfo.variables.find((v) => v.name === 'pub_v').isLocked, false);
+  assert.strictEqual(lockInfo.variables.find((v) => v.name === 'PUB_C').isLocked, false);
+  assert.strictEqual(lockInfo.functions.find((f) => f.name === 'pub_fn').isLocked, false);
+  assert.strictEqual(lockInfo.rolesByName.get('PubRole').isLocked, false);
+  assert.strictEqual(lockInfo.contractsByName.get('PubContract').isLocked, false);
+}
+
 // 4. Parser 1:1 validation on all repo .ah files (0 parser syntax errors)
 for (const ahFile of ['hello.ah', 'hello_world.ah', 'demo.ah', 'velvet_trial.ah']) {
   const src = fs.readFileSync(path.join(REPO_ROOT, ahFile), 'utf8');
@@ -193,9 +303,72 @@ for (const ahFile of ['hello.ah', 'hello_world.ah', 'demo.ah', 'velvet_trial.ah'
 
     const posixCmd = runner.formatTerminalCommand(parts, 'posix', { pythonPath: resolved.packageRoot });
     assert.ok(posixCmd.includes('PYTHONPATH='), 'POSIX command must set PYTHONPATH');
+
+    assert.strictEqual(runner.detectShellKind('/usr/bin/fish'), 'fish');
+    const fishCmd = runner.formatTerminalCommand(parts, 'fish', { pythonPath: resolved.packageRoot });
+    assert.ok(!fishCmd.includes('${PYTHONPATH:+'), 'fish command must not use bash parameter expansion');
+    assert.ok(fishCmd.includes('env PYTHONPATH='), 'fish command must set PYTHONPATH safely');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+}
+
+// 6b. Parser error recovery (no infinite loop) & raw string backslash diag deduplication & analyzer precision fixes
+{
+  for (const broken of ['}', 'touch x = 1; )', 'foreplay { tease hard { moan(1) } ) }']) {
+    const parsed = parser.parseLustScript(broken);
+    assert.ok(parsed.diagnostics.length > 0, `Broken code should report diagnostics cleanly: ${broken}`);
+  }
+
+  const rawEnd = parser.parseLustScript('touch s = r"abc\\');
+  assert.strictEqual(rawEnd.diagnostics.length, 1, 'Unterminated raw string ending in backslash must emit 1 diag');
+
+  const invConst = analyzer.analyzeDocument('invite "std/pleasure" as p\np = 1\n');
+  assert.ok(invConst.diagnostics.some((d) => d.code === 'chastity-violation'), 'invite alias must be chastity');
+
+  const userMethods = analyzer.analyzeDocument([
+    'role Cache {',
+    '    exposed position get(k) { climax k }',
+    '    exposed position clear() {}',
+    '}',
+    'foreplay {',
+    '    touch c = Cache()',
+    '    moan(c.get("a"))',
+    '    c.clear()',
+    '} aftercare',
+  ].join('\n'));
+  assert.ok(!userMethods.diagnostics.some((d) => d.code === 'forbidden-method'), 'User role methods must not trigger forbidden-method');
+
+  const rootForeplay = analyzer.analyzeDocument('foreplay { touch x = 1 } aftercare\nmoan(x)\n');
+  assert.ok(!rootForeplay.diagnostics.some((d) => d.code === 'undefined-identifier'), 'Top-level foreplay shares global scope');
+
+  const undefMut = analyzer.analyzeDocument('unknown += 1\nunknown harder\n');
+  assert.strictEqual(undefMut.diagnostics.filter((d) => d.code === 'undefined-identifier').length, 2);
+
+  // 2-pass declaration hoisting: mutual recursion & forward role instantiation
+  const mutualRec = analyzer.analyzeDocument([
+    'position ping(n) {',
+    '    tease n <= 0 { climax 0 }',
+    '    climax pong(n - 1)',
+    '}',
+    'position pong(n) {',
+    '    climax ping(n - 1)',
+    '}',
+    'position make_hero() {',
+    '    climax Hero("Aria")',
+    '}',
+    'role Hero {',
+    '    exposed touch name = "Guest"',
+    '}',
+    'foreplay {',
+    '    moan(make_hero().name)',
+    '} aftercare',
+  ].join('\n'));
+  assert.strictEqual(
+    mutualRec.diagnostics.filter((d) => d.code === 'undefined-identifier').length,
+    0,
+    `2-pass analyzer must allow mutual recursion and forward roles: ${JSON.stringify(mutualRec.diagnostics)}`
+  );
 }
 
 // 7. Browser bundle (web/dist/playground/vendor/lustscript-lang.js) load check if built

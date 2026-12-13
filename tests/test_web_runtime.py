@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -119,7 +120,30 @@ class TestWebRuntime(unittest.TestCase):
         res_bad, events_bad = self._run_code(bad_files, entry="main.ah")
         self.assertFalse(res_bad["ok"])
         self.assertEqual(res_bad["errorType"], "BoundaryViolationError")
-        self.assertTrue(any(e["kind"] == "error" for e in events_bad))
+        self.assertEqual(res_bad["file"], "main.ah")
+        self.assertEqual(res_bad["line"], 2)
+        self.assertTrue(any(e["kind"] == "error" and e.get("file") == "main.ah" for e in events_bad))
+
+        helper_err_files = {
+            "helper.ah": "position boom() {\n    spank 'boom'\n}\n",
+            "main.ah": "invite './helper.ah' as h\nh.boom()\n",
+        }
+        res_helper_err, events_helper_err = self._run_code(helper_err_files, entry="main.ah")
+        self.assertFalse(res_helper_err["ok"])
+        self.assertEqual(res_helper_err["errorType"], "SpankError")
+        self.assertEqual(res_helper_err["file"], "helper.ah")
+        self.assertEqual(res_helper_err["line"], 2)
+        self.assertTrue(any(e["kind"] == "error" and e.get("file") == "helper.ah" for e in events_helper_err))
+
+        blind_files = {
+            "main.ah": "@blindfold\nposition hidden() {\n    spank 'secret'\n}\nhidden()\n",
+        }
+        res_blind, events_blind = self._run_code(blind_files, entry="main.ah")
+        self.assertFalse(res_blind["ok"])
+        self.assertEqual(res_blind["errorType"], "BlindfoldedError")
+        self.assertIsNone(res_blind["file"])
+        self.assertIsNone(res_blind["line"])
+        self.assertTrue(any(e["kind"] == "error" and e.get("file") is None for e in events_blind))
 
     def test_warnings_errors_and_retreat_exit_code(self) -> None:
         res_w, events_w = self._run_code({"main.ah": "foreplay { moan(1) }\n"})
@@ -160,6 +184,23 @@ class TestWebRuntime(unittest.TestCase):
             r5 = json.loads(rt.repl_eval("add1(x)"))
             self.assertEqual(r5["value"], "21")
 
+            nested_files = json.dumps(
+                {
+                    "main.ah": "moan(1)\n",
+                    "lib/helper.ah": "position boom() {\n    spank 'boom'\n}\n",
+                }
+            )
+            r_inv = json.loads(rt.repl_eval('invite "./lib/helper.ah" as h', files_json=nested_files))
+            self.assertTrue(r_inv["ok"])
+
+            events.clear()
+            r_err = json.loads(rt.repl_eval("h.boom()"))
+            self.assertFalse(r_err["ok"])
+            self.assertEqual(r_err["errorType"], "SpankError")
+            self.assertEqual(r_err["file"], "lib/helper.ah")
+            self.assertEqual(r_err["line"], 2)
+            self.assertTrue(any(e["kind"] == "error" and e.get("file") == "lib/helper.ah" for e in events))
+
             r_reset = json.loads(rt.repl_eval(".reset"))
             self.assertTrue(r_reset["ok"])
             self.assertEqual(r_reset["inspector"]["globals"], [])
@@ -173,6 +214,10 @@ class TestWebRuntime(unittest.TestCase):
             self.assertTrue((dist / "assets" / "velvet.css").is_file())
             self.assertTrue((dist / "playground" / "playground.css").is_file())
             self.assertTrue((dist / "playground" / "runtime" / "web_runner.py").is_file())
+            self.assertTrue((dist / "playground" / "runtime" / "manifest.json").is_file())
+            manifest = json.loads((dist / "playground" / "runtime" / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["version"], lustscript.__version__)
+            self.assertEqual(len(manifest["files"]), 10)
             self.assertFalse((dist / "playground" / "runtime" / "LustScript.py").exists())
 
             pkg_dir = dist / "playground" / "runtime" / "lustscript"
@@ -192,6 +237,18 @@ class TestWebRuntime(unittest.TestCase):
                 "vscode-extension",
             ):
                 self.assertTrue((dist / "docs" / f"{slug}.html").is_file(), slug)
+
+            for math_slug in (
+                "02-control-and-functions",
+                "03-collections-and-strings",
+                "06-modules-and-stdlib",
+            ):
+                doc_html = (dist / "docs" / f"{math_slug}.html").read_text(encoding="utf-8")
+                self.assertIn('<span class="math">', doc_html, math_slug)
+                article_m = re.search(r'<article class="markdown-body">(.*?)</article>', doc_html, re.S)
+                self.assertIsNotNone(article_m, math_slug)
+                prose = re.sub(r"<pre><code>.*?</code></pre>|<code>.*?</code>", "", article_m.group(1), flags=re.S)
+                self.assertEqual(re.findall(r"\$[^$\n<>]{1,40}\$", prose), [], math_slug)
 
             examples_js = (dist / "playground" / "examples.js").read_text(encoding="utf-8")
             prefix = "window.LUSTSCRIPT_EXAMPLES = "

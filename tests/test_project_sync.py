@@ -278,7 +278,7 @@ class TestProjectSync(unittest.TestCase):
                         self.assertTrue(target.exists(), f"{mdf.name} -> {href}")
 
         with tempfile.TemporaryDirectory() as tmp:
-            dist = web_build.build_site(Path(tmp), quiet=True)
+            dist = web_build.build_site(Path(tmp).resolve(), quiet=True).resolve()
             manifest = json.loads((dist / "playground" / "runtime" / "manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["version"], lustscript.__version__)
             self.assertEqual(set(manifest["files"]), actual_py)

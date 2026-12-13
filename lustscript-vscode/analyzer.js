@@ -655,13 +655,28 @@ function analyzeDocument(text, options = {}) {
           );
           return;
         }
+        const isImplicitRoleMember =
+          ctx.currentRole &&
+          (() => {
+            const members = getRoleMembersFromMaps(rolesByName, ctx.currentRole, 'self');
+            return members.fields.some((f) => f.name === name) || members.methods.some((m) => m.name === name);
+          })();
+        if (!lookupSymbol(name) && !isImplicitRoleMember && Object.prototype.hasOwnProperty.call(FOREIGN_STMT_MAP, name)) {
+          const fs = FOREIGN_STMT_MAP[name];
+          addLocalDiag(
+            expr.start,
+            expr.end,
+            fs.msg,
+            'foreign-keyword',
+            'error',
+            { title: `'${name}'을(를) '${fs.rep}'로 변경`, replaceStart: expr.start, replaceEnd: expr.end, replaceText: fs.rep }
+          );
+          return;
+        }
         if (checkUndefined && !lookupSymbol(name) && !knownGlobals.has(name)) {
           // Inside a role, check implicit field/method names
-          if (ctx.currentRole) {
-            const members = getRoleMembersFromMaps(rolesByName, ctx.currentRole, 'self');
-            if (members.fields.some((f) => f.name === name) || members.methods.some((m) => m.name === name)) {
-              return;
-            }
+          if (isImplicitRoleMember) {
+            return;
           }
           const candidates = [
             ...knownGlobals,
@@ -1296,13 +1311,17 @@ function analyzeDocument(text, options = {}) {
 
   // Scan masked text for standalone foreign keywords like `def foo()`, `if (x)`, `class Bar`
   // that parser synchronization might have skipped past without emitting a foreign-keyword diag
-  const existingQuickOffsets = new Set(diagnostics.map((d) => d.start));
+  const existingForeignOffsets = new Set(
+    diagnostics
+      .filter((d) => d.code === 'foreign-keyword' || d.code === 'foreign-literal' || d.code === 'foreign-console')
+      .map((d) => d.start)
+  );
   const foreignRegex = /\b(def|function|let|var|const|if|elif|else|while|for|return|break|continue|try|catch|except|finally|throw|raise|class|extends|implements|interface|public|private|protected|static|override|this|super|true|True|false|False|None|null|undefined)\b/g;
   let fm;
   while ((fm = foreignRegex.exec(masked)) !== null) {
     const start = fm.index;
     const word = fm[1];
-    if (existingQuickOffsets.has(start)) continue;
+    if (existingForeignOffsets.has(start)) continue;
     // Do not flag member names right after '.'
     let prevIdx = start - 1;
     while (prevIdx >= 0 && /\s/.test(masked[prevIdx])) prevIdx--;
@@ -1317,7 +1336,7 @@ function analyzeDocument(text, options = {}) {
         'error',
         { title: `'${word}'을(를) '${info.rep}'로 변경`, replaceStart: start, replaceEnd: start + word.length, replaceText: info.rep }
       );
-      existingQuickOffsets.add(start);
+      existingForeignOffsets.add(start);
     }
   }
 

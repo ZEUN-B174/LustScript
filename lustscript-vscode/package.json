@@ -1,8 +1,8 @@
 {
   "name": "lustscript-lang",
   "displayName": "LustScript (.ah) Language Support",
-  "description": "Full language support for LustScript (.ah) v2.4: syntax highlighting, IntelliSense autocomplete, hover docs, signature help, strict parser-backed diagnostics with Quick Fix, one-click exe/Python file runner, Go to Definition, Outline, snippets, icon, and Velvet Manor dark theme.",
-  "version": "1.7.0",
+  "description": "Full language support for LustScript (.ah) v3.0.0: syntax highlighting, IntelliSense autocomplete, hover docs, signature help, strict parser-backed diagnostics with Quick Fix, one-click exe/Python file runner, Go to Definition, Outline, snippets, icon, and Velvet Manor dark theme.",
+  "version": "2.0.0",
   "publisher": "lustscript",
   "license": "MIT",
   "engines": {
@@ -74,7 +74,7 @@
       },
       {
         "command": "lustscript.runFilePython",
-        "title": "LustScript: 파일 실행 (Python / LustScript.py)",
+        "title": "LustScript: 파일 실행 (Python / python -m lustscript)",
         "icon": "$(play-circle)"
       },
       {
@@ -174,9 +174,9 @@
             "python"
           ],
           "enumDescriptions": [
-            "자동 감지 (워크스페이스에 LustScript.py가 있으면 Python, 아니면 전역 lustscript/ah 실행 파일 우선)",
+            "자동 감지 (워크스페이스에 lustscript 패키지가 있으면 Python, 아니면 전역 lustscript/ah 실행 파일 우선)",
             "전역 단일 실행 파일 (lustscript / ah)로 실행",
-            "Python + LustScript.py 인터프리터로 실행"
+            "Python + lustscript 패키지(-m lustscript)로 실행"
           ],
           "default": "auto",
           "description": "Default runtime mode for 'LustScript: 파일 실행' (Play button / Command Palette)."
@@ -194,7 +194,7 @@
         "lustscript.runner.interpreterPath": {
           "type": "string",
           "default": "",
-          "description": "Optional path to 'LustScript.py' (supports ${workspaceFolder}). Leave empty to search automatically near the file or workspace."
+          "description": "Optional path to the 'lustscript' package root (or lustscript/__main__.py, supports ${workspaceFolder}). Leave empty to search automatically near the file or workspace."
         },
         "lustscript.runner.quiet": {
           "type": "boolean",

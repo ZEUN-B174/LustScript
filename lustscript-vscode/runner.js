@@ -175,8 +175,17 @@ function resolveExecutableRuntime(options = {}) {
   };
 }
 
+function isPackageRoot(dirPath) {
+  if (!dirPath) return false;
+  return (
+    isFile(path.join(dirPath, 'lustscript', '__main__.py')) &&
+    isFile(path.join(dirPath, 'lustscript', '__init__.py'))
+  );
+}
+
 /**
- * Searches for `LustScript.py` near the target file, in workspaces, or beside the extension.
+ * Searches for the `lustscript` package root (or a custom .py entrypoint)
+ * near the target file, in workspaces, or beside the extension.
  */
 function findInterpreterScript(options = {}) {
   const workspaceFolders = options.workspaceFolders || [];
@@ -187,8 +196,21 @@ function findInterpreterScript(options = {}) {
       !path.isAbsolute(configured) && workspaceFolders.length > 0
         ? path.resolve(workspaceFolders[0], configured)
         : configured;
+    if (isPackageRoot(abs)) {
+      return { path: abs, kind: 'package', source: 'setting' };
+    }
+    if (path.basename(abs) === 'lustscript' && isFile(path.join(abs, '__main__.py'))) {
+      return { path: path.dirname(abs), kind: 'package', source: 'setting' };
+    }
+    if (
+      path.basename(abs) === '__main__.py' &&
+      path.basename(path.dirname(abs)) === 'lustscript' &&
+      isFile(abs)
+    ) {
+      return { path: path.dirname(path.dirname(abs)), kind: 'package', source: 'setting' };
+    }
     if (isFile(abs)) {
-      return { path: abs, source: 'setting' };
+      return { path: abs, kind: 'script', source: 'setting' };
     }
     return { path: null, configuredPath: abs, source: 'setting-missing' };
   }
@@ -197,9 +219,8 @@ function findInterpreterScript(options = {}) {
   if (options.targetFile) {
     let dir = path.dirname(path.resolve(options.targetFile));
     for (let i = 0; i < 6; i++) {
-      const candidate = path.join(dir, 'LustScript.py');
-      if (isFile(candidate)) {
-        return { path: candidate, source: 'ancestor' };
+      if (isPackageRoot(dir)) {
+        return { path: dir, kind: 'package', source: 'ancestor' };
       }
       const parent = path.dirname(dir);
       if (parent === dir) break;
@@ -209,17 +230,16 @@ function findInterpreterScript(options = {}) {
 
   // 2. Workspace folders
   for (const ws of workspaceFolders) {
-    const candidate = path.join(ws, 'LustScript.py');
-    if (isFile(candidate)) {
-      return { path: candidate, source: 'workspace' };
+    if (isPackageRoot(ws)) {
+      return { path: ws, kind: 'package', source: 'workspace' };
     }
   }
 
   // 3. Parent directory of the extension itself (when running directly from the repo)
   if (options.extensionPath) {
-    const candidate = path.resolve(options.extensionPath, '..', 'LustScript.py');
-    if (isFile(candidate)) {
-      return { path: candidate, source: 'extension-parent' };
+    const parentDir = path.resolve(options.extensionPath, '..');
+    if (isPackageRoot(parentDir)) {
+      return { path: parentDir, kind: 'package', source: 'extension-parent' };
     }
   }
 
@@ -227,7 +247,7 @@ function findInterpreterScript(options = {}) {
 }
 
 /**
- * Resolves the Python executable + `LustScript.py` script runtime.
+ * Resolves the Python executable + `lustscript` package (`-m lustscript`) runtime.
  */
 function resolvePythonRuntime(options = {}) {
   const platform = options.platform || process.platform;
@@ -238,8 +258,8 @@ function resolvePythonRuntime(options = {}) {
   if (!scriptInfo.path) {
     const msg =
       scriptInfo.source === 'setting-missing'
-        ? `설정한 LustScript.py 파일을 찾을 수 없습니다: ${scriptInfo.configuredPath}`
-        : "LustScript.py 인터프리터 파일을 찾지 못했습니다. 설정 'lustscript.runner.interpreterPath'에서 경로를 지정하세요.";
+        ? `설정한 lustscript 패키지/인터프리터 경로를 찾을 수 없습니다: ${scriptInfo.configuredPath}`
+        : "lustscript 패키지(lustscript/__main__.py)를 찾지 못했습니다. 설정 'lustscript.runner.interpreterPath'에서 경로를 지정하세요.";
     return {
       ok: false,
       mode: 'python',
@@ -249,6 +269,7 @@ function resolvePythonRuntime(options = {}) {
   }
 
   const configuredPy = expandWorkspaceVar(options.pythonPath || '', workspaceFolders);
+  let pyBin = null;
   if (configuredPy) {
     if (path.isAbsolute(configuredPy) || configuredPy.includes('/') || configuredPy.includes('\\')) {
       const abs =
@@ -263,62 +284,59 @@ function resolvePythonRuntime(options = {}) {
           reason: `설정한 Python 실행 파일을 찾을 수 없습니다: ${abs}`,
         };
       }
-      return {
-        ok: true,
-        mode: 'python',
-        executable: abs,
-        argsPrefix: [scriptInfo.path],
-        scriptPath: scriptInfo.path,
-        source: scriptInfo.source,
-      };
+      pyBin = abs;
+    } else {
+      pyBin = findOnPath([configuredPy], env.PATH || env.Path, platform);
+      if (!pyBin) {
+        return {
+          ok: false,
+          mode: 'python',
+          missing: 'python',
+          reason: `PATH에서 설정한 Python '${configuredPy}'을(를) 찾을 수 없습니다.`,
+        };
+      }
     }
-    const foundPy = findOnPath([configuredPy], env.PATH || env.Path, platform);
-    if (!foundPy) {
+  } else {
+    const pathVal = env.PATH || env.Path;
+    if (platform === 'win32') {
+      pyBin =
+        findOnPath(['python', 'python3'], pathVal, platform) ||
+        findOnPath(['py'], pathVal, platform);
+    } else {
+      pyBin = findOnPath(['python3', 'python'], pathVal, platform);
+    }
+    if (!pyBin) {
       return {
         ok: false,
         mode: 'python',
         missing: 'python',
-        reason: `PATH에서 설정한 Python '${configuredPy}'을(를) 찾을 수 없습니다.`,
+        reason:
+          "시스템에서 Python 실행 파일(python / python3)을 찾지 못했습니다. Python을 설치하거나 설정 'lustscript.runner.pythonPath'를 지정하세요.",
       };
     }
-    return {
-      ok: true,
-      mode: 'python',
-      executable: foundPy,
-      argsPrefix: [scriptInfo.path],
-      scriptPath: scriptInfo.path,
-      source: scriptInfo.source,
-    };
-  }
-
-  // Auto-detect Python binary (prefer real python/python3 on PATH over Windows py launcher)
-  const pathVal = env.PATH || env.Path;
-  let pyBin = null;
-  if (platform === 'win32') {
-    pyBin =
-      findOnPath(['python', 'python3'], pathVal, platform) ||
-      findOnPath(['py'], pathVal, platform);
-  } else {
-    pyBin = findOnPath(['python3', 'python'], pathVal, platform);
-  }
-  if (!pyBin) {
-    return {
-      ok: false,
-      mode: 'python',
-      missing: 'python',
-      reason:
-        "시스템에서 Python 실행 파일(python / python3)을 찾지 못했습니다. Python을 설치하거나 설정 'lustscript.runner.pythonPath'를 지정하세요.",
-    };
   }
 
   const baseName = path.basename(pyBin).toLowerCase();
   const pyExtra = baseName === 'py' || baseName === 'py.exe' ? ['-3'] : [];
+
+  if (scriptInfo.kind === 'package') {
+    return {
+      ok: true,
+      mode: 'python',
+      executable: pyBin,
+      argsPrefix: [...pyExtra, '-m', 'lustscript'],
+      packageRoot: scriptInfo.path,
+      scriptPath: path.join(scriptInfo.path, 'lustscript', '__main__.py'),
+      source: scriptInfo.source,
+    };
+  }
 
   return {
     ok: true,
     mode: 'python',
     executable: pyBin,
     argsPrefix: [...pyExtra, scriptInfo.path],
+    packageRoot: '',
     scriptPath: scriptInfo.path,
     source: scriptInfo.source,
   };
@@ -347,7 +365,7 @@ function resolveRuntime(requestedMode, options = {}) {
     return py.ok ? py : exe;
   }
 
-  // 2. If a local LustScript.py sits in the workspace or file ancestor, prefer Python (repo workflow)
+  // 2. If a local lustscript package sits in the workspace or file ancestor, prefer Python (repo workflow)
   const scriptInfo = findInterpreterScript(options);
   if (scriptInfo.path && (scriptInfo.source === 'ancestor' || scriptInfo.source === 'workspace')) {
     const py = resolvePythonRuntime(options);
@@ -366,7 +384,7 @@ function resolveRuntime(requestedMode, options = {}) {
     mode: 'auto',
     missing: 'both',
     reason:
-      "LustScript 실행기(lustscript/ah 실행 파일 또는 Python + LustScript.py)를 찾지 못했습니다. 설정에서 경로를 지정하거나 실행 파일을 설치하세요.",
+      "LustScript 실행기(lustscript/ah 실행 파일 또는 Python + lustscript 패키지)를 찾지 못했습니다. 설정에서 경로를 지정하거나 실행 파일을 설치하세요.",
   };
 }
 
@@ -426,23 +444,37 @@ function formatTerminalCommand(commandParts, shellKind, options = {}) {
   if (shellKind === 'powershell') {
     if (options.clear) segments.push('Clear-Host');
     if (options.cwd) segments.push(`Set-Location -LiteralPath ${quotePowerShell(options.cwd)}`);
+    if (options.pythonPath) {
+      segments.push(
+        `$env:PYTHONPATH = ${quotePowerShell(options.pythonPath)} + $(if ($env:PYTHONPATH) { ';' + $env:PYTHONPATH } else { '' })`
+      );
+    }
     segments.push(`& ${commandParts.map(quotePowerShell).join(' ')}`);
     return segments.join('; ');
   }
   if (shellKind === 'cmd') {
     if (options.clear) segments.push('cls');
     if (options.cwd) segments.push(`cd /d ${quoteCmd(options.cwd)}`);
+    if (options.pythonPath) {
+      segments.push(`set "PYTHONPATH=${String(options.pythonPath).replace(/"/g, '')};%PYTHONPATH%"`);
+    }
     segments.push(commandParts.map(quoteCmd).join(' '));
     return segments.join(' && ');
   }
   // posix (bash / zsh / sh / git-bash)
   if (options.clear) segments.push('clear');
   if (options.cwd) segments.push(`cd ${quotePosix(options.cwd)}`);
-  segments.push(commandParts.map(quotePosix).join(' '));
+  const cmdStr = commandParts.map(quotePosix).join(' ');
+  if (options.pythonPath) {
+    segments.push(`PYTHONPATH=${quotePosix(options.pythonPath)}\${PYTHONPATH:+:$PYTHONPATH} ${cmdStr}`);
+  } else {
+    segments.push(cmdStr);
+  }
   return segments.join(' && ');
 }
 
 module.exports = {
+  isPackageRoot,
   findOnPath,
   findInterpreterScript,
   resolveExecutableRuntime,

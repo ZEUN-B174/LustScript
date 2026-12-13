@@ -1,257 +1,210 @@
 {
-  "Foreplay / Aftercare Block": {
+  "Foreplay Aftercare Block": {
     "prefix": "foreplay",
     "body": [
       "foreplay {",
-      "\t$0",
+      "    $0",
       "} aftercare"
     ],
-    "description": "LustScript main program block with aftercare"
+    "description": "LustScript v3.0 메인 의식(foreplay ... aftercare) 블록"
   },
-  "Invite Module": {
-    "prefix": "invite",
-    "body": [
-      "invite \"${1:std/pleasure}\" as ${2:pleasure}"
-    ],
-    "description": "Invite a standard or local .ah module"
-  },
-  "Caress Loop": {
-    "prefix": "caress",
-    "body": [
-      "caress ${1:item} in ${2:iterable} {",
-      "\t$0",
-      "}"
-    ],
-    "description": "Iterate over list, dict, or string with caress"
-  },
-  "Caress Indexed / Key-Value Loop": {
-    "prefix": "caress2",
-    "body": [
-      "caress ${1:k}, ${2:v} in ${3:iterable} {",
-      "\t$0",
-      "}"
-    ],
-    "description": "Iterate with index/key and value using caress"
-  },
-  "Caress Exclusive Range Loop (edging)": {
-    "prefix": "edging",
-    "body": [
-      "caress ${1:i} in ${2:0} edging ${3:5} {",
-      "\t$0",
-      "}"
-    ],
-    "description": "For-range loop [start, end) using edging"
-  },
-  "Caress Inclusive Range Loop (all_the_way)": {
-    "prefix": "alltheway",
-    "body": [
-      "caress ${1:i} in ${2:1} all_the_way ${3:5} {",
-      "\t$0",
-      "}"
-    ],
-    "description": "For-range loop [start, end] using all_the_way"
-  },
-  "Position Function": {
-    "prefix": "position",
-    "body": [
-      "position ${1:func_name}(${2:params}) {",
-      "\t$0",
-      "\tclimax ${3:dry}",
-      "}"
-    ],
-    "description": "Define a LustScript position function"
-  },
-  "Crave Async Position": {
-    "prefix": "crave",
-    "body": [
-      "crave position ${1:async_func}(${2:params}) {",
-      "\trefractory(${3:100})",
-      "\t$0",
-      "\tclimax ${4:\"done\"}",
-      "}"
-    ],
-    "description": "Define an async crave position function"
-  },
-  "Role Class": {
-    "prefix": "role",
-    "body": [
-      "role ${1:RoleName} {",
-      "\texposed touch ${2:name} = ${3:\"default\"}",
-      "",
-      "\tposition init(${2:name}) {",
-      "\t\tself.${2:name} = ${2:name}",
-      "\t\t$0",
-      "\t}",
-      "}"
-    ],
-    "description": "Define a LustScript role class"
-  },
-  "Dom Role Base Class": {
-    "prefix": "domrole",
-    "body": [
-      "dom role ${1:DomBase} {",
-      "\texposed touch ${2:house} = ${3:\"Velvet Manor\"}",
-      "\tintimate touch ${4:level} = 10",
-      "\tlocked touch ${5:secret} = ${6:\"secret\"}",
-      "",
-      "\tposition init(${2:house}) {",
-      "\t\tself.${2:house} = ${2:house}",
-      "\t\t$0",
-      "\t}",
-      "}"
-    ],
-    "description": "Define a base dom role class"
-  },
-  "Role Constructor (init)": {
-    "prefix": ["init", "constructor"],
-    "body": [
-      "position init(${1:params}) {",
-      "\t$0",
-      "}"
-    ],
-    "description": "Define a role constructor (init)"
-  },
-  "Override Role Constructor (obey init)": {
-    "prefix": ["oinit", "obeyinit"],
-    "body": [
-      "obey position init(${1:parent_args}, ${2:extra}) {",
-      "\tmaster.init(${1:parent_args})",
-      "\t$0",
-      "}"
-    ],
-    "description": "Override a parent dom role constructor (obey init + master.init)"
-  },
-  "Contract Interface": {
-    "prefix": "contract",
-    "body": [
-      "contract ${1:Obedience} {",
-      "\tposition ${2:serve}(${3:order})",
-      "}"
-    ],
-    "description": "Define a LustScript contract"
-  },
-  "Tease / Rough Branch": {
+  "Tease Condition": {
     "prefix": "tease",
     "body": [
-      "tease (${1:condition}) {",
-      "\t$2",
-      "} rough {",
-      "\t$0",
+      "tease ${1:condition} {",
+      "    $0",
       "}"
     ],
-    "description": "If/else (tease/rough) statement"
+    "description": "tease 조건문 블록"
+  },
+  "Tease Rough Branch": {
+    "prefix": "tease-rough",
+    "body": [
+      "tease ${1:condition} {",
+      "    ${2}",
+      "} rough {",
+      "    $0",
+      "}"
+    ],
+    "description": "tease ... rough 분기 조건문"
+  },
+  "Fantasy Switch": {
+    "prefix": "fantasy",
+    "body": [
+      "fantasy ${1:subject} {",
+      "    scene ${2:1} {",
+      "        ${3}",
+      "    }",
+      "    rough {",
+      "        $0",
+      "    }",
+      "}"
+    ],
+    "description": "fantasy / scene / rough 값 분기문"
   },
   "Thrust Loop": {
     "prefix": "thrust",
     "body": [
-      "thrust (${1:condition}) {",
-      "\t$0",
+      "thrust ${1:condition} {",
+      "    $0",
       "}"
     ],
-    "description": "While (thrust) loop"
+    "description": "thrust 조건 반복문 (while)"
   },
-  "Beg / Punish Try-Catch": {
-    "prefix": "beg",
+  "Caress Loop": {
+    "prefix": "caress",
+    "body": [
+      "caress ${1:item} in ${2:1 all_the_way 5} {",
+      "    $0",
+      "}"
+    ],
+    "description": "caress 단일 변수 반복문"
+  },
+  "Caress Indexed Loop": {
+    "prefix": "caress2",
+    "body": [
+      "caress ${1:idx}, ${2:item} in ${3:items} {",
+      "    $0",
+      "}"
+    ],
+    "description": "caress 인덱스/값 (또는 키/값) 쌍 반복문"
+  },
+  "Position Function": {
+    "prefix": "position",
+    "body": [
+      "position ${1:name}(${2:params}) {",
+      "    $0",
+      "    climax ${3:dry}",
+      "}"
+    ],
+    "description": "position 함수 선언"
+  },
+  "One Night Lambda": {
+    "prefix": "one_night",
+    "body": [
+      "one_night(${1:x}) -> ${0:x}"
+    ],
+    "description": "one_night 익명 함수 (람다)"
+  },
+  "Beg Punish": {
+    "prefix": "beg-punish",
     "body": [
       "beg {",
-      "\t$1",
+      "    ${1}",
+      "} punish (${2:LustRuntimeError} as ${3:err}) {",
+      "    $0",
+      "}"
+    ],
+    "description": "beg / punish 예외 처리 블록"
+  },
+  "Beg Punish Soothe": {
+    "prefix": "beg-punish-soothe",
+    "body": [
+      "beg {",
+      "    ${1}",
       "} punish (${2:err}) {",
-      "\twhimper($2)",
-      "\t$0",
-      "}"
-    ],
-    "description": "Exception handling (beg/punish)"
-  },
-  "Beg / Soothe Try-Finally": {
-    "prefix": "begf",
-    "body": [
-      "beg {",
-      "\t$1",
+      "    ${3}",
       "} soothe {",
-      "\t$0",
+      "    $0",
       "}"
     ],
-    "description": "Guaranteed cleanup block (beg/soothe)"
+    "description": "beg / punish / soothe 전체 예외 정리 블록"
   },
-  "Beg / Punish / Soothe Try-Catch-Finally": {
-    "prefix": "begpf",
+  "Dom Role": {
+    "prefix": "dom-role",
     "body": [
+      "dom role ${1:BaseName} {",
+      "    exposed touch ${2:name}",
+      "",
+      "    position init(${2:name}) {",
+      "        self.${2:name} = ${2:name}",
+      "    }",
+      "",
+      "    exposed position ${3:act}() {",
+      "        $0",
+      "    }",
+      "}"
+    ],
+    "description": "상속 가능한 상위 dom role 선언"
+  },
+  "Role Subclass": {
+    "prefix": "role-sub",
+    "body": [
+      "role ${1:ChildName} sub ${2:BaseName} {",
+      "    exposed touch ${3:extra} = ${4:dry}",
+      "",
+      "    obey exposed position ${5:act}() {",
+      "        climax master.${5:act}()",
+      "    }",
+      "}"
+    ],
+    "description": "dom role을 상속받는 role 선언"
+  },
+  "Contract Interface": {
+    "prefix": "contract",
+    "body": [
+      "contract ${1:ContractName} {",
+      "    exposed position ${2:method}(${3:arg})",
+      "}"
+    ],
+    "description": "contract 규약 선언"
+  },
+  "Invite std/pleasure": {
+    "prefix": "invite-pleasure",
+    "body": [
+      "invite \"std/pleasure\" as ${1:pleasure}"
+    ],
+    "description": "수학/난수 표준 모듈 std/pleasure 가져오기"
+  },
+  "Invite std/afterglow": {
+    "prefix": "invite-afterglow",
+    "body": [
+      "invite \"std/afterglow\" as ${1:afterglow}"
+    ],
+    "description": "날짜/시간 표준 모듈 std/afterglow 가져오기"
+  },
+  "Invite std/pillowtalk": {
+    "prefix": "invite-pillowtalk",
+    "body": [
+      "invite \"std/pillowtalk\" as ${1:pillowtalk}"
+    ],
+    "description": "JSON 직렬화/역직렬화 표준 모듈 std/pillowtalk 가져오기"
+  },
+  "Invite std/chamber": {
+    "prefix": "invite-chamber",
+    "body": [
+      "invite \"std/chamber\" as ${1:chamber}"
+    ],
+    "description": "CLI/환경/실행 상한 표준 모듈 std/chamber 가져오기"
+  },
+  "Cuffs Mutex": {
+    "prefix": "cuffs",
+    "body": [
+      "touch ${1:lock} = cuffs()",
+      "${1:lock}.tie_up(2.0)",
       "beg {",
-      "\t$1",
-      "} punish (${2:err}) {",
-      "\twhimper($2)",
+      "    $0",
       "} soothe {",
-      "\t$0",
+      "    ${1:lock}.untie()",
       "}"
     ],
-    "description": "Full exception handling with cleanup (beg/punish/soothe)"
+    "description": "cuffs() 뮤텍스 잠금 및 soothe 해제 패턴"
   },
-  "Raw Memory Block": {
-    "prefix": "raw",
-    "body": [
-      "raw {",
-      "\ttouch ${1:ptr} = stretch(${2:\"data\"})",
-      "\t$0",
-      "\tdrain($1)",
-      "}"
-    ],
-    "description": "Raw pointer/heap memory block"
-  },
-  "Moan-String Interpolation": {
-    "prefix": "moanm",
-    "body": [
-      "moan(m\"${1:text}: {${2:expr}}\")$0"
-    ],
-    "description": "Output formatted Moan-string (m\"...{expr}...\")"
-  },
-  "Fantasy / Scene Multi-Branch": {
-    "prefix": "fantasy",
-    "body": [
-      "fantasy (${1:value}) {",
-      "\tscene ${2:\"A\"} {",
-      "\t\t$3",
-      "\t}",
-      "\trough {",
-      "\t\t$0",
-      "\t}",
-      "}"
-    ],
-    "description": "Multi-branch switch/match statement (fantasy/scene/rough)"
-  },
-  "From Module Selective Invite": {
-    "prefix": "frominvite",
-    "body": [
-      "from \"${1:std/pleasure}\" invite ${2:PI, smooth}"
-    ],
-    "description": "Selective module import (from ... invite)"
-  },
-  "Freeuse Static Method": {
-    "prefix": "freeuse",
-    "body": [
-      "freeuse exposed position ${1:create}(${2:arg}) {",
-      "\t$0",
-      "}"
-    ],
-    "description": "Define a static (freeuse) role method"
-  },
-  "Moan-As String Representation Hook": {
-    "prefix": "moanas",
-    "body": [
-      "exposed position moan_as() {",
-      "\tclimax m\"${1:<Role>}\"$0",
-      "}"
-    ],
-    "description": "Define custom string formatting hook (moan_as)"
-  },
-  "Partner Single Thread": {
+  "Partner Worker": {
     "prefix": "partner",
     "body": [
-      "touch ${1:p} = partner(\"${2:worker}\", one_night(${3:arg}) -> {",
-      "\t$0",
-      "\tclimax ${4:arg}",
-      "}, ${5:10})",
-      "touch ${6:res} = ${1:p}.finish()"
+      "touch ${1:w} = partner(\"${2:worker}\", ${3:fn}, ${4:arg})",
+      "touch ${5:res} = ${1:w}.finish()"
     ],
-    "description": "Spawn a single partner thread and await its result"
+    "description": "partner() 백그라운드 워커 실행"
+  },
+  "Orgy Pool": {
+    "prefix": "orgy",
+    "body": [
+      "touch ${1:pool} = orgy(${2:2})",
+      "${1:pool}.dispatch(${3:fn}, ${4:arg})",
+      "touch ${5:results} = ${1:pool}.finish()"
+    ],
+    "description": "orgy() 워커 스레드 풀 실행"
   }
 }

@@ -174,7 +174,7 @@ function makeRoleFieldCompletion(f, sortPrefix = '0') {
 function makeRoleMethodCompletion(m, textAfterCursor, sortPrefix = '0') {
   const item = new vscode.CompletionItem(m.name, vscode.CompletionItemKind.Method);
   const staticPrefix = m.isStatic ? 'freeuse ' : '';
-  const sig = `${staticPrefix}${m.isAsync ? 'crave ' : ''}position ${m.name}(${m.params.join(', ')})`;
+  const sig = `${staticPrefix}position ${m.name}(${m.params.join(', ')})`;
   item.detail = `(${m.declaredIn}) ${m.visibility} ${sig}`;
   item.documentation = buildMarkdownDoc(sig, `${m.declaredIn} ${m.isStatic ? 'freeuse 정적 메서드' : '메서드'}`, '');
   item.sortText = `${sortPrefix}_1_${m.name}`;
@@ -186,7 +186,7 @@ function makeExternalModuleCompletions(modInfo, modulePath, textAfterCursor) {
   const items = [];
   for (const fn of modInfo.functions) {
     const item = new vscode.CompletionItem(fn.name, vscode.CompletionItemKind.Function);
-    const sig = `${fn.isAsync ? 'crave ' : ''}position ${fn.name}(${fn.params.join(', ')})`;
+    const sig = `position ${fn.name}(${fn.params.join(', ')})`;
     item.detail = `[${modulePath}] ${sig}`;
     item.documentation = buildMarkdownDoc(sig, `모듈 '${modulePath}' 함수`, '');
     item.insertText = makeCallableSnippet(fn.name, fn.params, textAfterCursor);
@@ -459,7 +459,7 @@ function createCompletionProvider() {
           if (seen.has(fn.name)) continue;
           seen.add(fn.name);
           const item = new vscode.CompletionItem(fn.name, vscode.CompletionItemKind.Function);
-          const sig = `${fn.isAsync ? 'crave ' : ''}position ${fn.name}(${fn.params.join(', ')})`;
+          const sig = `position ${fn.name}(${fn.params.join(', ')})`;
           item.detail = sig;
           item.documentation = buildMarkdownDoc(sig, '사용자 정의 함수', '');
           item.insertText = makeCallableSnippet(fn.name, fn.params, afterCursor);
@@ -663,7 +663,7 @@ function createHoverProvider() {
               if (extInfo) {
                 const extFn = extInfo.functions.find((f) => f.name === word);
                 if (extFn) {
-                  const sig = `${extFn.isAsync ? 'crave ' : ''}position ${extFn.name}(${extFn.params.join(', ')})`;
+                  const sig = `position ${extFn.name}(${extFn.params.join(', ')})`;
                   return new vscode.Hover(
                     buildMarkdownDoc(sig, `모듈 "${modPath}" 함수`, ''),
                     wordRange
@@ -705,7 +705,7 @@ function createHoverProvider() {
 
           const method = methods.find((m) => m.name === word);
           if (method) {
-            const sig = `${method.isStatic ? 'freeuse ' : ''}${method.visibility} ${method.isAsync ? 'crave ' : ''}position ${method.name}(${method.params.join(', ')})`;
+            const sig = `${method.isStatic ? 'freeuse ' : ''}${method.visibility} position ${method.name}(${method.params.join(', ')})`;
             const specialMeta = !method.isStatic ? SPECIAL_METHODS[method.name] : null;
             return new vscode.Hover(
               buildMarkdownDoc(
@@ -761,7 +761,7 @@ function createHoverProvider() {
         return undefined;
       }
 
-      // 3. Built-in functions (including raw keyword forms leash / yank)
+      // 3. Built-in functions
       if (BUILTINS[word]) {
         const b = BUILTINS[word];
         return new vscode.Hover(
@@ -851,7 +851,7 @@ function createHoverProvider() {
       const contract = docInfo.contractsByName.get(word);
       if (contract) {
         const sigs = contract.methods
-          .map((m) => `- \`${m.isAsync ? 'crave ' : ''}position ${m.name}(${m.params.join(', ')})\``)
+          .map((m) => `- \`position ${m.name}(${m.params.join(', ')})\``)
           .join('\n');
         return new vscode.Hover(
           buildMarkdownDoc(`contract ${contract.name}`, '계약 인터페이스 (contract)', sigs || '선언된 메서드 없음'),
@@ -861,9 +861,9 @@ function createHoverProvider() {
 
       const fn = docInfo.functions.find((f) => f.name === word);
       if (fn) {
-        const sig = `${fn.isAsync ? 'crave ' : ''}position ${fn.name}(${fn.params.join(', ')})`;
+        const sig = `position ${fn.name}(${fn.params.join(', ')})`;
         return new vscode.Hover(
-          buildMarkdownDoc(sig, fn.isAsync ? '비동기 함수 (LustPromise 반환)' : '사용자 정의 함수', ''),
+          buildMarkdownDoc(sig, '사용자 정의 함수', ''),
           wordRange
         );
       }
@@ -875,7 +875,7 @@ function createHoverProvider() {
           (mt) => mt.name === word && offset >= mt.nameStart && offset <= mt.nameEnd
         );
         if (declaredMethod) {
-          const sig = `${declaredMethod.isStatic ? 'freeuse ' : ''}${declaredMethod.visibility} ${declaredMethod.isAsync ? 'crave ' : ''}position ${declaredMethod.name}(${declaredMethod.params.join(', ')})`;
+          const sig = `${declaredMethod.isStatic ? 'freeuse ' : ''}${declaredMethod.visibility} position ${declaredMethod.name}(${declaredMethod.params.join(', ')})`;
           const specialMeta = !declaredMethod.isStatic ? SPECIAL_METHODS[declaredMethod.name] : null;
           return new vscode.Hover(
             buildMarkdownDoc(
@@ -931,7 +931,7 @@ function createHoverProvider() {
         }
         const method = methods.find((mt) => mt.name === word);
         if (method) {
-          const sig = `${method.isStatic ? 'freeuse ' : ''}${method.visibility} ${method.isAsync ? 'crave ' : ''}position ${method.name}(${method.params.join(', ')})`;
+          const sig = `${method.isStatic ? 'freeuse ' : ''}${method.visibility} position ${method.name}(${method.params.join(', ')})`;
           return new vscode.Hover(
             buildMarkdownDoc(sig, `${method.declaredIn} ${method.isStatic ? 'freeuse 정적 메서드' : '메서드'}`, ''),
             wordRange
@@ -1009,7 +1009,7 @@ function createSignatureHelpProvider() {
               signatures.push(
                 toSignatureInfo(
                   `${m.declaredIn}.${m.name}(${m.params.join(', ')})`,
-                  `${m.isStatic ? 'freeuse ' : ''}${m.visibility} ${m.isAsync ? 'crave ' : ''}메서드`,
+                  `${m.isStatic ? 'freeuse ' : ''}${m.visibility} 메서드`,
                   m.params
                 )
               );
@@ -1035,8 +1035,8 @@ function createSignatureHelpProvider() {
             if (fn) {
               signatures.push(
                 toSignatureInfo(
-                  `${fn.isAsync ? 'crave ' : ''}position ${fn.name}(${fn.params.join(', ')})`,
-                  fn.isAsync ? '비동기 함수 (LustPromise 반환)' : '사용자 정의 함수',
+                  `position ${fn.name}(${fn.params.join(', ')})`,
+                  '사용자 정의 함수',
                   fn.params
                 )
               );
@@ -1273,7 +1273,7 @@ function createDocumentSymbolProvider() {
         symbols.push(
           new vscode.DocumentSymbol(
             fn.name,
-            `${fn.isAsync ? 'crave ' : ''}(${fn.params.join(', ')})`,
+            `(${fn.params.join(', ')})`,
             vscode.SymbolKind.Function,
             range,
             selRange
@@ -1463,14 +1463,14 @@ async function promptMissingRuntime(requestedMode, failedResult, context, target
     buttons.push('실행 파일 선택...', '설정 열기');
   } else if (requestedMode === 'python') {
     if (failedResult.missing === 'script') {
-      buttons.push('LustScript.py 선택...');
+      buttons.push('lustscript 패키지 선택...');
     }
     if (resolveExecutableRuntime(runnerOpts).ok) {
       buttons.push('exe로 실행');
     }
     buttons.push('설정 열기');
   } else {
-    buttons.push('LustScript.py 선택...', '실행 파일 선택...', '설정 열기');
+    buttons.push('lustscript 패키지 선택...', '실행 파일 선택...', '설정 열기');
   }
 
   const choice = await vscode.window.showErrorMessage(failedResult.reason, ...buttons);
@@ -1484,10 +1484,12 @@ async function promptMissingRuntime(requestedMode, failedResult, context, target
     await runLustScriptFile(context, targetUri, 'executable');
     return;
   }
-  if (choice === 'LustScript.py 선택...') {
+  if (choice === 'lustscript 패키지 선택...') {
     const picked = await vscode.window.showOpenDialog({
       canSelectMany: false,
-      openLabel: 'LustScript.py 선택',
+      canSelectFolders: true,
+      canSelectFiles: true,
+      openLabel: 'lustscript 패키지 루트 또는 __main__.py 선택',
       filters: { Python: ['py'] },
     });
     if (picked && picked[0]) {
@@ -1547,6 +1549,7 @@ async function runLustScriptFile(context, resourceUri, forcedMode) {
   const cmdLine = formatTerminalCommand(cmdParts, shellKind, {
     cwd,
     clear: clearTerminal,
+    pythonPath: resolved.packageRoot || '',
   });
 
   terminal.show(true);
@@ -1592,12 +1595,19 @@ async function checkLustScriptFile(context, resourceUri) {
   const args = cmdParts.slice(1);
   const modeLabel = resolved.mode === 'python' ? 'Python' : 'exe';
 
+  const execEnv = { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' };
+  if (resolved.packageRoot) {
+    execEnv.PYTHONPATH = execEnv.PYTHONPATH
+      ? `${resolved.packageRoot}${path.delimiter}${execEnv.PYTHONPATH}`
+      : resolved.packageRoot;
+  }
+
   execFile(
     exe,
     args,
     {
       cwd: path.dirname(filePath),
-      env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
+      env: execEnv,
       timeout: 15000,
     },
     (err, _stdout, stderr) => {

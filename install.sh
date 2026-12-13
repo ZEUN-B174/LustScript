@@ -81,6 +81,19 @@ if [ "$UNINSTALL" = "1" ] || [ "$UNINSTALL" = "true" ] || [ "$UNINSTALL" = "yes"
             echo "[LustScript] Removed: $target"
         fi
     done
+
+    if [ "$(uname -s)" = "Darwin" ]; then
+        CACHE_PARENT="$HOME/Library/Caches/LustScript"
+    else
+        CACHE_PARENT="${XDG_CACHE_HOME:-$HOME/.cache}/LustScript"
+    fi
+    CACHE_DIR="$CACHE_PARENT/cache"
+    if [ -d "$CACHE_DIR" ]; then
+        rm -rf "$CACHE_DIR"
+        echo "[LustScript] Removed cache: $CACHE_DIR"
+        rmdir "$CACHE_PARENT" 2>/dev/null || true
+    fi
+
     echo "[LustScript] Uninstall complete."
     echo "  (If a '# LustScript' PATH line was added to your shell profile, you may remove it manually.)"
     exit 0

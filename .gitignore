@@ -19,7 +19,10 @@ syntaxtest.ah
 # Static web build output
 web/dist/
 
-# PyInstaller build artifacts
+# Standalone binary build artifacts (Nuitka / PyInstaller)
 build/
 dist/
+*.build/
+*.dist/
+*.onefile-build/
 *.spec

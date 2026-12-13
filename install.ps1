@@ -109,6 +109,14 @@ if ($Uninstall) {
         Remove-FromUserPath -Dir $InstallDir
     }
 
+    if ($env:LOCALAPPDATA) {
+        $cacheDir = Join-Path $env:LOCALAPPDATA 'LustScript\cache'
+        if (Test-Path -LiteralPath $cacheDir) {
+            Remove-Item -LiteralPath $cacheDir -Recurse -Force
+            Write-Host "[LustScript] Removed cache: $cacheDir"
+        }
+    }
+
     if ((Test-Path -LiteralPath $InstallDir) -and (@(Get-ChildItem -LiteralPath $InstallDir -Force).Count -eq 0)) {
         Remove-Item -LiteralPath $InstallDir -Force
         $parentDir = Split-Path -Parent $InstallDir

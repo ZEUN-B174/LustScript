@@ -71,12 +71,47 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Install PyInstaller
-        run: python -m pip install --upgrade pip "pyinstaller==6.13.0"
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y patchelf ccache
+
+      - name: Install Nuitka
+        run: python -m pip install --upgrade pip "nuitka==4.4.3" "zstandard>=0.23" "ordered-set>=4.1"
 
       - name: Build standalone executable
+        shell: bash
+        env:
+          BINARY_NAME: ${{ matrix.binary_name }}
         run: |
-          python -m PyInstaller --onefile --console --clean --name lustscript --paths . --python-option "X utf8" lustscript/__main__.py
+          python - <<'PY'
+          import os
+          import re
+          import subprocess
+          import sys
+          import lustscript
+
+          m = re.match(r"\d+(?:\.\d+){0,3}", lustscript.__version__)
+          product_version = m.group(0) if m else "0.0.0"
+
+          cmd = [
+              sys.executable, "-m", "nuitka",
+              "--onefile",
+              "--onefile-cache-mode=cached",
+              "--onefile-tempdir-spec={CACHE_DIR}/LustScript/cache/{VERSION}",
+              "--product-name=LustScript",
+              f"--product-version={product_version}",
+              "--no-deployment-flag=self-execution",
+              "--include-package=lustscript",
+              "--output-dir=dist",
+              f"--output-filename={os.environ['BINARY_NAME']}",
+              "--update-check=never",
+              "--assume-yes-for-downloads",
+              "lustscript/__main__.py",
+          ]
+          subprocess.run(cmd, check=True)
+          PY
 
       - name: Smoke test executable (Windows)
         if: runner.os == 'Windows'

@@ -1,19 +1,19 @@
 // ============================================================
-// Hello, World! — LustScript (.ah) 과몰입 에디션
+// Hello, World! — LustScript (.ah) v3.0.0 과몰입 에디션
 // ============================================================
 
 chastity TARGET = "World"
 
 contract GreetingRitual {
-    crave position fetch_part(word, delay_ms)
-    position deliver(message)
+    exposed position prepare_part(word, delay_ms)
+    exposed position deliver(message)
 }
 
 dom role BaseGreeter {
     locked touch secret_bang = "!"
 
     exposed position get_bang() {
-        climax secret_bang
+        climax self.secret_bang
     }
 
     exposed position deliver(message) {
@@ -29,7 +29,7 @@ role HelloGreeter sub BaseGreeter submits_to GreetingRitual {
         climax raw_text.undress()
     }
 
-    crave exposed position fetch_part(word, delay_ms) {
+    exposed position prepare_part(word, delay_ms) {
         refractory(delay_ms)
         climax self.cleanse(word)
     }
@@ -46,15 +46,14 @@ foreplay {
     // 1) chastity 상수 보호 확인
     beg {
         TARGET = "Goodbye"
-    } punish (err) {
-        whimper("상수 변조 차단 ->", err)
+    } punish (ChastityViolationError as err) {
+        whimper("상수 변조 차단 ->", err.message)
     }
 
-    // 2) 비동기(crave)로 단어 조각 병렬 준비 + .then() 체이닝
-    touch p_hello = greeter.fetch_part("   Hello   ", 80)
-    touch p_world = greeter.fetch_part("  " + TARGET + "  ", 50)
-        .then(one_night(w) -> w.swap("world", "World"))
-    touch parts = kneel [p_hello, p_world]
+    // 2) partner 워커로 단어 조각 병렬 준비 + .finish() 수집
+    touch p_hello = partner("hello", greeter.prepare_part, "   Hello   ", 25)
+    touch p_world = partner("world", greeter.prepare_part, m"  {TARGET.purr()}  ", 15)
+    touch parts = [p_hello.finish(), p_world.finish().swap("world", "World")]
 
     // 3) collar + 컬렉션 메서드로 "Hello, World" 조립
     parts.slide_in("불청객")
@@ -62,21 +61,13 @@ foreplay {
 
     beg {
         parts.slide_in("침입자")
-    } punish (err) {
-        whimper("컬렉션 collar 차단 ->", err)
+    } punish (CollarViolationError as err) {
+        whimper("컬렉션 collar 차단 ->", err.message)
     }
 
     parts.uncollar("hello_key")
-    touch greeting = parts.hold_back().lace(", ")
+    touch greeting = parts.hold_back().lace(", ") + greeter.get_bang()
 
-    // 4) raw 블록에서 포인터(leash/yank)와 가상 힙(stretch/drain)으로 "!" 부착
-    raw {
-        touch p_greeting = leash(greeting)
-        touch p_bang = stretch(greeter.get_bang())
-        yank(p_greeting) = yank(p_greeting) + yank(p_bang)
-        drain(p_bang)
-    }
-
-    // 5) 최종 출력
+    // 4) 최종 출력 (stderr 경고를 남기지 않고 -q 실행 시 "Hello, World!" 출력)
     greeter.deliver(greeting)
 } aftercare

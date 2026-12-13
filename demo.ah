@@ -1,282 +1,201 @@
-// LustScript (.ah) v2.4 Full-Immersion 종합 데모
-// 실행: python LustScript.py demo.ah
+// ============================================================
+// LustScript (.ah) v3.0.0 종합 기능 데모
+// 실행: python -m lustscript demo.ah
+// ============================================================
 
 invite "std/pleasure" as pleasure
 invite "std/afterglow" as glow
-invite "std/chamber" as chamber
 invite "std/pillowtalk" as pillowtalk
-invite "std/fetish" as fetish
-invite "std/tryst" as tryst
-invite "std/trial" as trial
-from "std/pleasure" invite PI as CIRCLE_PI, smooth
+invite "std/chamber" as chamber
+from "std/pleasure" invite (PI as CIRCLE_PI, smooth)
 
-taboo DemoLimitError
+chastity MANOR_NAME = "Velvet Manor"
 
-vow ManorTier {
-    BRONZE = 1,
-    SILVER = 2,
-    GOLD = 3
+// --- 데코레이터 & 함수 ---
+@gag
+position silent_helper(tag) {
+    moan("이 문장은 @gag 때문에 음소거됩니다:", tag)
+    climax m"[{tag}] 완료"
 }
 
-position demo_double(fn) {
-    climax one_night(*args, **kw) -> fn(*args, **kw) * 2
-}
-
-@demo_double
-position demo_kw_score(base, bonus = 5, **extra) {
-    climax base + bonus + extra.peek("vip", 0)
-}
-
-role DemoMeter {
-    locked touch _val = 0
-
-    position init(v = 0) {
-        self._val = v
+@blindfold
+position secret_gate(allow) {
+    tease not allow {
+        spank "내부 비밀 오류 메시지"
     }
-
-    @getter
-    exposed position val() { climax self._val }
-
-    exposed position op_add(other) { climax DemoMeter(self._val + other.val) }
-
-    exposed position moan_as() { climax m"Meter({self._val})" }
+    climax "통과"
 }
 
-position demo_odds(limit) {
-    caress n in 1 all_the_way limit {
-        tease (n % 2 == 1) {
-            tease_out n
-        }
+position score_calc(base, bonus = 10, mult = 1) {
+    climax (base + bonus) * mult
+}
+
+position make_accumulator(start = 0) {
+    touch total = start
+    climax one_night(delta = 1) -> {
+        total += delta
+        climax total
     }
+}
+
+// --- OOP: Contract, dom role, role, freeuse, obey, master, locked 격리 ---
+contract VaultSpec {
+    exposed position reveal()
 }
 
 dom role DomVault {
-    freeuse chastity MANOR_TAG = "Velvet Manor"
-    freeuse touch opened_count = 0
-    locked touch secret = "상위 Dom의 진짜 비밀"
+    freeuse chastity TAG = "Velvet Vault"
+    freeuse touch opened = 0
+    locked touch secret = "상위 Dom만의 비밀"
 
-    freeuse exposed position bump_opened(step = 1) {
-        DomVault.opened_count += step
-        climax DomVault.opened_count
+    freeuse exposed position bump(step = 1) {
+        DomVault.opened += step
+        climax DomVault.opened
     }
 
     exposed position read_dom_secret() {
-        climax secret
+        climax self.secret
+    }
+
+    exposed position describe() {
+        climax m"DomVault({DomVault.TAG})"
     }
 }
 
-role SubVault sub DomVault {
+role SubVault sub DomVault submits_to VaultSpec {
+    exposed touch label = "alpha"
     locked touch secret = "하위 Sub만의 독립 비밀"
+
     exposed position read_sub_secret() {
-        climax secret
+        climax self.secret
     }
+
+    obey exposed position describe() {
+        climax m"{master.describe()} -> {self.label}"
+    }
+
+    exposed position reveal() {
+        climax m"{self.describe()} | dom={self.read_dom_secret()} | sub={self.read_sub_secret()}"
+    }
+
     exposed position moan_as() {
-        climax m"<SubVault @ {DomVault.MANOR_TAG}>"
+        climax m"<SubVault:{self.label}>"
     }
-}
-
-crave position async_double(n) {
-    refractory(40)
-    climax n * 2
-}
-
-position sum_all(base = 0, *nums) {
-    touch total = base
-    caress n in nums {
-        total += n
-    }
-    climax total
 }
 
 foreplay {
-    moan("=== [1] OOP: 상속 간 locked 필드 완전 격리 & freeuse / moan_as ===")
-    touch v = SubVault()
-    DomVault.bump_opened(2)
-    moan("인스턴스 출력(moan_as):", v, "/ freeuse 카운트:", DomVault.opened_count)
-    moan("부모 locked secret:", v.read_dom_secret())
-    moan("자식 locked secret:", v.read_sub_secret())
-    beg {
-        moan(v.secret)
-    } punish (BoundaryViolationError as err) {
-        whimper("외부 locked 접근 차단 ->", err)
-    }
+    moan(m"=== [1] 리터럴 & 연산자 ({MANOR_NAME}) ===")
+    touch hex_val = 0xff
+    touch bin_val = 0b1010
+    touch raw_path = r"C:\velvet\secrets\notes.ah"
+    touch quo = 17 ~/ 5
+    touch bits = (0b1100 & 0b1010) | (1 << 2)
+    touch casted = ("42" roleplay_as Number) + 8
+    swear(quo == 3 and casted == 50, "산술 및 캐스팅 검증")
+    swear(hard != 1 and (hard fits Bool) and (dry fits Dry), "엄격한 타입 분리 검증")
+    moan(m"hex={hex_val}, bin={bin_val}, 17~/5={quo}, bits={bits}, path={raw_path}")
 
-    moan("\n=== [2] Full-Immersion 딕셔너리/리스트/문자열 & caress 순회 ===")
-    touch profile = {"name": "  luna  ", "score": 10, "tags": ["dom", "async"]}
-    profile["score"] harder
-    profile["name"] = profile["name"].undress().scream()
-    profile["tags"].slide_in("velvet", "collar")
-    moan("프로필 딕셔너리:", profile)
-    moan("kinks:", profile.kinks(), "/ 깊이(depth):", profile.depth(), "/ into('score'):", profile.into("score"))
-    moan("muffle:", "velvet secret".muffle("읍"))
-    moan("entangle 병합:", profile.entangle({"active": hard}))
-
-    touch nums = 1 all_the_way 5
-    touch held = nums.hold_back()
-    touch evens_sq = nums.seduce(one_night(x) -> x % 2 == 0).dress_up(one_night(x) -> x ** 2)
-    touch total = nums.melt_into(one_night(acc, x) -> acc + x, 0)
-    moan("원본(1 all_the_way 5):", nums, "/ hold_back():", held, "/ 짝수 제곱:", evens_sq, "/ 합계:", total, "/ 묶기:", evens_sq.lace(" + "))
-    moan("범위 표현식 -> 0 edging 5:", 0 edging 5, "/ 역순 pace -1:", 5 all_the_way 1 pace -1)
-
-    touch range_sum = 0
-    caress n in 1 edging 10 pace 2 {
-        range_sum += n
-    }
-    moan("1 edging 10 pace 2 홀수 합:", range_sum)
-    moan(m"Moan-string 보간 -> {profile['name']} 점수={profile['score']}, 합계={range_sum}, 상태={hard}")
-
-    moan("caress 딕셔너리 순회:")
-    caress k, val in profile.confess(one_night(k, val) -> k != "tags") {
-        moan("  *", k, "=>", val)
-    }
-
-    moan("\n=== [3] 컬렉션 collar, tame/slip_in/banish/cleanse & 타입별 punish ===")
-    touch toybox = ["whip", "silk"].collar("master_key")
-    moan("collar 상태:", toybox.is_collared(), "/ spoil 복제본:", toybox.spoil())
-    beg {
-        toybox.slide_in("candle")
-    } punish (CollarViolationError as err) {
-        whimper("collar 위반 ->", err)
-    }
-    toybox.uncollar("master_key")
-    toybox.slide_in("candle")
-    toybox.slip_in(0, "ribbon")
-    toybox.tame()
-    moan("정렬 후(tame):", toybox)
-    moan("banish('silk'):", toybox.banish("silk"), "/ pull_out:", toybox.pull_out(), "/ 남은 목록:", toybox)
-
-    beg {
-        moan(toybox[99])
-    } punish (TooDeepError as err) {
-        whimper("인덱스 초과 ->", err)
-    }
-    beg {
-        touch empty_box = []
-        empty_box.pull_out()
-    } punish (DryPullOutError as err) {
-        whimper("빈 리스트 추출 ->", err)
-    }
-    beg {
-        moan(profile["forbidden_kink"])
-    } punish (HardLimitError as err) {
-        whimper("없는 키 접근 ->", err)
-    }
-    beg {
-        "  hello  ".strip()
-    } punish (err) {
-        whimper("파이썬 내장 메서드 누수 차단 ->", err)
-    }
-
-    moan("\n=== [4] 표준 모듈 invite / from invite & 비동기 ===")
-    moan("PI 반올림(from invite):", smooth(CIRCLE_PI, 4), "/ restrain(150, 0, 100):", pleasure.restrain(150, 0, 100))
-    moan("현재 시각:", glow.timestamp(), "/ 심야 여부:", glow.is_midnight())
-
-    touch jobs = [async_double(10), async_double(20), async_double(30)]
-    touch results = kneel jobs
-    moan("공용 풀 병렬 비동기 결과:", results)
-
-    touch solo_lock = cuffs()
-    touch shared_log = []
-    touch p_a = partner("Luna", one_night(tag, delay_ms) -> {
-        refractory(delay_ms)
-        solo_lock.tie_up()
-        beg {
-            shared_log.slide_in(tag)
-        } soothe {
-            solo_lock.untie()
+    moan("\n=== [2] 제어문: tease / fantasy / thrust / caress ===")
+    touch tier = 2
+    fantasy tier {
+        scene 1 {
+            moan("티어: Silver")
         }
-        climax m"{tag} 완료"
-    }, "Luna", 20)
-    touch p_b = partner(one_night(x) -> x * 3, 14)
-    touch solo_res = kneel [p_a, p_b]
-    moan(m"단일 스레드 partner({p_a.name}/{p_b.name}) 결과:", solo_res, "/ fits Partner:", p_a fits Partner)
-
-    touch pool = orgy(["Aria", "Sera"])
-    touch j1 = pool.dispatch(one_night(x) -> x + 5, 10)
-    touch j2 = pool.dispatch(one_night(x) -> x * 2, 12)
-    touch j1_chained = j1.then(one_night(v) -> m"job1={v}")
-    touch pool_res = kneel pool
-    moan(m"partner 기반 orgy({pool.partners}, {pool.depth()}명) 결과:", pool_res, "/ 체이닝:", kneel j1_chained)
-
-    moan("\n=== [5] raw 메모리 + 포인터 + beg/soothe(finally) 정리 ===")
-    touch hp = 50
-    raw {
-        touch p = leash(hp)
-        yank(p) gentler
-        yank(p) += 1
-        touch h = stretch({"msg": "힙 속 딕셔너리"})
-        beg {
-            moan("포인터 hp:", hp, "/ 힙 데이터:", yank(h))
-        } soothe {
-            drain(h)
-            moan("soothe 블록으로 힙 안전 해제 완료")
-        }
-    }
-
-    moan("\n=== [6] 확장 문법: fantasy/scene, taste/fits, 구조 분해, 삼항, 리터럴 ===")
-    touch [head, *tail] = [10, 20, 30, 40]
-    touch {name: guest_name, rank = "S"} = profile
-    touch x, y = 1_000, 0x10
-    x, y = y, x
-    touch verdict = (sum_all(100, *tail) >= 190) ? "완벽" : "아쉬움"
-    moan(m"head={head}, tail={tail}, guest={guest_name}({rank}), swap=({x}, {y}), verdict={verdict}")
-    moan("taste/fits:", taste(v), v fits DomVault, 3.14 fits Number, "a" < "b", +42, "\u2665")
-    fantasy (rank) {
-        scene "S" {
-            moan("fantasy 분기 -> S 등급 라운지 입장")
-        }
-        scene "A", "B" {
-            moan("fantasy 분기 -> 일반 라운지 입장")
+        scene 2, 3 {
+            moan("티어: Gold/Platinum")
         }
         rough {
-            moan("fantasy 분기 -> 대기실")
+            moan("티어: Guest")
         }
     }
 
-    moan("\n=== [7] v2.4 신규 기능: Set(harem), 제너레이터(tease_out), taboo/에러객체, 포맷지정자, 표준모듈 ===")
-    touch tag_set = harem(["velvet", "silk", "velvet", "lace"])
-    touch extra_set = harem(["silk", "satin"])
-    moan("harem 집합:", tag_set, "/ 교집합:", tag_set.overlap(extra_set), "/ 차집합:", tag_set.exclude(extra_set))
+    touch countdown = 3
+    touch ticks = []
+    thrust countdown > 0 {
+        ticks.slide_in(countdown)
+        countdown gentler
+    }
+    touch odds = []
+    caress _, n in 1 all_the_way 9 pace 2 {
+        tease n == 5 { deeper }
+        odds.slide_in(n)
+    }
+    moan("countdown:", ticks, "| odds(5 제외):", odds)
 
-    touch odds_flow = demo_odds(10).dress_up(one_night(n) -> n * 10)
-    moan("tease_out 제너레이터 take(3):", odds_flow.take(3), "/ 남은 collect:", odds_flow.collect())
-    moan(m"포맷 지정자 -> PI={CIRCLE_PI:.4f}, 랭크={rank:>4}, 플랫폼={chamber.platform()}({chamber.version()})")
-
-    touch json_str = pillowtalk.encode({"guest": guest_name, "tags": tag_set.to_list()})
-    touch decoded = pillowtalk.decode(json_str)
-    moan("std/pillowtalk JSON:", json_str, "/ 복원 이름:", decoded["guest"])
-    moan("std/fetish 정규식 추출:", fetish.harvest("[a-z]+", "velvet-2026-manor"))
-    moan("std/afterglow 날짜 연산:", glow.shift(glow.date_of(2026, 12, 5, 20, 0, 0), {"days": 7}))
-
+    moan("\n=== [3] 함수, 클로저, @gag / @blindfold ===")
+    moan("키워드 인자:", score_calc(5, mult=3))
+    touch acc = make_accumulator(100)
+    moan("클로저 누적:", acc(10), acc(5))
+    moan("gag 반환:", silent_helper("mute"))
     beg {
-        spank DemoLimitError("데모용 커스텀 금기 위반")
-    } punish (DemoLimitError as custom_err) {
-        whimper(m"taboo 구조화 에러 -> kind={custom_err.kind}, msg={custom_err.message}, frames={custom_err.trace.depth()}")
+        secret_gate(soft)
+    } punish (BlindfoldedError as err) {
+        moan("blindfold 차단:", err.kind, "| line:", err.line)
     }
 
-    moan("\n=== [8] v2.4 확장 기능: in, ~/·비트, ??/?., kwargs, Bytes, vow·패턴매칭, @데코레이터·연산자, embrace, pipe, swear ===")
-    touch b_data = b"Velvet"
-    touch maybe_cfg = dry
-    touch fallback_port = maybe_cfg?.port ?? 8443
-    touch m_sum = DemoMeter(10) + DemoMeter(25)
-    touch tier_label = ""
-    fantasy ({"tier": ManorTier.GOLD, "score": 95}) {
-        scene {"tier": ManorTier.GOLD, score} tease score >= 90 {
-            tier_label = m"최상위 GOLD ({score}점)"
-        }
-        scene _ {
-            tier_label = "일반"
-        }
+    moan("\n=== [4] 컬렉션(List/Dict/Harem/String) & collar ===")
+    touch lst = [4, 1, 3, 2]
+    lst.tame().flip()
+    touch picked = lst.pull_out()
+    moan("정렬+뒤집기+pull_out:", picked, "| 남은:", lst.lace("-"))
+
+    touch cfg = {"host": "127.0.0.1", "port": 8080}
+    touch cfg2 = cfg.entangle({"port": 9000, "tls": hard})
+    moan("Dict peek:", cfg2.peek("missing", "N/A"), "| pairs:", cfg2.pairs())
+
+    touch h1 = harem([1, 2, hard])
+    touch h2 = harem([2, 3])
+    moan("Harem 교집합:", h1.overlap(h2).lineup(), "| 합집합:", h1.entangle(h2).lineup())
+
+    touch locked_box = ["secret"].collar("k1")
+    beg {
+        locked_box.slide_in("x")
+    } punish (CollarViolationError as err) {
+        moan("collar 보호:", err.kind)
     }
-    touch ch_demo = pipe()
-    embrace ch_demo as ch {
-        ch.send("velvet-msg")
+    touch unlocked_copy = locked_box.mirror()
+    unlocked_copy.slide_in("copied")
+    moan("mirror 사본:", unlocked_copy, "| 원본 잠금:", locked_box.is_collared())
+
+    moan("\n=== [5] OOP: 자동 생성자, moan_as, locked 격리, fits ===")
+    touch vault = SubVault("main-wing")
+    DomVault.bump(3)
+    moan("인스턴스:", vault, "| fits Contract:", vault fits VaultSpec)
+    moan("격리 검증:", vault.reveal(), "| opened:", DomVault.opened)
+
+    moan("\n=== [6] 구조화 예외 (beg / punish / soothe / spank) ===")
+    beg {
+        touch empty = []
+        empty.pull_out()
+    } punish (DryPullOutError as scar) {
+        moan("포착:", scar.kind, "| msg holds pull_out:", scar.holds("pull_out"))
+    } soothe {
+        moan("soothe 정리 블록 실행 완료")
     }
-    touch ch_msg = ch_demo.recv()
-    touch parsed_url = tryst.parse_url("https://manor.ah:8443/hall?room=vip")
-    swear("velvet" in tag_set and (7 ~/ 2) == 3 and (0b1100 & 0b1010) == 8)
-    trial.equal(demo_kw_score(10, vip = 5), 40)
-    moan("in / ~/ / 비트 / ?? / ?. ->", "velvet" in tag_set, 7 ~/ 2, 1 << 4, fallback_port)
-    moan("Bytes / vow / 패턴매칭 ->", b_data.hex(), ManorTier.GOLD fits ManorTier, tier_label)
-    moan("커스텀 데코레이터 / 연산자 오버로딩 / embrace+pipe / tryst ->", m_sum, ch_msg, ch_demo.is_closed(), parsed_url["host"])
+
+    moan("\n=== [7] 동시성: cuffs / partner / orgy ===")
+    touch lock = cuffs()
+    touch counter = [0]
+    touch pool = orgy(["Luna", "Aria"])
+    caress x in 1 all_the_way 4 {
+        pool.dispatch(one_night(v) -> {
+            lock.tie_up(2.0)
+            beg {
+                counter[0] += v
+            } soothe {
+                lock.untie()
+            }
+            climax v * 10
+        }, x)
+    }
+    touch pool_res = pool.finish(5.0)
+    moan("orgy 결과:", pool_res, "| 합계:", counter[0])
+
+    moan("\n=== [8] 표준 모듈 4종 ===")
+    moan("pleasure:", smooth(CIRCLE_PI, 4), pleasure.restrain(120, 0, 100))
+    touch dt = glow.mark_date(2026, 12, 25, 20, 0, 0)
+    moan("afterglow:", glow.dress_time(glow.drift(dt, {"days": 1}), "%Y-%m-%d %H:%M"))
+    touch js = pillowtalk.murmur({"manor": MANOR_NAME, "ok": hard})
+    moan("pillowtalk:", pillowtalk.decipher(js)["manor"])
+    moan("chamber:", chamber.edition(), chamber.bed(), "is_host=", chamber.is_host())
 } aftercare

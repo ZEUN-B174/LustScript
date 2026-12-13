@@ -27,7 +27,7 @@ jobs:
           python-version: "3.13"
 
       - name: Compile-check Python sources
-        run: python -m py_compile LustScript.py web/build.py web/runtime/web_runner.py
+        run: python -m compileall -q lustscript
 
       - name: Run unittest regression suite
         run: python -m unittest discover -s tests -v
@@ -36,13 +36,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -c "import subprocess, sys, LustScript as ls; r = subprocess.run([sys.executable, 'LustScript.py', '-V'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0 and ls.LUSTSCRIPT_VERSION in r.stdout, (r.stdout, r.stderr)"
-          python -c "import subprocess, sys; r = subprocess.run([sys.executable, 'LustScript.py', '--check', 'demo.ah'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0, r.stderr"
-          python -c "import subprocess, sys; r = subprocess.run([sys.executable, 'LustScript.py', '-c', 'moan(40 + 2)'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0 and r.stdout.strip() == '42', r.stderr"
-          python -c "import subprocess, sys; r = subprocess.run([sys.executable, 'LustScript.py', 'demo.ah'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0, r.stderr"
-          python -c "import subprocess, sys; out = subprocess.check_output([sys.executable, 'LustScript.py', 'hello.ah'], text=True, encoding='utf-8').strip(); assert out == 'Hello, World!', repr(out)"
-          python -c "import subprocess, sys; r = subprocess.run([sys.executable, 'LustScript.py', '-q', 'hello_world.ah'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0, r.stderr"
-          python -c "import subprocess, sys; r = subprocess.run([sys.executable, 'LustScript.py'], input='moan(40 + 2)\nexit\n', capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0 and '42' in r.stdout, r.stderr"
+          python -c "import subprocess, sys, lustscript as ls; r = subprocess.run([sys.executable, '-m', 'lustscript', '-V'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0 and ls.__version__ in r.stdout, (r.stdout, r.stderr)"
+          python -c "import subprocess, sys; r = subprocess.run([sys.executable, '-m', 'lustscript', '--check', 'demo.ah'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0, r.stderr"
+          python -c "import subprocess, sys; r = subprocess.run([sys.executable, '-m', 'lustscript', '-c', 'moan(40 + 2)'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0 and r.stdout.strip() == '42', r.stderr"
+          python -c "import subprocess, sys; r = subprocess.run([sys.executable, '-m', 'lustscript', 'demo.ah'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0, r.stderr"
+          python -c "import subprocess, sys; out = subprocess.check_output([sys.executable, '-m', 'lustscript', 'hello.ah'], text=True, encoding='utf-8').strip(); assert out == 'Hello, World!', repr(out)"
+          python -c "import subprocess, sys; r = subprocess.run([sys.executable, '-m', 'lustscript', '-q', 'hello_world.ah'], capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0 and r.stdout.strip() == 'Hello, World!', (r.stdout, r.stderr)"
+          python -c "import subprocess, sys; r = subprocess.run([sys.executable, '-m', 'lustscript', 'velvet_trial.ah'], input='아리하\n1\n2\n3\n4\nsafeword\n', capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0, r.stderr"
+          python -c "import subprocess, sys; r = subprocess.run([sys.executable, '-m', 'lustscript'], input='moan(40 + 2)\nexit\n', capture_output=True, text=True, encoding='utf-8'); assert r.returncode == 0 and '42' in r.stdout, r.stderr"
 
   js-and-web-checks:
     name: VS Code & Web Playground JS Checks

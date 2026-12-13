@@ -25,12 +25,12 @@ jobs:
       - name: Run unit tests and sample scripts
         run: |
           python -m unittest discover -s tests -v
-          python LustScript.py -V
-          python LustScript.py --check demo.ah
-          python LustScript.py demo.ah
-          python LustScript.py hello.ah
-          python LustScript.py hello_world.ah
-          printf 'moan(40 + 2)\nexit\n' | python LustScript.py
+          python -m lustscript -V
+          python -m lustscript --check demo.ah
+          python -m lustscript demo.ah
+          python -m lustscript hello.ah
+          python -m lustscript -q hello_world.ah
+          printf 'moan(40 + 2)\nexit\n' | python -m lustscript
 
   build:
     name: Build (${{ matrix.asset_name }})
@@ -69,7 +69,7 @@ jobs:
 
       - name: Build standalone executable
         run: |
-          python -m PyInstaller --onefile --console --clean --name lustscript --python-option "X utf8" LustScript.py
+          python -m PyInstaller --onefile --console --clean --name lustscript --paths . --python-option "X utf8" lustscript/__main__.py
 
       - name: Smoke test executable (Windows)
         if: runner.os == 'Windows'
@@ -77,7 +77,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $ver = & .\dist\lustscript.exe --version
-          if ($LASTEXITCODE -ne 0 -or ($ver -join "`n") -notmatch 'v\d+\.\d+\.\d+') {
+          if ($LASTEXITCODE -ne 0 -or ($ver -join "`n") -notmatch 'LustScript \d+\.\d+\.\d+') {
             throw "Unexpected --version output: $ver"
           }
           $evalOut = & .\dist\lustscript.exe -c "moan(40 + 2)"
@@ -109,7 +109,7 @@ jobs:
           chmod +x "./dist/${{ matrix.binary_name }}"
           ver="$("./dist/${{ matrix.binary_name }}" --version)"
           case "$ver" in
-            *v[0-9]*.[0-9]*.[0-9]*) ;;
+            *"LustScript "[0-9]*.[0-9]*.[0-9]*) ;;
             *) echo "Unexpected --version output: $ver" >&2; exit 1 ;;
           esac
           eval_out="$("./dist/${{ matrix.binary_name }}" -c "moan(40 + 2)")"

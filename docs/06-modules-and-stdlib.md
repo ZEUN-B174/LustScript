@@ -1,10 +1,10 @@
-# 06. 모듈 시스템 (`invite`) & 표준 모듈 (4종)
+# 06. 초대 모듈 시스템 (`invite`) & 표준 모듈 (4종)
 
 Lustyx v1.1.0은 파일 기반 모듈 로딩(`invite` / `from ... invite`), 최상위 비공개(`locked`), 그리고 4종의 내장 표준 모듈을 제공합니다.
 
 ---
 
-## 1. 모듈 시스템 (`invite`, `from ... invite`, `locked`)
+## 1. 초대 모듈 시스템 (`invite`, `from ... invite`, `locked`)
 
 ### 모듈 가져오기
 - **`invite "경로" [as 별칭]`**:

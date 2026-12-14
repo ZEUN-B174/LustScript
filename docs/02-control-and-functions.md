@@ -1,10 +1,10 @@
-# 02. 제어문 · 함수 · 데코레이터 · 예외 처리
+# 02. 제어문 · 포지션(함수) · 데코레이터 · 예외 처리
 
-이 문서는 Lustyx v1.1.0의 흐름 제어(`tease`, `fantasy`, `thrust`, `caress`), 범위 표현식, 함수(`position`)·람다(`one_night`), 데코레이터(`@gag`, `@blindfold`), 그리고 구조화 예외 처리(`beg` / `punish` / `soothe` / `spank`)를 다룹니다.
+이 문서는 Lustyx v1.1.0의 흐름 제어(티즈 `tease`, 판타지 `fantasy`, 스러스트 `thrust`, 애무 `caress`), 정수 범위 표현식, 포지션 함수(`pose`)·원나잇 람다(`->`), 내장 데코레이터(재갈 `@gag`, 안대 `@blindfold`), 그리고 구조화 예외 처리(애원 `beg` / 처벌 `punish` / 달래기 `soothe` / 스팽크 `spank`)를 다룹니다.
 
 ---
 
-## 1. 조건문 (`tease` / `rough tease` / `rough`)
+## 1. 티즈 조건문 (`tease` / `rough tease` / `rough`, if / elif / else)
 
 `tease`는 `if`, `rough tease`는 `elif`, `rough`는 `else`에 해당합니다. 조건식 주변의 괄호는 선택 사항이며 본문은 반드시 중괄호 `{ ... }`로 감싸야 합니다.
 
@@ -23,7 +23,7 @@ foreplay {
 
 ---
 
-## 2. 값 분기 (`fantasy` / `scene` / `rough`)
+## 2. 판타지 값 분기 (`fantasy` / `scene` / `rough`, switch / match)
 
 `fantasy`는 대상 식의 값을 각 `scene` 분기의 후보 값들과 동등 비교(`==`)하여 처음 일치하는 블록만 실행합니다(자동 탈출, fall-through 없음).
 
@@ -49,9 +49,9 @@ foreplay {
 
 ---
 
-## 3. 반복문과 정수 범위 표현식
+## 3. 반복문 (스러스트 · 애무)과 정수 범위 표현식
 
-### 조건 반복 (`thrust`)
+### 스러스트 조건 반복 (`thrust`, while)
 조건이 Truthy인 동안 블록을 반복합니다. 무한 루프 폭주를 막기 위해 기본 반복 상한(`100,000`회)을 초과하면 **`IgnoredSafewordError`**가 발생합니다. (상한 조정은 `--no-limits` 또는 `chamber.set_safewords()` 참고)
 
 ```lustyx
@@ -64,7 +64,7 @@ foreplay {
 } aftercare
 ```
 
-### 정수 범위 표현식 (`edging`, `till`, `pace`)
+### 정수 범위 표현식 (에징 `edging` · 틸 `till` · 페이스 `pace`)
 - `start edging end` / `edging end`: `start` 이상 `end` 미만 (`[start, end)`, 시작값 생략 시 `0`)
 - `start till end` / `till end`: `start` 이상 `end` 이하 (`[start, end]`, 시작값 생략 시 `0`)
 - `... pace step`: 정수 보폭 지정(기본 `1`, `step == 0`이면 `LustRuntimeError`).
@@ -81,13 +81,13 @@ foreplay {
 } aftercare
 ```
 
-### 컬렉션 순회 (`caress`)
+### 애무 컬렉션 순회 (`caress`, for)
 `caress`는 `List`, `Dict`, `Harem`, `String`, 그리고 범위 표현식을 순회합니다.
 
 - **단일 변수 (`caress x in target`)**: `List`/`Harem`/`String`/범위는 요소(또는 문자)를, `Dict`는 키를 바인딩합니다.
 - **이중 변수 (`caress a, b in target`)**: `List`/`Harem`/`String`/범위는 `(인덱스, 값)`을, `Dict`는 `(키, 값)`을 바인딩합니다.
 
-### 반복 제어 (`deeper`, `safeword`)
+### 반복 제어 (디퍼 `deeper` · 세이프워드 `safeword`, continue / break)
 - `deeper`: 현재 반복을 건너뛰고 다음 회차로 진행 (`continue`).
 - `safeword`: 가장 가까운 반복문을 즉시 탈출 (`break`).
 - 두 키워드는 반드시 `thrust` 또는 `caress` 본문 안에서만 사용할 수 있으며, 반복문 밖이나 내부 함수(`pose`/화살표 람다) 경계를 넘어 사용할 수 없습니다(`LustSyntaxError`).
@@ -108,9 +108,9 @@ foreplay {
 
 ---
 
-## 4. 포지션 함수(`pose`)와 원나잇 람다(`->`)
+## 4. 포지션 함수 (`pose`)와 원나잇 람다 (`->`)
 
-### 함수 선언 (`pose`)과 반환/종료 (`climax`)
+### 포지션 선언 (`pose`, 함수)과 클라이맥스 (`climax`, 반환/종료)
 - Lustyx에서 함수(포지션, 런타임 타입 `Position`)는 **`pose`** 키워드로 선언합니다.
 - 기본값(`b = 10`)은 **함수가 호출될 때마다 호출 환경에서 새로 평가**됩니다. (가변 기본값 공유 함정이 없습니다.)
 - 호출 시 위치 인자와 키워드 인자(`fn(b=20, a=5)`)를 모두 지원합니다.
@@ -135,7 +135,7 @@ foreplay {
 } aftercare
 ```
 
-### 익명 함수 (원나잇 람다, `->`)와 클로저
+### 원나잇 익명 함수 (`->`, 람다)와 클로저
 `x -> 표현식`, `(매개변수) -> 표현식` 또는 `(매개변수) -> { 블록 }`으로 렉시컬 클로저를 생성합니다. 단일 매개변수(기본값 없음)는 괄호를 생략해 `x -> x * 2`처럼 적을 수 있으며, 본문이 `{ "key": val }` 형태일 때는 딕셔너리 리터럴 반환 표현식으로 자동 인식됩니다.
 
 > **지원 중단 예정 (Deprecated):** 기존 `one_night(매개변수) -> ...` 접두 키워드도 하위 호환을 위해 계속 동작하지만, 향후 메이저 버전에서 제거될 수 있습니다. 신규 코드에서는 키워드 없는 화살표 함수(`x -> ...`, `(a, b) -> ...`)를 사용하세요.
@@ -157,7 +157,7 @@ foreplay {
 
 ---
 
-## 5. 내장 데코레이터 (`@gag`, `@blindfold`)
+## 5. 내장 데코레이터 (재갈 `@gag` · 안대 `@blindfold`)
 
 Lustyx v1.1.0에서는 `pose` 선언과 `role` 메서드 선언 위에 `@gag` 및 `@blindfold` 데코레이터를 붙일 수 있습니다(중복 적용이나 다른 이름 사용 시 `LustSyntaxError`).
 
@@ -189,17 +189,17 @@ foreplay {
 
 ---
 
-## 6. 예외 처리 (`beg` / `punish` / `soothe` / `spank`)
+## 6. 예외 처리 (애원 `beg` / 처벌 `punish` / 달래기 `soothe` / 스팽크 `spank`)
 
-### `beg ... punish ... soothe` 구조
+### `beg ... punish ... soothe` 구조 (try / catch / finally)
 - `beg { ... }` 뒤에는 최소 하나 이상의 `punish` 또는 `soothe` 블록이 필수입니다(`LustSyntaxError`).
 - 특정 예외 타입 지정: `punish (HardLimitError, TooDeepError as err) { ... }`
 - 모든 런타임 예외 포착: `punish (err) { ... }` (뒤에 추가 `punish` 절을 둘 수 없음)
 - `soothe { ... }`: 예외 발생 여부와 무관하게 항상 실행되는 정리 블록입니다. `soothe` 블록 내부에서는 바깥 함수/반복문을 탈출하는 `climax`, `safeword`, `deeper`를 사용할 수 없습니다(`LustSyntaxError`). (`soothe` 내부에서 직접 연 반복문의 `safeword`/`deeper`는 허용됩니다.)
 - 참고: `chamber.retreat(code)`가 발생시키는 `LustExit`는 프로세스 종료 신호이므로 `punish`로 포착되지 않습니다.
 
-### `Scar` 에러 객체와 `spank`
-`punish` 절의 변수(`err`)에는 **`Scar`** 객체가 바인딩됩니다.
+### 흉터 (`Scar`, 예외 객체)와 스팽크 (`spank`, 예외 발생/재발생)
+`punish` 절의 변수(`err`)에는 **흉터(`Scar`, 예외 객체)**가 바인딩됩니다.
 - 속성: `.kind`(예외 이름), `.message`(원본 메시지), `.line`(발생 줄), `.file`(발생 파일), `.trace`(프레임 딕셔너리 리스트 `[{name, file, line}, ...]`), `.trace_text`(전체 스택 추적 문자열)
 - 문자열 결합(`"에러: " + err`)과 `String` 메서드(`.holds()`, `.scream()` 등)를 그대로 호출할 수 있습니다.
 - `spank expr`: `expr`이 `Scar`면 원본 예외를 다시 던지고, 그 외 값이면 **`SpankError`**를 발생시킵니다.

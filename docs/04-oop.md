@@ -1,10 +1,10 @@
-# 04. 객체지향 (`role` · `dom role` · `contract` · 접근 제어)
+# 04. 객체지향 (역할 `role` · 주인 역할 `dom role` · 규약 `contract` · 접근 제어)
 
 Lustyx는 클래스 기반 객체지향 모델인 **`role` / `dom role`**과 인터페이스 규약인 **`contract`**를 제공합니다.
 
 ---
 
-## 1. `role` vs `dom role`, 핵심 용어 및 단일 상속 (`sub`)
+## 1. 역할 (`role`) vs 주인 역할 (`dom role`), 핵심 용어 및 단일 상속 (`sub`)
 
 Lustyx의 객체지향은 주종(Dom/Sub) 관계에 빗댄 용어를 사용합니다.
 
@@ -77,7 +77,7 @@ foreplay {
 
 ---
 
-## 4. 접근 제어 (`exposed`, `intimate`, `locked`)
+## 4. 접근 제어 (노출 `exposed` · 친밀 `intimate` · 잠금 `locked`)
 
 모든 필드와 메서드 앞에는 최대 1개의 접근 제어자를 붙일 수 있습니다(생략 시 기본값 `exposed`). 접근 규칙을 어기면 **`BoundaryViolationError`**가 발생합니다.
 
@@ -113,7 +113,7 @@ foreplay {
 
 ---
 
-## 5. 정적 멤버 (`freeuse`), `obey`, `master`
+## 5. 공용 정적 멤버 (`freeuse`), 복종 오버라이드 (`obey`), 주인 호출 (`master`)
 
 ### 정적 멤버 (`freeuse`)
 - `freeuse touch` / `freeuse chastity` / `freeuse pose`으로 클래스 레벨 정적 필드·메서드를 선언합니다.
@@ -162,7 +162,7 @@ foreplay {
 
 ---
 
-## 6. 규약 (`contract` / `submits_to`)
+## 6. 규약 (`contract` / `submits_to`, 인터페이스)
 
 `contract`는 `role`이 반드시 구현해야 하는 공개(`exposed`) 메서드 시그니처를 정의합니다.
 

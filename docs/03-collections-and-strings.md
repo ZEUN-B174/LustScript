@@ -1,4 +1,4 @@
-# 03. 컬렉션 · 문자열 메서드 & `collar` 잠금
+# 03. 컬렉션 · 문자열 메서드 & 칼라(`collar`) 잠금
 
 Lustyx는 **완전한 몰입(Full-Immersion)**을 위해 Python/JS 내장 메서드(`.append()`, `.pop()`, `.sort()`, `.strip()`, `.split()`, `.keys()`, `.get()` 등)의 호출을 전부 차단합니다. 대신 `List`(21개), `Dict`(15개), `Harem`(20개), `String`(12개) 전용 메서드 **68개**를 제공합니다.
 
@@ -90,7 +90,7 @@ foreplay {
 
 ---
 
-## 4. `Harem` 메서드 (20개)
+## 4. 하렘 (`Harem`, 순서 보존 집합) 메서드 (20개)
 
 `harem([iterable])`로 생성하는 **삽입 순서 보존 집합(`Harem`)**입니다. `List`, `Harem`, `Dict`(키 기준), `String`(문자 기준)으로부터 생성할 수 있으며, 원소는 딕셔너리 키 규칙(`TabooKeyError`)을 따릅니다.
 
@@ -160,7 +160,7 @@ foreplay {
 
 ---
 
-## 6. `collar` 잠금 메커니즘
+## 6. 칼라 (`collar`, 컬렉션 쓰기 잠금) 메커니즘
 
 `collar`는 `List`, `Dict`, `Harem`의 모든 변이 연산(인덱스/키 대입, `slide_in`, `pull_out`, `unfasten`, `claim`, `cleanse` 등)을 차단하는 런타임 잠금입니다.
 

@@ -1,6 +1,6 @@
-# 07. 에러 · 경고 사전 & CLI / REPL 가이드
+# 07. 흉터(예외) · 경고 사전 & CLI / REPL 가이드
 
-이 문서는 Lustyx v1.1.0의 26종 예외 클래스 계층, 경고, 그리고 CLI 및 대화형 REPL 사용법을 정리합니다.
+이 문서는 Lustyx v1.1.0의 26종 예외(흉터 `Scar`) 클래스 계층, 경고(`NoAftercareWarning`), 그리고 CLI 및 대화형 REPL 사용법을 정리합니다.
 
 ---
 

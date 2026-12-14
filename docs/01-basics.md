@@ -1,10 +1,32 @@
 # 01. 기초 문법 (Basics)
 
-이 문서는 Lustyx (`.lx`) v1.1.0의 실행 모델, 주석·줄바꿈 규칙, 변수와 상수, 리터럴, 연산자, 형변환, 기본 내장 입출력 함수를 설명합니다.
+이 문서는 Lustyx (`.lx`) v1.1.0의 핵심 용어 대조표, 실행 모델(전희·뒤처리), 주석·줄바꿈 규칙, 변수와 상수, 리터럴, 연산자, 롤플레이(형변환), 기본 내장 입출력 함수를 설명합니다.
 
 ---
 
-## 1. 실행 모델 (`foreplay` / `aftercare`)
+## 0. Lustyx 용어 대조표 (Glossary)
+
+Lustyx는 언어 전반에 고유한 세계관 용어를 사용합니다. 문서 전체에서는 **`Lustyx 용어 (표준 용어)`**를 함께 표기해, 세계관을 살리면서도 표준 프로그래밍 개념과 바로 대조해 읽을 수 있도록 구성했습니다.
+
+| 영역 | Lustyx 용어 & 키워드 | 표준 프로그래밍 대응 |
+| --- | --- | --- |
+| 진입점 | **전희 / 뒤처리** (`foreplay` / `aftercare`) | 메인 진입점 블록 (`main()`) 및 종료 구문 |
+| 선언 | **터치 / 정조** (`touch` / `chastity`) | 가변 변수 (`let`) / 불변 상수 (`const`) |
+| 함수 · 람다 | **포지션** (`pose`, 타입 `Position`) / **원나잇** (`->`) | 함수·메서드 (`def`/`fn`) / 익명 화살표 함수 (`lambda`/`=>`) |
+| 형변환 | **롤플레이** (`as`) | 명시적 형변환 (타입 캐스팅) |
+| 조건 · 분기 | **티즈 / 러프** (`tease` / `rough`) · **판타지 / 씬** (`fantasy` / `scene`) | 조건문 (`if`/`elif`/`else`) · 값 분기 (`switch`/`match`) |
+| 반복 · 범위 | **스러스트 / 애무** (`thrust` / `caress`) · **에징 / 틸 / 페이스** (`edging` / `till` / `pace`) | `while` / `for` · 반개구간·폐구간 범위 (`range`) |
+| 흐름 제어 | **디퍼 / 세이프워드 / 클라이맥스** (`deeper` / `safeword` / `climax`) | `continue` / `break` / `return` (및 종료 코드 반환) |
+| 예외 처리 | **애원 / 처벌 / 달래기 / 스팽크** (`beg` / `punish` / `soothe` / `spank`) · **흉터** (`Scar`) | `try` / `catch` / `finally` / `throw` · 예외 객체 |
+| 데코레이터 | **재갈 / 안대** (`@gag` / `@blindfold`) | 출력 음소거 / 예외 위치·원인 은폐 데코레이터 |
+| 컬렉션 · 잠금 | **하렘** (`Harem`) · **칼라** (`collar` / `uncollar`) | 삽입 순서 보존 집합 (`Set`) · 컬렉션 쓰기 잠금 (`freeze`) |
+| 객체지향 | **주인 역할 / 역할 / 하인** (`dom role` / `role` / `sub`) · **규약** (`contract` / `submits_to`) | 상속 가능 부모 클래스 / 클래스 / 자식 상속 · 인터페이스 (`implements`) |
+| OOP 수식어 | **복종 / 주인 / 공용** (`obey` / `master` / `freeuse`) · **노출 / 친밀 / 잠금** (`exposed` / `intimate` / `locked`) | 오버라이드 / `super` / `static` · `public` / `protected` / `private` |
+| 동시성 · 모듈 | **수갑 / 파트너 / 오지** (`cuffs` / `partner` / `orgy`) · **초대** (`invite` / `from ... invite`) | 뮤텍스 락 / 단일 워커 / 스레드 풀 · 모듈 가져오기 (`import`) |
+
+---
+
+## 1. 전희와 뒤처리 (`foreplay` / `aftercare`, 실행 모델)
 
 Lustyx는 C언어의 `main()`처럼 **최상위 선언부**와 **유일한 메인 진입점 `foreplay { ... } aftercare`**로 구조를 엄격히 분리합니다.
 
@@ -59,7 +81,7 @@ foreplay {
 
 ---
 
-## 3. 변수(`touch`), 상수(`chastity`), 스코프
+## 3. 터치 변수 (`touch`), 정조 상수 (`chastity`), 스코프
 
 Lustyx는 **렉시컬 스코프(Lexical Scope)**를 사용합니다.
 
@@ -184,7 +206,7 @@ foreplay {
   - `String`: 부분 문자열 포함 여부 (왼쪽 피연산자도 반드시 `String`이어야 함)
 - **`fits` 타입 검사**:
   - `x fits Number`, `x fits String`, `x fits Dry`, `inst fits Host`, `inst fits Greeter`, `err fits HardLimitError`처럼 오른쪽에 `Type`, `ErrorType`, `Role`, `Contract`를 둘 수 있습니다.
-- **형변환 / 롤플레이 (`as`)**:
+- **롤플레이 (`as`, 명시적 형변환)**:
   - 대상 타입은 `String`, `Number`, `Bool`, `List`, `Harem` 5종을 지원합니다.
   - 예: `"42" as Number`, `10 as String`, `"abc" as List` (`["a", "b", "c"]`), `{"a": 1} as Harem` (`harem(["a"])`).
   - > **지원 중단 예정 (Deprecated):** 기존 `roleplay_as` 키워드도 하위 호환을 위해 계속 동작하지만, 향후 메이저 버전에서 제거될 수 있습니다. 신규 코드에서는 `as`를 사용하세요.

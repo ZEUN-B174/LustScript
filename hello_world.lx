@@ -5,18 +5,18 @@
 chastity TARGET = "World"
 
 contract GreetingRitual {
-    exposed position prepare_part(word, delay_ms)
-    exposed position deliver(message)
+    exposed pose prepare_part(word, delay_ms)
+    exposed pose deliver(message)
 }
 
 dom role BaseGreeter {
     locked touch secret_bang = "!"
 
-    exposed position get_bang() {
+    exposed pose get_bang() {
         climax self.secret_bang
     }
 
-    exposed position deliver(message) {
+    exposed pose deliver(message) {
         moan(message)
     }
 }
@@ -24,17 +24,17 @@ dom role BaseGreeter {
 role HelloGreeter sub BaseGreeter submits_to GreetingRitual {
     // @gag: 내부 moan 출력이 강제로 음소거됨 (잡음 원천 봉쇄)
     @gag
-    exposed position cleanse(raw_text) {
+    exposed pose cleanse(raw_text) {
         moan("으읍...! (이 메시지는 재갈 때문에 출력되지 않습니다)")
         climax raw_text.undress()
     }
 
-    exposed position prepare_part(word, delay_ms) {
+    exposed pose prepare_part(word, delay_ms) {
         refractory(delay_ms)
         climax self.cleanse(word)
     }
 
-    obey exposed position deliver(message) {
+    obey exposed pose deliver(message) {
         whisper("최종 출력 의식 개시...")
         master.deliver(message)
     }

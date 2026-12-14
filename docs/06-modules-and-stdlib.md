@@ -22,7 +22,7 @@ Lustyx v1.1.0은 파일 기반 모듈 로딩(`invite` / `from ... invite`), 최�
 4. 동일 모듈은 절대 경로 기준으로 캐싱되어 한 번만 실행되며, 순환 임포트(`a.lx` → `b.lx` → `a.lx`) 감지 시 **`CircularInviteError`**가 발생합니다.
 
 ### 최상위 비공개(`locked`), 모듈 `foreplay` 건너뛰기 & 호스트 가드
-- 모듈 파일의 `foreplay` 바깥 최상위 레벨에서 `touch`, `chastity`, `position`, `@gag`/`@blindfold position`, `dom`/`role`, `contract` 앞에 `locked`를 붙이면 외부에서 `mod.이름` 또는 `from ... invite 이름`으로 접근할 수 없습니다(**`BoundaryViolationError`**). (`foreplay` 내부에서 `locked`를 쓰면 `LustSyntaxError`가 발생합니다.)
+- 모듈 파일의 `foreplay` 바깥 최상위 레벨에서 `touch`, `chastity`, `pose`, `@gag`/`@blindfold pose`, `dom`/`role`, `contract` 앞에 `locked`를 붙이면 외부에서 `mod.이름` 또는 `from ... invite 이름`으로 접근할 수 없습니다(**`BoundaryViolationError`**). (`foreplay` 내부에서 `locked`를 쓰면 `LustSyntaxError`가 발생합니다.)
 - 모듈 파일에는 `foreplay` 블록이 없어도 되며, 자가 테스트·데모용으로 `foreplay { ... } aftercare`가 들어 있더라도 `invite`로 불러올 때는 실행하지 않고(`NoAftercareWarning` 경고도 없이) 자동으로 건너뜁니다.
 - `chamber.is_host()`는 현재 파일이 직접 실행된 진입 스크립트면 `hard`, `invite`로 불러온 모듈이면 `soft`를 반환합니다.
 

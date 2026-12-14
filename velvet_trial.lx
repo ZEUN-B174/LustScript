@@ -6,8 +6,8 @@
 invite "std/pleasure" as pleasure
 
 contract TrialMaster {
-    exposed position prepare_round(round_num)
-    exposed position set_mood(task_name, delay_ms)
+    exposed pose prepare_round(round_num)
+    exposed pose set_mood(task_name, delay_ms)
 }
 
 dom role ManorDom {
@@ -16,21 +16,21 @@ dom role ManorDom {
     intimate touch base_intensity = 12
     locked touch dom_note = "끝까지 버텨낸 건 제법 기특하군. 오늘 밤은 특별히 포상을 주지."
 
-    position init(master_name) {
+    pose init(master_name) {
         self.master_name = master_name
     }
 
-    exposed position set_mood(task_name, delay_ms) {
+    exposed pose set_mood(task_name, delay_ms) {
         refractory(delay_ms)
         climax m"[세팅 완료] {task_name}"
     }
 
-    exposed position prepare_round(round_num) {
+    exposed pose prepare_round(round_num) {
         moan(m"\n[{self.master_name} @ {self.house}] 제 {round_num} 라운드를 시작한다.")
         climax self.base_intensity + (round_num * 3)
     }
 
-    exposed position share_note() {
+    exposed pose share_note() {
         climax self.dom_note
     }
 }
@@ -39,36 +39,36 @@ role VelvetDom sub ManorDom submits_to TrialMaster {
     exposed touch motto = ""
     locked touch favor = 0
 
-    position init(master_name, motto) {
+    pose init(master_name, motto) {
         master.init(master_name)
         self.motto = motto
     }
 
-    obey exposed position prepare_round(round_num) {
+    obey exposed pose prepare_round(round_num) {
         touch power = master.prepare_round(round_num)
         moan(m"  \"{self.motto}\" (이번 라운드 압박 강도: {power})")
         climax power
     }
 
-    exposed position reward_favor(amount) {
+    exposed pose reward_favor(amount) {
         self.favor += amount
         climax self.favor
     }
 
-    exposed position get_favor() {
+    exposed pose get_favor() {
         climax self.favor
     }
 
     // @gag: 내부 moan 출력이 강제로 음소거됨
     @gag
-    exposed position gagged_endure(player_name) {
+    exposed pose gagged_endure(player_name) {
         moan(m"{player_name}: 으읍...! 잠깐만...!")
         climax "재갈을 문 채 소리 한 번 못 내고 침묵으로 버텨냈다."
     }
 
     // @blindfold: 실패 시 에러 위치와 상세 원인이 은폐됨
     @blindfold
-    exposed position blind_roulette(roll) {
+    exposed pose blind_roulette(roll) {
         tease roll < 45 {
             spank "어둠 속에서 예기치 못한 채찍이 날아들었다!"
         }
@@ -76,7 +76,7 @@ role VelvetDom sub ManorDom submits_to TrialMaster {
     }
 }
 
-position show_status(round_num, max_rounds, stamina, composure, obedience) {
+pose show_status(round_num, max_rounds, stamina, composure, obedience) {
     moan("------------------------------------------------------------")
     moan(m" [라운드 {round_num}/{max_rounds}] 체력: {stamina} | 이성: {composure} | 순응도: {obedience} / 100")
     moan("------------------------------------------------------------")
@@ -221,7 +221,7 @@ foreplay {
     touch maids = orgy(["Maid-A", "Maid-B"])
     touch score_box = [(obedience * 2) + dom_master.get_favor()]
 
-    maids.dispatch(one_night() -> {
+    maids.dispatch(() -> {
         refractory(20)
         score_lock.tie_up(2.0)
         beg {
@@ -231,7 +231,7 @@ foreplay {
             score_lock.untie()
         }
     })
-    maids.dispatch(one_night() -> {
+    maids.dispatch(() -> {
         refractory(15)
         score_lock.tie_up(2.0)
         beg {

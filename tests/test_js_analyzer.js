@@ -14,7 +14,7 @@ const analyzer = require(path.join(VSCODE_DIR, 'analyzer.js'));
 const runner = require(path.join(VSCODE_DIR, 'runner.js'));
 
 // 1. Language spec counts & metadata sync (v1.1.0)
-assert.strictEqual(Object.keys(lang.KEYWORDS).length, 49, 'Expected 49 keywords');
+assert.strictEqual(Object.keys(lang.KEYWORDS).length, 50, 'Expected 50 keywords');
 assert.strictEqual(Object.keys(lang.BUILTINS).length, 11, 'Expected 11 global builtins');
 assert.strictEqual(Object.keys(lang.CAST_TYPES).length, 5, 'Expected 5 roleplay_as types');
 assert.strictEqual(Object.keys(lang.FITS_TYPES).length, 17, 'Expected 17 fits types');
@@ -412,39 +412,69 @@ for (const lxFile of ['hello.lx', 'hello_world.lx', 'demo.lx', 'velvet_trial.lx'
     `2-pass analyzer must allow mutual recursion and forward roles: ${JSON.stringify(mutualRec.diagnostics)}`
   );
 
-  // Range shorthand (edging N, till N) & till keyword
-  const rangeShorthand = analyzer.analyzeDocument([
+  // New ergonomic syntax: pose, as cast, arrow lambdas, range shorthand
+  const modernSyntax = analyzer.analyzeDocument([
+    'contract Greeter {',
+    '    exposed pose hi(who)',
+    '}',
+    'role Bot submits_to Greeter {',
+    '    exposed pose hi(who) {',
+    '        climax "hi " + who as String',
+    '    }',
+    '}',
+    'pose double_all(xs) {',
+    '    climax xs.dress_up(x -> x * 2).seduce((x) -> x > 2)',
+    '}',
     'foreplay {',
     '    touch a = edging 5',
     '    touch b = till 5 pace 2',
     '    touch c = 1 till 5',
+    '    touch f = () -> 42',
+    '    touch n = "10" as Number',
+    '    moan(double_all(a), f(), n, Bot().hi(b))',
     '    caress i in edging 5 { moan(i) }',
     '    caress j in till 3 { moan(j) }',
     '} aftercare',
   ].join('\n'));
   assert.strictEqual(
-    rangeShorthand.diagnostics.length,
+    modernSyntax.diagnostics.length,
     0,
-    `Range shorthand & till must analyze cleanly: ${JSON.stringify(rangeShorthand.diagnostics)}`
+    `Modern syntax (pose, as, arrow, till, edging N) must analyze cleanly: ${JSON.stringify(modernSyntax.diagnostics)}`
   );
 
-  // Deprecated all_the_way warning + Quick Fix to till
-  const depRange = analyzer.analyzeDocument([
+  // Deprecated keywords (all_the_way, roleplay_as, one_night, position) warnings + Quick Fixes
+  const depSyntax = analyzer.analyzeDocument([
+    'contract OldSpec {',
+    '    exposed position ping()',
+    '}',
+    'role OldRole submits_to OldSpec {',
+    '    exposed position ping() { climax 1 }',
+    '}',
+    'position old_fn(x) { climax x }',
     'foreplay {',
     '    touch a = 1 all_the_way 5',
     '    touch b = all_the_way 3',
+    '    touch c = "42" roleplay_as Number',
+    '    touch d = one_night(x) -> x + 1',
+    '    moan(a, b, c, d(1), old_fn(2), OldRole().ping())',
     '} aftercare',
   ].join('\n'));
-  const depDiags = depRange.diagnostics.filter((d) => d.code === 'deprecated-keyword');
-  assert.strictEqual(depDiags.length, 2, 'Both binary and unary all_the_way must emit deprecated-keyword warning');
+  const depDiags = depSyntax.diagnostics.filter((d) => d.code === 'deprecated-keyword');
+  assert.strictEqual(depDiags.length, 7, `Expected 7 deprecated-keyword warnings, got ${depDiags.length}`);
   for (const d of depDiags) {
     assert.strictEqual(d.severity, 'warning');
     assert.ok(Array.isArray(d.tags) && d.tags.includes('deprecated'));
-    assert.ok(d.quickFix && d.quickFix.replaceText === 'till');
+    assert.ok(d.quickFix && typeof d.quickFix.replaceText === 'string');
   }
+  assert.ok(depDiags.some((d) => d.quickFix.replaceText === 'till'));
+  assert.ok(depDiags.some((d) => d.quickFix.replaceText === 'as'));
+  assert.ok(depDiags.some((d) => d.quickFix.replaceText === 'pose'));
+  assert.ok(depDiags.some((d) => d.quickFix.replaceText === ''));
 
   const tillAsVar = analyzer.analyzeDocument('foreplay { touch till = 1 } aftercare\n');
   assert.ok(tillAsVar.diagnostics.some((d) => d.code === 'syntax-error'), 'till is a reserved keyword');
+  const poseAsVar = analyzer.analyzeDocument('foreplay { touch pose = 1 } aftercare\n');
+  assert.ok(poseAsVar.diagnostics.some((d) => d.code === 'syntax-error'), 'pose is a reserved keyword');
 }
 
 // 7. Browser bundle (web/dist/playground/vendor/lustyx-lang.js) load check if built
@@ -454,7 +484,7 @@ if (fs.existsSync(bundlePath)) {
   const sandbox = { window: {} };
   vm.runInNewContext(bundleSrc, sandbox);
   assert.ok(sandbox.window.LustyxLang, 'Browser bundle must attach window.LustyxLang');
-  assert.strictEqual(Object.keys(sandbox.window.LustyxLang.KEYWORDS).length, 49);
+  assert.strictEqual(Object.keys(sandbox.window.LustyxLang.KEYWORDS).length, 50);
   const bRes = sandbox.window.LustyxLang.analyzeDocument('foreplay { moan(1) } aftercare');
   assert.strictEqual(bRes.diagnostics.length, 0);
 }

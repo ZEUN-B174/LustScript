@@ -69,22 +69,22 @@
     ],
     "description": "caress 인덱스/값 (또는 키/값) 쌍 반복문"
   },
-  "Position Function": {
-    "prefix": "position",
+  "Pose Function": {
+    "prefix": ["pose", "position"],
     "body": [
-      "position ${1:name}(${2:params}) {",
+      "pose ${1:name}(${2:params}) {",
       "    $0",
       "    climax ${3:dry}",
       "}"
     ],
-    "description": "position 함수 선언"
+    "description": "pose 함수(포지션) 선언"
   },
-  "One Night Lambda": {
-    "prefix": "one_night",
+  "Arrow Lambda": {
+    "prefix": ["arrow", "lambda", "one_night"],
     "body": [
-      "one_night(${1:x}) -> ${0:x}"
+      "(${1:x}) -> ${0:x}"
     ],
-    "description": "one_night 익명 함수 (람다)"
+    "description": "화살표 익명 함수 (원나잇 람다)"
   },
   "Beg Punish": {
     "prefix": "beg-punish",
@@ -116,11 +116,11 @@
       "dom role ${1:DomRole} {",
       "    exposed touch ${2:name}",
       "",
-      "    position init(${2:name}) {",
+      "    pose init(${2:name}) {",
       "        self.${2:name} = ${2:name}",
       "    }",
       "",
-      "    exposed position ${3:act}() {",
+      "    exposed pose ${3:act}() {",
       "        $0",
       "    }",
       "}"
@@ -133,7 +133,7 @@
       "role ${1:SubRole} sub ${2:DomRole} {",
       "    exposed touch ${3:extra} = ${4:dry}",
       "",
-      "    obey exposed position ${5:act}() {",
+      "    obey exposed pose ${5:act}() {",
       "        climax master.${5:act}()",
       "    }",
       "}"
@@ -144,7 +144,7 @@
     "prefix": "contract",
     "body": [
       "contract ${1:ContractName} {",
-      "    exposed position ${2:method}(${3:arg})",
+      "    exposed pose ${2:method}(${3:arg})",
       "}"
     ],
     "description": "contract 규약 선언"

@@ -11,7 +11,7 @@ Lustyx는 C언어의 `main()`처럼 **최상위 선언부**와 **유일한 메�
 ```lustyx
 chastity MANOR = "Velvet Manor"
 
-position greet(target) {
+pose greet(target) {
     climax m"Welcome to {MANOR}, {target}"
 }
 
@@ -22,8 +22,8 @@ foreplay {
 } aftercare
 ```
 
-- **최상위 선언부 전용 규칙**: 파일 최상위(`foreplay` 바깥)에는 선언문(`invite`, `from ... invite`, `touch`, `chastity`, `position`, `dom role`/`role`, `contract`, `locked ...`)과 최대 1개의 `foreplay { ... } aftercare`만 작성할 수 있습니다. `moan(...)`, 대입문, 조건문(`tease`), 반복문(`thrust`/`caress`) 같은 실행문을 `foreplay` 밖에 쓰거나, `foreplay`를 중첩·중복 작성하면 **`LustSyntaxError`**가 발생합니다. (단, 대화형 REPL에서는 실험 편의를 위해 최상위 실행문을 바로 입력할 수 있습니다.)
-- **직접 실행 시 `foreplay` 필수**: `.lx` 스크립트나 표준 입력(`-`)을 직접 실행할 때는 `foreplay` 블록이 반드시 1개 있어야 합니다(없으면 최상위 선언을 실행하기 전에 **`LustRuntimeError`** 발생). 먼저 최상위 선언문을 순서대로 평가한 뒤 `foreplay` 본문을 실행하므로, `foreplay` 아래에 정의한 `position`이나 `role`도 참조할 수 있습니다.
+- **최상위 선언부 전용 규칙**: 파일 최상위(`foreplay` 바깥)에는 선언문(`invite`, `from ... invite`, `touch`, `chastity`, `pose`, `dom role`/`role`, `contract`, `locked ...`)과 최대 1개의 `foreplay { ... } aftercare`만 작성할 수 있습니다. `moan(...)`, 대입문, 조건문(`tease`), 반복문(`thrust`/`caress`) 같은 실행문을 `foreplay` 밖에 쓰거나, `foreplay`를 중첩·중복 작성하면 **`LustSyntaxError`**가 발생합니다. (단, 대화형 REPL에서는 실험 편의를 위해 최상위 실행문을 바로 입력할 수 있습니다.)
+- **직접 실행 시 `foreplay` 필수**: `.lx` 스크립트나 표준 입력(`-`)을 직접 실행할 때는 `foreplay` 블록이 반드시 1개 있어야 합니다(없으면 최상위 선언을 실행하기 전에 **`LustRuntimeError`** 발생). 먼저 최상위 선언문을 순서대로 평가한 뒤 `foreplay` 본문을 실행하므로, `foreplay` 아래에 정의한 `pose`나 `role`도 참조할 수 있습니다.
 - **모듈(`invite`) 로딩 시 동작**: 라이브러리 모듈 파일에는 `foreplay`를 생략할 수 있고, 모듈 파일 안에 테스트/데모용 `foreplay`가 있더라도 `invite`로 불러올 때는 **실행 및 경고 없이 자동으로 건너뜁니다**.
 - **종료 코드 반환 (`climax`)**: `foreplay` 내부에서 `climax`(종료 코드 `0`) 또는 `climax 0..255`를 실행하면 즉시 프로그램을 종료합니다(`1..255`는 `LustExit` 발생, 정수 범위 밖이면 `LustTypeError`).
 - **뒤처리 경고 (`NoAftercareWarning`)**: `foreplay { ... }` 블록 끝에 `aftercare`를 생략하면 실행 자체는 성공하더라도 표준 에러(`stderr`)로 `[WARNING] NoAftercareWarning`이 출력됩니다.
@@ -86,10 +86,12 @@ foreplay {
 
 ## 4. 키워드 및 전역 예약 이름
 
-### 예약 키워드 (49개)
-아래 49개 키워드는 일반 변수·함수·`role`·매개변수 이름으로 사용할 수 없습니다(`LustSyntaxError`).
+### 예약 키워드 (50개)
+아래 50개 키워드는 일반 변수·함수·`role`·매개변수 이름으로 사용할 수 없습니다(`LustSyntaxError`).
 
-> `foreplay`, `aftercare`, `touch`, `chastity`, `hard`, `soft`, `dry`, `or`, `and`, `not`, `in`, `fits`, `edging`, `till`, `all_the_way`, `pace`, `roleplay_as`, `tease`, `rough`, `fantasy`, `scene`, `thrust`, `caress`, `deeper`, `safeword`, `position`, `one_night`, `climax`, `beg`, `punish`, `soothe`, `as`, `spank`, `harder`, `gentler`, `dom`, `role`, `sub`, `submits_to`, `contract`, `exposed`, `intimate`, `locked`, `obey`, `freeuse`, `self`, `master`, `invite`, `from`
+> `foreplay`, `aftercare`, `touch`, `chastity`, `hard`, `soft`, `dry`, `or`, `and`, `not`, `in`, `fits`, `edging`, `till`, `all_the_way`, `pace`, `roleplay_as`, `tease`, `rough`, `fantasy`, `scene`, `thrust`, `caress`, `deeper`, `safeword`, `pose`, `position`, `one_night`, `climax`, `beg`, `punish`, `soothe`, `as`, `spank`, `harder`, `gentler`, `dom`, `role`, `sub`, `submits_to`, `contract`, `exposed`, `intimate`, `locked`, `obey`, `freeuse`, `self`, `master`, `invite`, `from`
+
+- **지원 중단 예정(Deprecated) 키워드 4종**: `all_the_way`(→ `till`), `roleplay_as`(→ `as`), `position`(→ `pose`), `one_night`(→ `(x) -> ...` / `x -> ...`)는 하위 호환을 위해 계속 동작하지만 향후 메이저 버전에서 제거될 수 있습니다. 신규 코드에서는 짧은 새 문법을 사용하세요(`Position` 타입명과 포지션·원나잇·롤플레이 개념 용어는 유지됩니다).
 
 - 예외: `.` 뒤 속성명, `role` 내부의 필드/메서드명, `contract` 내부 메서드명, `from "..." invite`의 원본 멤버명 자리에는 키워드를 쓸 수 있습니다. 단, `from "..." invite`로 예약어 멤버를 가져올 때는 `as 별칭`을 반드시 지정해야 합니다.
 - `master`는 `role` 메서드 내부에서 `master.메서드(...)` 형태로만 사용할 수 있습니다.
@@ -167,7 +169,7 @@ foreplay {
 | 11 | `<<`, `>>` | 좌결합 | 비트 시프트 (정수 전용, 결과 최대 100,000비트) |
 | 12 | `+`, `-` | 좌결합 | 산술 가감, 문자열/리스트 연결(`+`) |
 | 13 | `*`, `/`, `~/`, `%` | 좌결합 | 곱셈, 실수 나눗셈(`/`), 정수 바닥 몫(`~/`), 나머지(`%`) |
-| 14 | `roleplay_as` | 좌결합 | 명시적 형변환 |
+| 14 | `as` | 좌결합 | 명시적 형변환(롤플레이; `roleplay_as`는 deprecated 별칭) |
 | 15 | 단항 `+`, `-`, `~` / `**` | 우결합 | 부호 반전, 비트 NOT, 거듭제곱(`-2 ** 2 == -4`) |
 | 16 | `.attr`, `fn(...)`, `col[idx]` | 좌결합 | 멤버 접근, 호출, 인덱싱 |
 
@@ -182,9 +184,10 @@ foreplay {
   - `String`: 부분 문자열 포함 여부 (왼쪽 피연산자도 반드시 `String`이어야 함)
 - **`fits` 타입 검사**:
   - `x fits Number`, `x fits String`, `x fits Dry`, `inst fits Host`, `inst fits Greeter`, `err fits HardLimitError`처럼 오른쪽에 `Type`, `ErrorType`, `Role`, `Contract`를 둘 수 있습니다.
-- **형변환 (`roleplay_as`)**:
+- **형변환 / 롤플레이 (`as`)**:
   - 대상 타입은 `String`, `Number`, `Bool`, `List`, `Harem` 5종을 지원합니다.
-  - 예: `"42" roleplay_as Number`, `10 roleplay_as String`, `"abc" roleplay_as List` (`["a", "b", "c"]`), `{"a": 1} roleplay_as Harem` (`harem(["a"])`).
+  - 예: `"42" as Number`, `10 as String`, `"abc" as List` (`["a", "b", "c"]`), `{"a": 1} as Harem` (`harem(["a"])`).
+  - > **지원 중단 예정 (Deprecated):** 기존 `roleplay_as` 키워드도 하위 호환을 위해 계속 동작하지만, 향후 메이저 버전에서 제거될 수 있습니다. 신규 코드에서는 `as`를 사용하세요.
 
 ### 복합 대입과 `harder` / `gentler`
 - 복합 대입: `+=`, `-=`, `*=`, `/=`, `~/=`, `%=`, `**=`, `&=`, `|=`, `^=`, `<<=`, `>>=`

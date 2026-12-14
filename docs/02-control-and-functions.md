@@ -90,7 +90,7 @@ foreplay {
 ### 반복 제어 (`deeper`, `safeword`)
 - `deeper`: 현재 반복을 건너뛰고 다음 회차로 진행 (`continue`).
 - `safeword`: 가장 가까운 반복문을 즉시 탈출 (`break`).
-- 두 키워드는 반드시 `thrust` 또는 `caress` 본문 안에서만 사용할 수 있으며, 반복문 밖이나 내부 함수(`position`/`one_night`) 경계를 넘어 사용할 수 없습니다(`LustSyntaxError`).
+- 두 키워드는 반드시 `thrust` 또는 `caress` 본문 안에서만 사용할 수 있으며, 반복문 밖이나 내부 함수(`pose`/화살표 람다) 경계를 넘어 사용할 수 없습니다(`LustSyntaxError`).
 
 ```lustyx
 foreplay {
@@ -108,9 +108,10 @@ foreplay {
 
 ---
 
-## 4. 함수(`position`)와 람다(`one_night`)
+## 4. 포지션 함수(`pose`)와 원나잇 람다(`->`)
 
-### 함수 선언 (`position`)과 반환/종료 (`climax`)
+### 함수 선언 (`pose`)과 반환/종료 (`climax`)
+- Lustyx에서 함수(포지션, 런타임 타입 `Position`)는 **`pose`** 키워드로 선언합니다.
 - 기본값(`b = 10`)은 **함수가 호출될 때마다 호출 환경에서 새로 평가**됩니다. (가변 기본값 공유 함정이 없습니다.)
 - 호출 시 위치 인자와 키워드 인자(`fn(b=20, a=5)`)를 모두 지원합니다.
 - `climax`를 만나지 않고 함수 끝에 도달하면 자동으로 `dry`를 반환합니다.
@@ -119,9 +120,11 @@ foreplay {
 - `climax expr`는 **같은 줄**에 써야 합니다. `climax` 뒤에서 줄을 바꾸면 `dry`를 반환합니다(`foreplay`에서는 종료 코드 `0`).
 - 기본 최대 호출 깊이(`150`)를 초과하면 **`OverstimulatedError`**가 발생합니다.
 
+> **지원 중단 예정 (Deprecated):** 기존 `position` 키워드는 하위 호환 별칭으로 당분간 계속 동작하지만, 향후 메이저 버전에서 제거될 수 있습니다(`Position` 타입명과 포지션 용어는 유지). 신규 코드에서는 `pose`를 사용하세요.
+
 ```lustyx
 foreplay {
-    position power(base, exp = 2) {
+    pose power(base, exp = 2) {
         tease exp < 0 {
             climax dry
         }
@@ -132,14 +135,16 @@ foreplay {
 } aftercare
 ```
 
-### 익명 함수 (`one_night`)와 클로저
-`one_night(매개변수) -> 표현식` 또는 `one_night(매개변수) -> { 블록 }`으로 렉시컬 클로저를 생성합니다. 본문이 `{ "key": val }` 형태일 때는 딕셔너리 리터럴 반환 표현식으로 자동 인식됩니다.
+### 익명 함수 (원나잇 람다, `->`)와 클로저
+`x -> 표현식`, `(매개변수) -> 표현식` 또는 `(매개변수) -> { 블록 }`으로 렉시컬 클로저를 생성합니다. 단일 매개변수(기본값 없음)는 괄호를 생략해 `x -> x * 2`처럼 적을 수 있으며, 본문이 `{ "key": val }` 형태일 때는 딕셔너리 리터럴 반환 표현식으로 자동 인식됩니다.
+
+> **지원 중단 예정 (Deprecated):** 기존 `one_night(매개변수) -> ...` 접두 키워드도 하위 호환을 위해 계속 동작하지만, 향후 메이저 버전에서 제거될 수 있습니다. 신규 코드에서는 키워드 없는 화살표 함수(`x -> ...`, `(a, b) -> ...`)를 사용하세요.
 
 ```lustyx
 foreplay {
-    position make_counter(start = 0) {
+    pose make_counter(start = 0) {
         touch n = start
-        climax one_night(step = 1) -> {
+        climax (step = 1) -> {
             n += step
             climax n
         }
@@ -154,7 +159,7 @@ foreplay {
 
 ## 5. 내장 데코레이터 (`@gag`, `@blindfold`)
 
-Lustyx v1.1.0에서는 `position` 선언과 `role` 메서드 선언 위에 `@gag` 및 `@blindfold` 데코레이터를 붙일 수 있습니다(중복 적용이나 다른 이름 사용 시 `LustSyntaxError`).
+Lustyx v1.1.0에서는 `pose` 선언과 `role` 메서드 선언 위에 `@gag` 및 `@blindfold` 데코레이터를 붙일 수 있습니다(중복 적용이나 다른 이름 사용 시 `LustSyntaxError`).
 
 - **`@gag`**: 함수/메서드 실행 동안 모든 `moan()` 출력을 음소거합니다. 내부에서 호출한 하위 함수와 생성한 `partner`/`orgy` 워커에도 전파되지만, 에러 출력(`whimper`)과 디버그 로그(`whisper`)는 유지됩니다.
 - **`@blindfold`**: 함수/메서드에서 바깥으로 탈출하는 모든 `LustRuntimeError`를 위치(`line`/`file`)와 스택 트레이스가 없는 **`BlindfoldedError`**로 감싸 은폐합니다.
@@ -162,14 +167,14 @@ Lustyx v1.1.0에서는 `position` 선언과 `role` 메서드 선언 위에 `@gag
 ```lustyx
 foreplay {
     @gag
-    position silent_task() {
+    pose silent_task() {
         moan("이 메시지는 출력되지 않습니다.")
         whisper("whisper는 유지됩니다.")
         climax "done"
     }
 
     @blindfold
-    position risky() {
+    pose risky() {
         spank "내부 비밀 오류"
     }
 

@@ -285,12 +285,16 @@ function createCompletionProvider() {
           });
         }
 
-        // 3. Cast type completion after `roleplay_as `
-        if (/\broleplay_as\s+[A-Za-z0-9_]*$/.test(beforeCursor)) {
+        // 3. Cast type completion after `as ` (excluding invite/punish alias) or `roleplay_as `
+        if (
+          /\broleplay_as\s+[A-Za-z0-9_]*$/.test(beforeCursor) ||
+          (/\bas\s+[A-Za-z0-9_]*$/.test(beforeCursor) &&
+            !/\b(invite|punish)\b/.test(beforeCursor))
+        ) {
           return Object.values(CAST_TYPES).map((t) => {
             const item = new vscode.CompletionItem(t.label, vscode.CompletionItemKind.TypeParameter);
             item.detail = t.detail;
-            item.documentation = buildMarkdownDoc(`expr roleplay_as ${t.label}`, t.detail, t.doc);
+            item.documentation = buildMarkdownDoc(`expr as ${t.label}`, t.detail, t.doc);
             return item;
           });
         }

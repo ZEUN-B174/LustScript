@@ -77,7 +77,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="02",
         nav_title="제어문 · 함수 · 예외 처리",
         page_title="02. 제어문 · 함수 · 데코레이터 · 예외 처리 — Lustyx",
-        description="Lustyx (.lx) v1.1 제어문(tease/fantasy/thrust/caress), 함수(position), 람다(one_night), 데코레이터 및 beg/punish/soothe 예외 처리.",
+        description="Lustyx (.lx) v1.1 제어문(tease/fantasy/thrust/caress), 함수(pose), 화살표 람다(->), 데코레이터 및 beg/punish/soothe 예외 처리.",
     ),
     DocSpec(
         slug="03-collections-and-strings",
@@ -148,7 +148,7 @@ _KW_FLOW = frozenset(
         "beg", "punish", "soothe", "spank", "as",
     }
 )
-_KW_DECL = frozenset({"touch", "chastity", "position", "one_night", "role", "contract"})
+_KW_DECL = frozenset({"touch", "chastity", "pose", "position", "one_night", "role", "contract"})
 _KW_MOD = frozenset({"dom", "sub", "submits_to", "obey", "freeuse", "exposed", "intimate", "locked"})
 _KW_OP = frozenset({"and", "or", "not", "roleplay_as", "fits", "harder", "gentler"})
 _CONSTANTS = frozenset({"hard", "soft", "dry"})
@@ -918,7 +918,7 @@ def render_doc_page(
             <a class="btn btn-ghost" href="./docs/01-basics.html">기초 문법 시작하기 →</a>
           </div>
           <div class="hero-chips">
-            <span class="hero-chip"><strong>49</strong>개 전용 키워드</span>
+            <span class="hero-chip"><strong>50</strong>개 전용 키워드</span>
             <span class="hero-chip"><strong>26</strong>종 커스텀 예외</span>
             <span class="hero-chip"><strong>OOP · 동시성 · collar · invite</strong></span>
             <span class="hero-chip"><strong>서버 0대</strong> · 브라우저 WASM 실행</span>
@@ -1134,7 +1134,7 @@ foreplay {
 chastity MANOR_NAME = "Velvet Manor"
 locked touch internal_secret = "외부 비공개"
 
-position house_motto() {
+pose house_motto() {
     climax m"[{MANOR_NAME}] 완벽한 몰입, 철저한 뒤처리."
 }
 
@@ -1142,11 +1142,11 @@ role VelvetGuest {
     exposed touch name = "Guest"
     exposed touch tier = 1
 
-    exposed position moan_as() {
+    exposed pose moan_as() {
         climax m"{self.name} (Tier {self.tier})"
     }
 
-    exposed position toast() {
+    exposed pose toast() {
         whisper("멀티파일 모듈 메서드 호출됨")
         moan(m"{self.name}님이 {MANOR_NAME} 라운지에서 건배합니다!")
     }
@@ -1157,7 +1157,7 @@ role VelvetGuest {
 
 invite "std/chamber" as ch
 
-position prepare_token(label) {
+pose prepare_token(label) {
     refractory(20)
     climax label.scream()
 }
@@ -1171,7 +1171,7 @@ foreplay {
     touch pool = orgy(["Sera", "Kira"])
     touch box = [0]
     caress n in 1 till 4 {
-        pool.dispatch(one_night(v) -> {
+        pool.dispatch((v) -> {
             lock.tie_up(2.0)
             beg {
                 box[0] += v

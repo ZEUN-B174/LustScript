@@ -136,7 +136,7 @@
         },
         {
           "name": "storage.type.declaration.lustyx",
-          "match": "\\b(touch|chastity|position|one_night|role|contract)\\b"
+          "match": "\\b(touch|chastity|pose|position|one_night|role|contract)\\b"
         },
         {
           "name": "storage.modifier.lustyx",

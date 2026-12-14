@@ -1506,7 +1506,7 @@ class Interpreter:
             if isinstance(val, LustDict): return LustList(val.keys())
             if isinstance(val, str): return LustList(list(val))
             raise LustTypeError(f"'{format_lust_value(val, _line=line)}'을(를) List로 roleplay할 수 없습니다.", line)
-        raise LustTypeError(f"알 수 없는 roleplay_as 대상 타입입니다: '{target}' (String, Number, Bool, List, Harem 지원)", line)
+        raise LustTypeError(f"알 수 없는 형변환(as) 대상 타입입니다: '{target}' (String, Number, Bool, List, Harem 지원)", line)
 
     def _eval_index(self, obj: Any, idx: Any, line: int) -> Any:
         if isinstance(obj, LustDict):

@@ -66,7 +66,7 @@ def run_code(code: str, *, interactive: bool = True, **interp_kwargs) -> tuple[I
 class TestMetadataAndSyntax(unittest.TestCase):
     def test_package_constants(self) -> None:
         self.assertEqual(__version__, "1.1.0")
-        self.assertEqual(len(KEYWORDS), 49)
+        self.assertEqual(len(KEYWORDS), 50)
         self.assertEqual(len(BUILTIN_TYPE_NAMES), 17)
         self.assertEqual(len(RUNTIME_ERROR_TYPES), 24)
         self.assertEqual(len(RESERVED_GLOBAL_TYPE_NAMES), 41)
@@ -513,13 +513,79 @@ class TestControlFlowFunctionsAndDecorators(unittest.TestCase):
         touch f2 = one_night(x) -> { touch y = x + 1; climax y * 2 }
         touch f3 = one_night(k, v) -> {"k": k, "v": v}
         swear(f1() == 6 and f2(4) == 10 and f3("a", 1) == {"k": "a", "v": 1})
+
+        // New ergonomic syntax: pose, as cast, arrow lambdas
+        pose add_pose(a, b = 5) {
+            climax a + b
+        }
+        swear(add_pose(3) == 8 and taste(add_pose) == "Position" and (add_pose fits Position))
+
+        @gag
+        pose quiet_pose() {
+            moan("should not print")
+            climax "ok"
+        }
+        swear(quiet_pose() == "ok")
+
+        contract Spec {
+            exposed pose greet(who)
+        }
+        dom role BaseP {
+            exposed touch prefix = "Hi"
+            exposed pose greet(who) {
+                climax m"{self.prefix}, {who}"
+            }
+        }
+        role SubP sub BaseP submits_to Spec {
+            freeuse exposed pose tag() { climax "SubP" }
+            obey exposed pose greet(who) {
+                climax master.greet(who) + "!"
+            }
+            exposed pose moan_as() { climax "SubPInst" }
+        }
+        touch sp = SubP()
+        swear(SubP.tag() == "SubP" and sp.greet("Aria") == "Hi, Aria!" and (sp as String) == "SubPInst")
+
+        // Arrow lambdas: bare single-param, 0-param, defaults, block, dict, curried, IIFE, chaining
+        touch a0 = () -> 42
+        touch a1 = x -> x * 2
+        touch a2 = (x = 3) -> x * 2
+        touch a3 = (x) -> { touch y = x + 1; climax y * 2 }
+        touch a4 = (k, v) -> {"k": k, "v": v}
+        touch curried = x -> y -> x + y
+        swear(a0() == 42 and a1(5) == 10 and a2() == 6 and a3(4) == 10)
+        swear(a4("k", 9) == {"k": "k", "v": 9} and curried(3)(4) == 7)
+        swear(((x) -> x + 1)(9) == 10 and (x -> x * 3)(4) == 12)
+        swear([1, 2, 3, 4].dress_up(x -> x * 2).seduce(x -> x > 4) == [6, 8])
+        swear([1, 2, 3].melt_into((acc, x) -> acc + x, 0) == 6)
+
+        pose apply_cb(val, cb = x -> x + 1) {
+            climax cb(val)
+        }
+        swear(apply_cb(10) == 11 and apply_cb(10, cb = x -> x * 3) == 30)
+
+        // Cast with `as` (without conflicting with invite/punish `as`)
+        swear(("42" as Number) == 42 and ("42" as Number + 8) == 50)
+        swear("점수: " + 10 as String == "점수: 10")
+        swear(("1" as Number as Bool) == hard)
+        swear(("ab" as List) == ["a", "b"])
+        swear(([1, 1, 2] as Harem).lineup() == [1, 2])
+        beg {
+            touch _bad = "x" as Number
+        } punish (LustTypeError as cast_err) {
+            swear(cast_err fits LustTypeError)
+        }
         """
         run_code(code)
 
+        with self.assertRaises(LustSyntaxError):
+            run_code("touch pose = 1")
+        with self.assertRaises(LustTypeError):
+            run_code('touch x = 1 as UnknownType')
         with self.assertRaises(OverstimulatedError):
-            run_code("position inf(n) { climax inf(n + 1) }\ninf(0)", max_depth=15)
+            run_code("pose inf(n) { climax inf(n + 1) }\ninf(0)", max_depth=15)
         with self.assertRaises(PrematureClimaxError):
-            run_code("position bad() { climax 1; moan(2) }\nbad()")
+            run_code("pose bad() { climax 1; moan(2) }\nbad()")
 
     def test_gag_and_blindfold_decorators(self) -> None:
         code = """

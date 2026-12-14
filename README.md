@@ -78,7 +78,7 @@ foreplay {
         exposed touch name
         locked touch secret_count = 0
 
-        exposed position greet(target) {
+        exposed pose greet(target) {
             self.secret_count harder
             climax m"[{TITLE}] {self.name} -> {target} (#{self.secret_count})"
         }
@@ -107,14 +107,14 @@ foreplay {
 | 기본 타입 | `Number`, `String`, `Bool`(`hard`/`soft`), `Dry`(`dry`) | Falsy: `dry`, `soft`, `0`, `0.0`, `""`, `[]`, `{}`, 빈 `harem()` |
 | 문자열 | `"일반"`, `r"raw\n"`, `m"보간 {x}"` | `m"..."` 안 리터럴 중괄호는 `{{` / `}}` |
 | 컬렉션 | `[1, 2]`, `{"a": 1}`, `harem([1, 2])` | `hard`와 `1`은 다른 키/요소로 구분 |
-| 연산자 | `and`, `or`, `not`, `in`, `not in`, `fits`, `~/`, `**`, `? :` | 정수 나눗셈은 `~/`, 형변환은 `roleplay_as` |
+| 연산자 | `and`, `or`, `not`, `in`, `not in`, `fits`, `~/`, `**`, `? :` | 정수 나눗셈은 `~/`, 형변환(롤플레이)은 `as` (`roleplay_as`는 deprecated 별칭) |
 | 증감 / 대입 | `x += 2`, `x harder`, `x gentler` | `harder`/`gentler`는 같은 줄 필수 |
 | 조건문 | `tease cond { ... } rough tease cond2 { ... } rough { ... }` | `if / elif / else` 대응 |
 | 값 분기 | `fantasy x { scene 1, 2 { ... } rough { ... } }` | 자동 탈출, 다중 값 쉼표 나열 가능 |
 | 반복문 | `thrust cond { ... }`, `caress a, b in iter { ... }` | 제어: `deeper`(continue), `safeword`(break) |
 | 범위 | `edging 5`, `0 edging 5`, `1 till 5 pace 2` | `edging`: 끝 제외, `till`: 끝 포함, 시작 생략 시 `0` (`all_the_way`는 deprecated 별칭) |
-| 함수 / 람다 | `position f(a, b = 1) { climax a + b }`, `one_night(x) -> x * 2` | 키워드 인자 지원, 기본 반환 `dry` |
-| 데코레이터 | `@gag`, `@blindfold` | `position` 및 `role` 메서드 전용 |
+| 함수 / 람다 | `pose f(a, b = 1) { climax a + b }`, `x -> x * 2`, `(a, b) -> a + b` | 키워드 인자 지원, 기본 반환 `dry` (`position`/`one_night`는 deprecated 별칭) |
+| 데코레이터 | `@gag`, `@blindfold` | `pose` 및 `role` 메서드 전용 |
 | 예외 처리 | `beg { ... } punish (HardLimitError as err) { ... } soothe { ... }` | 발생 `spank "메시지"`, 재발생 단독 `spank` |
 | OOP | `dom role`, `role ... sub ... submits_to ...`, `contract` | `exposed`, `intimate`, `locked`, `obey`, `freeuse`, `master` |
 | 동시성 | `cuffs()`, `partner(...)`, `orgy(...)` | 웹(Pyodide)에서는 `finish()` 시 지연 실행 |
@@ -126,8 +126,8 @@ foreplay {
 
 | 문서 | 다루는 내용 |
 | --- | --- |
-| [01. 기초 문법](docs/01-basics.md) | 실행 모델(`foreplay`/`aftercare`), 변수·상수, 리터럴(`r""`/`m""`), 연산자, `fits`/`roleplay_as`, 입출력 |
-| [02. 제어문 · 함수 · 예외](docs/02-control-and-functions.md) | `tease`, `fantasy`, `thrust`, `caress`, 범위, `position`, `one_night`, `@gag`/`@blindfold`, `beg`/`punish`/`soothe`/`spank` |
+| [01. 기초 문법](docs/01-basics.md) | 실행 모델(`foreplay`/`aftercare`), 변수·상수, 리터럴(`r""`/`m""`), 연산자, `fits`/`as`, 입출력 |
+| [02. 제어문 · 함수 · 예외](docs/02-control-and-functions.md) | `tease`, `fantasy`, `thrust`, `caress`, 범위, `pose`, 화살표 람다(`->`), `@gag`/`@blindfold`, `beg`/`punish`/`soothe`/`spank` |
 | [03. 컬렉션 · 문자열 · collar](docs/03-collections-and-strings.md) | `List`(21개), `Dict`(15개), `Harem`(20개), `String`(12개) 전체 메서드와 `collar` 잠금 |
 | [04. 객체지향 (Role · Contract)](docs/04-oop.md) | `dom role`, `role`, `sub`, 자동 생성자 vs `init`, `moan_as`, 접근 제어, `freeuse`, `obey`, `master`, `contract` |
 | [05. 동시성 & 런타임 안전장치](docs/05-advanced-runtime.md) | `cuffs`, `partner`, `orgy`, Pyodide 지연 실행 폴백, 실행 상한 및 `chamber.safewords()` |

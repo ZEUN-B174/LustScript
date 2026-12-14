@@ -150,7 +150,7 @@
         'edging', 'till', 'all_the_way', 'pace', 'deeper', 'safeword', 'climax',
         'beg', 'punish', 'soothe', 'spank', 'as',
       ],
-      declKeywords: ['touch', 'chastity', 'position', 'one_night', 'role', 'contract'],
+      declKeywords: ['touch', 'chastity', 'pose', 'position', 'one_night', 'role', 'contract'],
       modifierKeywords: ['dom', 'sub', 'submits_to', 'obey', 'freeuse', 'exposed', 'intimate', 'locked'],
       opKeywords: ['and', 'or', 'not', 'roleplay_as', 'fits', 'harder', 'gentler'],
       constants: ['hard', 'soft', 'dry'],
@@ -358,9 +358,11 @@
           };
         }
 
-        // Type completion after roleplay_as / fits
-        if (/\b(roleplay_as|fits)\s+[A-Za-z_]*$/.test(linePrefix)) {
-          const isCast = /\broleplay_as\s+[A-Za-z_]*$/.test(linePrefix);
+        // Type completion after as / roleplay_as / fits
+        const isAsCast =
+          /\bas\s+[A-Za-z_]*$/.test(linePrefix) && !/\b(invite|punish)\b/.test(linePrefix);
+        if (isAsCast || /\b(roleplay_as|fits)\s+[A-Za-z_]*$/.test(linePrefix)) {
+          const isCast = isAsCast || /\broleplay_as\s+[A-Za-z_]*$/.test(linePrefix);
           const typeMap = isCast ? Lang.CAST_TYPES : Lang.FITS_TYPES;
           const items = Object.values(typeMap).map((t) => ({
             label: t.label,

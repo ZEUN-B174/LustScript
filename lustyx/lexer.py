@@ -25,7 +25,7 @@ KEYWORDS: dict[str, str] = {
         "foreplay", "aftercare", "touch", "chastity", "hard", "soft", "dry",
         "or", "and", "not", "in", "fits", "edging", "till", "all_the_way", "pace",
         "roleplay_as", "tease", "rough", "fantasy", "scene", "thrust", "caress",
-        "deeper", "safeword", "position", "one_night", "climax", "beg", "punish",
+        "deeper", "safeword", "pose", "position", "one_night", "climax", "beg", "punish",
         "soothe", "as", "spank", "harder", "gentler",
         "dom", "role", "sub", "submits_to", "contract", "exposed", "intimate",
         "locked", "obey", "freeuse", "self", "master", "invite", "from",

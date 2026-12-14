@@ -25,10 +25,10 @@ Lustyx의 객체지향은 주종(Dom/Sub) 관계에 빗댄 용어를 사용합�
 
 ## 2. 필드 선언, `init` 생성자, 자동 생성자
 
-`role` 본문 내부에 선언할 수 있는 멤버는 **필드(`touch`/`chastity`)**와 **메서드(`position`)**뿐입니다.
+`role` 본문 내부에 선언할 수 있는 멤버는 **필드(`touch`/`chastity`)**와 **메서드(`pose`)**뿐입니다.
 
 - **미선언 필드 대입 금지**: 모든 인스턴스·정적 필드는 반드시 `role` 본문에서 미리 선언해야 합니다. `init` 내부나 외부에서 선언되지 않은 필드에 `self.x = 1` 형태로 대입하면 **`LustRuntimeError`**가 발생합니다.
-- **명시적 생성자 (`init`)**: `position init(...) { ... }`를 정의하면 `RoleName(...)` 호출 시 실행됩니다(위치·키워드 인자·기본값 모두 지원).
+- **명시적 생성자 (`init`)**: `pose init(...) { ... }`를 정의하면 `RoleName(...)` 호출 시 실행됩니다(위치·키워드 인자·기본값 모두 지원).
 - **자동 생성자**: `init`을 생략하면 가장 위 주인 `dom role`부터 선언된 **`exposed` 가변(`touch`) 인스턴스 필드** 순서대로 인자를 받아 자동 초기화합니다.
   - `intimate`, `locked`, `chastity`, `freeuse` 필드는 자동 생성자 매개변수에서 제외됩니다.
   - 생략한 필드는 선언 시 지정한 기본값(미지정 시 `dry`)을 유지하며, 키워드 인자(`Servant(devotion=80, name="Aria")`)도 지원합니다.
@@ -54,7 +54,7 @@ foreplay {
 
 ## 3. 문자열화 훅 (`moan_as`)
 
-`exposed position moan_as() { climax "..." }`를 정의하면 `moan(inst)`, `m"{inst}"`, `inst roleplay_as String` 호출 시 자동으로 실행됩니다.
+`exposed pose moan_as() { climax "..." }`를 정의하면 `moan(inst)`, `m"{inst}"`, `inst as String` 호출 시 자동으로 실행됩니다.
 
 - 반드시 `exposed`여야 하며 필수 매개변수 없이 호출 가능해야 합니다(`LustTypeError`).
 - 반환값은 반드시 `String`이어야 합니다(`LustTypeError`).
@@ -65,7 +65,7 @@ foreplay {
         exposed touch suit
         exposed touch rank
 
-        exposed position moan_as() {
+        exposed pose moan_as() {
             climax m"[{self.suit} {self.rank}]"
         }
     }
@@ -93,7 +93,7 @@ foreplay {
         locked touch collar_code = 1111
         intimate touch manor = "Velvet Manor"
 
-        exposed position check_master_code() {
+        exposed pose check_master_code() {
             climax self.collar_code
         }
     }
@@ -101,7 +101,7 @@ foreplay {
     role Maid sub Servant {
         locked touch collar_code = 9999
 
-        exposed position check_both() {
+        exposed pose check_both() {
             climax m"{self.manor}: maid={self.collar_code}, servant={self.check_master_code()}"
         }
     }
@@ -116,7 +116,7 @@ foreplay {
 ## 5. 정적 멤버 (`freeuse`), `obey`, `master`
 
 ### 정적 멤버 (`freeuse`)
-- `freeuse touch` / `freeuse chastity` / `freeuse position`으로 클래스 레벨 정적 필드·메서드를 선언합니다.
+- `freeuse touch` / `freeuse chastity` / `freeuse pose`으로 클래스 레벨 정적 필드·메서드를 선언합니다.
 - `RoleName.attr` 또는 `inst.attr`로 접근할 수 있습니다.
 - `freeuse` 메서드 내부에는 `self`와 `master`가 바인딩되지 않으며, 같은 `role`의 다른 정적 멤버는 이름만으로 바로 참조할 수 있습니다.
 - 제약: `freeuse`는 `obey`, `init`, `moan_as`와 함께 쓸 수 없으며(`LustSyntaxError`), 상속 계층을 포함해 인스턴스 메서드와 정적 메서드의 이름을 겹쳐 선언할 수 없습니다(`DisobedienceError`).
@@ -132,12 +132,12 @@ foreplay {
         freeuse touch created = 0
         exposed touch value = 0
 
-        position init(v = 0) {
+        pose init(v = 0) {
             self.value = v
             Counter.created harder
         }
 
-        exposed position label() {
+        exposed pose label() {
             climax m"val={self.value}"
         }
     }
@@ -145,12 +145,12 @@ foreplay {
     role TaggedCounter sub Counter {
         exposed touch tag = "main"
 
-        position init(v = 0, tag = "main") {
+        pose init(v = 0, tag = "main") {
             master.init(v)
             self.tag = tag
         }
 
-        exposed obey position label() {
+        exposed obey pose label() {
             climax m"[{self.tag}] {master.label()}"
         }
     }
@@ -166,7 +166,7 @@ foreplay {
 
 `contract`는 `role`이 반드시 구현해야 하는 공개(`exposed`) 메서드 시그니처를 정의합니다.
 
-- `contract Name { [exposed] position method(a, b = 1) }` 형식으로 메서드 규약만 선언할 수 있습니다.
+- `contract Name { [exposed] pose method(a, b = 1) }` 형식으로 메서드 규약만 선언할 수 있습니다.
 - `role SubRole submits_to C1, C2 { ... }` 선언 시점에 즉시 규약 준수 여부를 검증합니다(상속받은 `contract`도 누적 검증).
   - 미구현, 비공개(`intimate`/`locked`), 매개변수 수 비호환 시 **`ContractBreachError`**가 발생합니다.
   - 구현 메서드는 규약보다 더 많은 선택 매개변수를 가지거나 필수 매개변수가 더 적은 것은 허용됩니다(`impl_min <= sig_min` 및 `impl_max >= sig_max`).
@@ -175,13 +175,13 @@ foreplay {
 ```lustyx
 foreplay {
     contract Renderable {
-        exposed position render(indent = 0)
+        exposed pose render(indent = 0)
     }
 
     role Badge submits_to Renderable {
         exposed touch text
 
-        exposed position render(indent = 0) {
+        exposed pose render(indent = 0) {
             climax " ".pant(indent) + m"<{self.text}>"
         }
     }

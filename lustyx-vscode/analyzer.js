@@ -23,8 +23,8 @@ const RESERVED_GLOBAL_NAMES = new Set([
 ]);
 
 const FOREIGN_STMT_MAP = {
-  def: { rep: 'position', msg: "'def' 대신 'position'으로 함수를 선언하세요." },
-  function: { rep: 'position', msg: "'function' 대신 'position'으로 함수를 선언하세요." },
+  def: { rep: 'pose', msg: "'def' 대신 'pose'로 함수를 선언하세요." },
+  function: { rep: 'pose', msg: "'function' 대신 'pose'로 함수를 선언하세요." },
   let: { rep: 'touch', msg: "'let' 대신 'touch'로 변수를 선언하세요." },
   var: { rep: 'touch', msg: "'var' 대신 'touch'로 변수를 선언하세요." },
   const: { rep: 'chastity', msg: "'const' 대신 'chastity'로 상수를 선언하세요." },
@@ -558,6 +558,24 @@ function analyzeDocument(text, options = {}) {
         if (expr.stepExpr) checkExpr(expr.stepExpr);
         return;
       case 'CastExpr':
+        if (expr.opKind === 'ROLEPLAY_AS' && typeof expr.opStart === 'number') {
+          addLocalDiag(
+            expr.opStart,
+            expr.opEnd,
+            "'roleplay_as'는 향후 메이저 버전에서 지원이 중단될 수 있는 구 문법입니다. 대신 'as'를 사용하세요.",
+            'deprecated-keyword',
+            'warning',
+            {
+              title: "'roleplay_as'를 'as'로 치환",
+              replaceStart: expr.opStart,
+              replaceEnd: expr.opEnd,
+              replaceText: 'as',
+            },
+            ['deprecated']
+          );
+        }
+        checkExpr(expr.expr);
+        return;
       case 'FitsExpr':
         checkExpr(expr.expr);
         if (expr.target) checkExpr(expr.target);
@@ -633,6 +651,22 @@ function analyzeDocument(text, options = {}) {
         return;
       }
       case 'OneNightExpr': {
+        if (typeof expr.legacyKwStart === 'number') {
+          addLocalDiag(
+            expr.legacyKwStart,
+            expr.legacyKwEnd,
+            "'one_night'는 향후 메이저 버전에서 지원이 중단될 수 있는 구 문법입니다. 대신 '(매개변수) -> ...' 또는 'x -> ...' 화살표 함수를 사용하세요.",
+            'deprecated-keyword',
+            'warning',
+            {
+              title: "'one_night' 키워드 제거",
+              replaceStart: expr.legacyKwStart,
+              replaceEnd: typeof expr.legacyRemoveEnd === 'number' ? expr.legacyRemoveEnd : expr.legacyKwEnd,
+              replaceText: '',
+            },
+            ['deprecated']
+          );
+        }
         scopeStack.push(new Map());
         for (const p of expr.params) {
           if (p.defaultExpr) checkExpr(p.defaultExpr);
@@ -1146,6 +1180,22 @@ function analyzeDocument(text, options = {}) {
         return;
       }
       case 'PositionDecl': {
+        if (stmt.kwKind === 'POSITION' && typeof stmt.kwStart === 'number') {
+          addLocalDiag(
+            stmt.kwStart,
+            stmt.kwEnd,
+            "'position'은 향후 메이저 버전에서 지원이 중단될 수 있는 구 문법입니다. 대신 'pose'를 사용하세요.",
+            'deprecated-keyword',
+            'warning',
+            {
+              title: "'position'을 'pose'로 치환",
+              replaceStart: stmt.kwStart,
+              replaceEnd: stmt.kwEnd,
+              replaceText: 'pose',
+            },
+            ['deprecated']
+          );
+        }
         const fnObj = predeclared.get(stmt) || buildPositionObj(stmt, isLocked);
         functions.push(fnObj);
         functionsByName.set(stmt.name, fnObj);
@@ -1176,6 +1226,24 @@ function analyzeDocument(text, options = {}) {
         return;
       }
       case 'ContractDecl': {
+        for (const cm of stmt.methods) {
+          if (cm.kwKind === 'POSITION' && typeof cm.kwStart === 'number') {
+            addLocalDiag(
+              cm.kwStart,
+              cm.kwEnd,
+              "'position'은 향후 메이저 버전에서 지원이 중단될 수 있는 구 문법입니다. 대신 'pose'를 사용하세요.",
+              'deprecated-keyword',
+              'warning',
+              {
+                title: "'position'을 'pose'로 치환",
+                replaceStart: cm.kwStart,
+                replaceEnd: cm.kwEnd,
+                replaceText: 'pose',
+              },
+              ['deprecated']
+            );
+          }
+        }
         const cObj = predeclared.get(stmt) || buildContractObj(stmt, isLocked);
         contracts.push(cObj);
         contractsByName.set(stmt.name, cObj);
@@ -1215,6 +1283,22 @@ function analyzeDocument(text, options = {}) {
           if (f.init) checkExpr(f.init);
         }
         for (const m of stmt.methods) {
+          if (m.kwKind === 'POSITION' && typeof m.kwStart === 'number') {
+            addLocalDiag(
+              m.kwStart,
+              m.kwEnd,
+              "'position'은 향후 메이저 버전에서 지원이 중단될 수 있는 구 문법입니다. 대신 'pose'를 사용하세요.",
+              'deprecated-keyword',
+              'warning',
+              {
+                title: "'position'을 'pose'로 치환",
+                replaceStart: m.kwStart,
+                replaceEnd: m.kwEnd,
+                replaceText: 'pose',
+              },
+              ['deprecated']
+            );
+          }
           if (m.isOverride && stmt.parentName && rolesByName.has(stmt.parentName)) {
             const parentMembers = getRoleMembersFromMaps(rolesByName, stmt.parentName, 'master');
             if (!parentMembers.methods.some((pm) => pm.name === m.name)) {

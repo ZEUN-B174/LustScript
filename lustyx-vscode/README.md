@@ -4,14 +4,14 @@ Lustyx **v1.1.0** 전용 VS Code 확장 패키지입니다. 외부 의존성(`no
 
 ## 제공 기능
 
-- **문법 하이라이팅 & 괄호/주석 지원**: 49개 키워드, 11개 전역 내장 함수(`moan`, `whimper`, `whisper`, `swallow`, `refractory`, `taste`, `harem`, `cuffs`, `partner`, `orgy`, `swear`), 68개 전용 메서드(`List`/`Dict`/`Harem`/`String`), 동시성·`Scar` 멤버, `~/`·비트 연산자, `r"..."` Raw 문자열·`m"..."` Moan-string 보간 하이라이팅, `@gag`/`@blindfold`, 2종 주석(`//`, `/* */`)
+- **문법 하이라이팅 & 괄호/주석 지원**: 50개 키워드, 11개 전역 내장 함수(`moan`, `whimper`, `whisper`, `swallow`, `refractory`, `taste`, `harem`, `cuffs`, `partner`, `orgy`, `swear`), 68개 전용 메서드(`List`/`Dict`/`Harem`/`String`), 동시성·`Scar` 멤버, `~/`·비트 연산자, `r"..."` Raw 문자열·`m"..."` Moan-string 보간 하이라이팅, `@gag`/`@blindfold`, 2종 주석(`//`, `/* */`)
 - **원클릭 파일 실행 (exe / Python) · Run Code 통합 · 문법 검사 (`--check`)**:
   - 탐색기(`.lx` 파일 우클릭), 에디터 본문 우클릭, 탭 우클릭의 **`Lustyx ▶` 서브메뉴**에서 **기본 실행**, **exe (`lustyx`) 실행**, **Python (`python -m lustyx`) 실행**, **`--check` 문법 검사**를 깔끔하게 선택
   - 에디터 우측 상단의 VS Code 표준 실행 드롭다운(`▶ ▾`, `editor/title/run`)에 통합되어 별도 재생 버튼 중복 없이 실행하며, `swallow()` 표준 입력과 UTF-8 출력을 완벽 지원
   - **Code Runner 확장 연동**: `formulahendry.code-runner`가 설치되어 있으면 `code-runner.executorMapByFileExtension`에 `.lx` 실행기를 자동 등록해 `Run Code`(`Ctrl+Alt+N`)로도 바로 실행 가능 (`Lustyx: Code Runner에 .lx 실행기 동기화` 명령 지원)
   - 실행기 미탐지 시 파일/패키지 선택, 다른 런타임 전환, 설정 열기 안내 제공
 - **스마트 자동완성 (IntelliSense)**:
-  - 49개 키워드, 11개 전역 함수, `@gag`/`@blindfold`, `roleplay_as` / `fits` 타입, `invite "..."` 및 `from "..." invite ...` 표준·로컬 모듈 경로 자동완성
+  - 50개 키워드, 11개 전역 함수, `@gag`/`@blindfold`, `as` / `fits` 타입, `invite "..."` 및 `from "..." invite ...` 표준·로컬 모듈 경로 자동완성
   - 경량 타입 추론을 통한 `.` 뒤 컨텍스트별 메서드 추천 (`List`/`Dict`/`Harem`/`String`/`Scar`/`Cuffs`/`Partner`/`Orgy`, 4개 표준 모듈 `std/pleasure`·`std/afterglow`·`std/pillowtalk`·`std/chamber`, `self`/`master`/`role` 인스턴스 및 `freeuse` 정적 멤버, 외부 `.lx` 모듈 export)
 - **호버 문서 (Hover)**: 키워드·함수·메서드·특수 메서드(`init`, `moan_as`)·표준 모듈·사용자 정의 심볼에 마우스를 올리면 시그니처, 한글 설명, 예제 표시
 - **함수 인자 힌트 (Signature Help)**: `(` 또는 `,` 입력 시 내장 함수·전용 메서드·표준 모듈·사용자 `position` 및 `role` 생성자(`init` / 자동 생성자) 매개변수 팝업

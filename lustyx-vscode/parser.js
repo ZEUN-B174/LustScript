@@ -662,7 +662,7 @@ class Parser {
   synchronize(startPos = -1) {
     const starters = new Set([
       'FOREPLAY', 'TOUCH', 'CHASTITY', 'TEASE', 'FANTASY', 'THRUST', 'CARESS',
-      'POSITION', 'CONTRACT', 'DOM', 'ROLE', 'LOCKED', 'INVITE', 'FROM', 'BEG', 'RBRACE', 'EOF',
+      'POSE', 'POSITION', 'CONTRACT', 'DOM', 'ROLE', 'LOCKED', 'INVITE', 'FROM', 'BEG', 'RBRACE', 'EOF',
     ]);
     if (startPos >= 0 && this.pos <= startPos && !this.check('EOF')) {
       this.advanceToken();
@@ -688,7 +688,7 @@ class Parser {
         if (stmt && topLevelExecTypes.has(stmt.type)) {
           this.report(
             stmt,
-            'LustSyntaxError: 최상위 레벨에는 선언문(invite, touch, chastity, position, role, contract, locked)과 foreplay 블록만 올 수 있습니다. 실행 코드는 foreplay { ... } aftercare 블록 안에 작성하세요.'
+            'LustSyntaxError: 최상위 레벨에는 선언문(invite, touch, chastity, pose, role, contract, locked)과 foreplay 블록만 올 수 있습니다. 실행 코드는 foreplay { ... } aftercare 블록 안에 작성하세요.'
           );
         }
         body.push(stmt);
@@ -783,6 +783,7 @@ class Parser {
         }
         return { type: tok.kind === 'DEEPER' ? 'DeeperStmt' : 'SafewordStmt', start: tok.start, end: tok.end, line: tok.line };
       }
+      case 'POSE':
       case 'POSITION': return this.parsePosition(false, false);
       case 'CONTRACT': return this.parseContract();
       case 'DOM':
@@ -813,8 +814,8 @@ class Parser {
     while (this.match('AT')) {
       this.parseDecoratorStep(state);
     }
-    if (!this.check('POSITION')) {
-      this.report(this.current(), 'LustSyntaxError: 데코레이터(@gag/@blindfold) 뒤에는 position 선언이 와야 합니다.');
+    if (!this.check('POSE') && !this.check('POSITION')) {
+      this.report(this.current(), 'LustSyntaxError: 데코레이터(@gag/@blindfold) 뒤에는 pose(position) 선언이 와야 합니다.');
       throw new ParseBailout();
     }
     return this.parsePosition(state.gag, state.blindfold);
@@ -912,12 +913,12 @@ class Parser {
     const cur = this.current().kind;
     let decl;
     if (cur === 'TOUCH' || cur === 'CHASTITY') decl = this.parseVarDecl();
-    else if (cur === 'POSITION') decl = this.parsePosition(false, false);
+    else if (cur === 'POSE' || cur === 'POSITION') decl = this.parsePosition(false, false);
     else if (cur === 'AT') decl = this.parseDecoratedPosition();
     else if (cur === 'DOM' || cur === 'ROLE') decl = this.parseRole();
     else if (cur === 'CONTRACT') decl = this.parseContract();
     else {
-      this.report(this.current(), "LustSyntaxError: 'locked' 뒤에는 touch, chastity, position, role 또는 contract 선언만 올 수 있습니다.");
+      this.report(this.current(), "LustSyntaxError: 'locked' 뒤에는 touch, chastity, pose, role 또는 contract 선언만 올 수 있습니다.");
       throw new ParseBailout();
     }
     return { type: 'LockedDeclStmt', decl, start: tok.start, end: decl.end, line: tok.line };
@@ -1067,7 +1068,11 @@ class Parser {
   }
 
   parsePosition(gag, blindfold, allowKeywordName = false) {
-    const tok = this.expect('POSITION', "'position'이 필요합니다.");
+    if (!this.match('POSE', 'POSITION')) {
+      this.report(this.current(), "LustSyntaxError: 'pose'가 필요합니다.");
+      throw new ParseBailout();
+    }
+    const tok = this.previous();
     const nameTok = allowKeywordName
       ? this.expectAttrName('함수 이름이 필요합니다.')
       : this.expect('IDENT', '함수 이름이 필요합니다.');
@@ -1077,6 +1082,9 @@ class Parser {
       type: 'PositionDecl',
       name: nameTok.value,
       nameTok,
+      kwKind: tok.kind,
+      kwStart: tok.start,
+      kwEnd: tok.end,
       params,
       body: block.stmts,
       bodyStart: block.start,
@@ -1114,10 +1122,14 @@ class Parser {
           this.report(this.current(), "LustSyntaxError: 'exposed' 수식어는 메서드당 한 번만 지정할 수 있습니다.");
         }
       }
-      this.expect('POSITION', "contract 내부에는 '[exposed] position 이름(매개변수)' 형식의 메서드 규약만 선언할 수 있습니다.");
+      if (!this.match('POSE', 'POSITION')) {
+        this.report(this.current(), "LustSyntaxError: contract 내부에는 '[exposed] pose 이름(매개변수)' 형식의 메서드 규약만 선언할 수 있습니다.");
+        throw new ParseBailout();
+      }
+      const kwTok = this.previous();
       const mTok = this.expectAttrName('규약 메서드 이름이 필요합니다.');
       const { params, rpEnd } = this.parseParams();
-      methods.push({ name: mTok.value, nameTok: mTok, params, start: mStart, end: rpEnd });
+      methods.push({ name: mTok.value, nameTok: mTok, kwKind: kwTok.kind, kwStart: kwTok.start, kwEnd: kwTok.end, params, start: mStart, end: rpEnd });
       this.skipSemicolons();
     }
     const rb = this.expect('RBRACE', "contract 본문을 닫는 '}'가 필요합니다.");
@@ -1180,7 +1192,7 @@ class Parser {
       const cur = this.current();
       if (cur.kind === 'TOUCH' || cur.kind === 'CHASTITY') {
         if (decState.gag || decState.blindfold || isOverride) {
-          this.report(cur, 'LustSyntaxError: 데코레이터(@)와 obey는 position 메서드 선언에만 붙일 수 있습니다.');
+          this.report(cur, 'LustSyntaxError: 데코레이터(@)와 obey는 pose(position) 메서드 선언에만 붙일 수 있습니다.');
         }
         const vd = this.parseVarDecl(true);
         const seenMap = isStatic ? seenStaticFields : seenInstFields;
@@ -1204,7 +1216,7 @@ class Parser {
           end: vd.end,
           line: vd.line,
         });
-      } else if (cur.kind === 'POSITION') {
+      } else if (cur.kind === 'POSE' || cur.kind === 'POSITION') {
         if (isStatic && isOverride) {
           this.report(cur, 'LustSyntaxError: freeuse(정적) 메서드는 obey로 오버라이드할 수 없습니다.');
         }
@@ -1222,6 +1234,9 @@ class Parser {
           type: 'RoleMethodDecl',
           name: pd.name,
           nameTok: pd.nameTok,
+          kwKind: pd.kwKind,
+          kwStart: pd.kwStart,
+          kwEnd: pd.kwEnd,
           params: pd.params,
           body: pd.body,
           bodyStart: pd.bodyStart,
@@ -1236,7 +1251,7 @@ class Parser {
           line: pd.line,
         });
       } else {
-        this.report(cur, 'LustSyntaxError: role 본문에는 필드(touch/chastity) 또는 메서드(position)만 선언할 수 있습니다.');
+        this.report(cur, 'LustSyntaxError: role 본문에는 필드(touch/chastity) 또는 메서드(pose)만 선언할 수 있습니다.');
         throw new ParseBailout();
       }
       this.skipSemicolons();
@@ -1491,13 +1506,24 @@ class Parser {
 
   parseCast() {
     let expr = this.parseUnary();
-    while (this.match('ROLEPLAY_AS')) {
+    while (this.match('AS', 'ROLEPLAY_AS')) {
       const tok = this.previous();
-      const typeTok = this.expect('IDENT', "'roleplay_as' 뒤에 대상 타입 이름이 필요합니다.");
+      const typeTok = this.expect('IDENT', `'${tok.value}' 뒤에 대상 타입 이름이 필요합니다.`);
       if (!Object.prototype.hasOwnProperty.call(CAST_TYPES, typeTok.value)) {
-        this.report(typeTok, `LustSyntaxError: 알 수 없는 roleplay_as 대상 타입 '${typeTok.value}'입니다 (String, Number, Bool, List, Harem 지원).`);
+        this.report(typeTok, `LustSyntaxError: 알 수 없는 형변환(${tok.value}) 대상 타입 '${typeTok.value}'입니다 (String, Number, Bool, List, Harem 지원).`);
       }
-      expr = { type: 'CastExpr', expr, targetType: typeTok.value, typeTok, start: expr.start, end: typeTok.end, line: tok.line };
+      expr = {
+        type: 'CastExpr',
+        expr,
+        targetType: typeTok.value,
+        typeTok,
+        opKind: tok.kind,
+        opStart: tok.start,
+        opEnd: tok.end,
+        start: expr.start,
+        end: typeTok.end,
+        line: tok.line,
+      };
     }
     return expr;
   }
@@ -1568,7 +1594,7 @@ class Parser {
     if (this.tokens[i].kind === 'RBRACE') return true;
     const stmtStarters = new Set([
       'FOREPLAY', 'TOUCH', 'CHASTITY', 'TEASE', 'FANTASY', 'THRUST', 'CARESS',
-      'DEEPER', 'SAFEWORD', 'POSITION', 'CLIMAX', 'BEG', 'SPANK', 'CONTRACT',
+      'DEEPER', 'SAFEWORD', 'POSE', 'POSITION', 'CLIMAX', 'BEG', 'SPANK', 'CONTRACT',
       'DOM', 'ROLE', 'LOCKED', 'FROM', 'INVITE', 'AT',
     ]);
     if (stmtStarters.has(this.tokens[i].kind)) return false;
@@ -1594,6 +1620,31 @@ class Parser {
     return false;
   }
 
+  looksLikeArrowLambda() {
+    if (!this.check('LPAREN')) return false;
+    let depth = 0;
+    for (let i = this.pos; i < this.tokens.length; i++) {
+      const kind = this.tokens[i].kind;
+      if (kind === 'LPAREN' || kind === 'LBRACKET' || kind === 'LBRACE') depth++;
+      else if (kind === 'RPAREN' || kind === 'RBRACKET' || kind === 'RBRACE') {
+        depth--;
+        if (depth === 0) {
+          return kind === 'RPAREN' && i + 1 < this.tokens.length && this.tokens[i + 1].kind === 'ARROW';
+        }
+      }
+    }
+    return false;
+  }
+
+  parseLambdaBody(params, start, line, extra = {}) {
+    if (this.check('LBRACE') && !this.looksLikeDictLiteral()) {
+      const block = this.parseFuncBlock();
+      return { type: 'OneNightExpr', params, body: block.stmts, isBlock: true, start, end: block.end, line, ...extra };
+    }
+    const bodyExpr = this.parseExpression();
+    return { type: 'OneNightExpr', params, body: bodyExpr, isBlock: false, start, end: bodyExpr.end, line, ...extra };
+  }
+
   parsePrimary() {
     const tok = this.current();
     if (this.match('NUMBER', 'STRING')) {
@@ -1616,6 +1667,11 @@ class Parser {
       }
       return { type: 'MoanStringExpr', exprAsts, start: tok.start, end: tok.end, line: tok.line };
     }
+    if (this.check('IDENT') && this.peek(1).kind === 'ARROW') {
+      const paramTok = this.advanceToken();
+      this.advanceToken();
+      return this.parseLambdaBody([{ name: paramTok.value, tok: paramTok, defaultExpr: null }], paramTok.start, paramTok.line);
+    }
     if (this.match('IDENT', 'SELF')) {
       return { type: 'VarExpr', name: tok.value, tok, start: tok.start, end: tok.end, line: tok.line };
     }
@@ -1626,14 +1682,14 @@ class Parser {
       return { type: 'VarExpr', name: tok.value, tok, start: tok.start, end: tok.end, line: tok.line };
     }
     if (this.match('ONE_NIGHT')) {
+      const lpStart = this.check('LPAREN') ? this.current().start : tok.end;
       const { params } = this.parseParams();
       this.expect('ARROW', "one_night 매개변수 뒤에 '->'가 필요합니다.");
-      if (this.check('LBRACE') && !this.looksLikeDictLiteral()) {
-        const block = this.parseFuncBlock();
-        return { type: 'OneNightExpr', params, body: block.stmts, isBlock: true, start: tok.start, end: block.end, line: tok.line };
-      }
-      const bodyExpr = this.parseExpression();
-      return { type: 'OneNightExpr', params, body: bodyExpr, isBlock: false, start: tok.start, end: bodyExpr.end, line: tok.line };
+      return this.parseLambdaBody(params, tok.start, tok.line, {
+        legacyKwStart: tok.start,
+        legacyKwEnd: tok.end,
+        legacyRemoveEnd: lpStart,
+      });
     }
     if (this.check('LBRACE')) {
       return this.parseDict();
@@ -1646,6 +1702,11 @@ class Parser {
       }
       const rb = this.expect('RBRACKET', "리스트를 닫는 ']'가 필요합니다.");
       return { type: 'ListExpr', elements, start: tok.start, end: rb.end, line: tok.line };
+    }
+    if (this.check('LPAREN') && this.looksLikeArrowLambda()) {
+      const { params } = this.parseParams();
+      this.expect('ARROW', "화살표 함수 매개변수 뒤에 '->'가 필요합니다.");
+      return this.parseLambdaBody(params, tok.start, tok.line);
     }
     if (this.match('LPAREN')) {
       const expr = this.parseExpression();

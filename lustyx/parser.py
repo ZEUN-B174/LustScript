@@ -25,7 +25,7 @@ _COMPOUND_OPS: dict[str, str] = {
 
 
 _TOP_LEVEL_DECL_KINDS: frozenset[str] = frozenset(
-    {"AT", "FOREPLAY", "INVITE", "FROM", "LOCKED", "TOUCH", "CHASTITY", "POSITION", "CONTRACT", "DOM", "ROLE"}
+    {"AT", "FOREPLAY", "INVITE", "FROM", "LOCKED", "TOUCH", "CHASTITY", "POSE", "POSITION", "CONTRACT", "DOM", "ROLE"}
 )
 
 
@@ -88,7 +88,7 @@ class Parser:
                     stmts.append(self._parse_statement())
                 else:
                     raise LustSyntaxError(
-                        "최상위 레벨에는 선언문(invite, touch, chastity, position, role, contract, locked)과 foreplay 블록만 올 수 있습니다. 실행 코드는 foreplay { ... } aftercare 블록 안에 작성하세요.",
+                        "최상위 레벨에는 선언문(invite, touch, chastity, pose, role, contract, locked)과 foreplay 블록만 올 수 있습니다. 실행 코드는 foreplay { ... } aftercare 블록 안에 작성하세요.",
                         tok.line,
                     )
             else:
@@ -151,7 +151,7 @@ class Parser:
             if self._loop_depth <= 0:
                 raise LustSyntaxError(f"'{tok.value}'는 반복문(thrust/caress) 내부에서만 사용할 수 있습니다.", tok.line)
             return DeeperStmt(tok.line) if kind == "DEEPER" else SafewordStmt(tok.line)
-        if kind == "POSITION": return self._parse_position(gag=False, blindfold=False)
+        if kind in ("POSE", "POSITION"): return self._parse_position(gag=False, blindfold=False)
         if kind == "CONTRACT": return self._parse_contract()
         if kind in ("DOM", "ROLE"): return self._parse_role()
         if kind == "CLIMAX": return self._parse_climax()
@@ -174,8 +174,8 @@ class Parser:
         gag = blindfold = False
         while self._match("AT"):
             gag, blindfold = self._parse_decorator_step(gag, blindfold)
-        if not self._check("POSITION"):
-            raise LustSyntaxError("데코레이터(@gag/@blindfold) 뒤에는 position 선언이 와야 합니다.", self._current().line)
+        if self._current().kind not in ("POSE", "POSITION"):
+            raise LustSyntaxError("데코레이터(@gag/@blindfold) 뒤에는 pose(position) 선언이 와야 합니다.", self._current().line)
         return self._parse_position(gag=gag, blindfold=blindfold)
 
     def _parse_foreplay(self) -> ForeplayStmt:
@@ -232,12 +232,12 @@ class Parser:
             raise LustSyntaxError("최상위 'locked' 비공개 선언은 모듈 최상위 레벨(foreplay 바깥)에서만 사용할 수 있습니다.", tok.line)
         cur = self._current().kind
         if cur in ("TOUCH", "CHASTITY"): decl: Any = self._parse_var_decl()
-        elif cur == "POSITION": decl = self._parse_position(gag=False, blindfold=False)
+        elif cur in ("POSE", "POSITION"): decl = self._parse_position(gag=False, blindfold=False)
         elif cur == "AT": decl = self._parse_decorated_position()
         elif cur in ("DOM", "ROLE"): decl = self._parse_role()
         elif cur == "CONTRACT": decl = self._parse_contract()
         else:
-            raise LustSyntaxError("'locked' 뒤에는 touch, chastity, position, role 또는 contract 선언만 올 수 있습니다.", self._current().line)
+            raise LustSyntaxError("'locked' 뒤에는 touch, chastity, pose, role 또는 contract 선언만 올 수 있습니다.", self._current().line)
         return LockedDeclStmt(decl, tok.line)
 
     def _parse_var_decl(self, *, allow_keyword_name: bool = False) -> VarDeclStmt:
@@ -323,7 +323,9 @@ class Parser:
         return params
 
     def _parse_position(self, *, gag: bool, blindfold: bool, allow_keyword_name: bool = False) -> PositionDecl:
-        tok = self._expect("POSITION", "'position'이 필요합니다.")
+        if not self._match("POSE", "POSITION"):
+            raise LustSyntaxError("'pose'가 필요합니다.", self._current().line)
+        tok = self._previous()
         name = (self._expect_attr_name("함수 이름이 필요합니다.") if allow_keyword_name else self._expect("IDENT", "함수 이름이 필요합니다.")).value
         params = self._parse_params()
         return PositionDecl(name, params, self._parse_func_block(), gag, blindfold, tok.line)
@@ -348,7 +350,8 @@ class Parser:
             if self._match("EXPOSED"):
                 if self._check("EXPOSED"):
                     raise LustSyntaxError("'exposed' 수식어는 메서드당 한 번만 지정할 수 있습니다.", self._current().line)
-            self._expect("POSITION", "contract 내부에는 '[exposed] position 이름(매개변수)' 형식의 메서드 규약만 선언할 수 있습니다.")
+            if not self._match("POSE", "POSITION"):
+                raise LustSyntaxError("contract 내부에는 '[exposed] pose 이름(매개변수)' 형식의 메서드 규약만 선언할 수 있습니다.", self._current().line)
             mname = self._expect_attr_name("규약 메서드 이름이 필요합니다.").value
             methods.append(ContractMethodSig(mname, self._parse_params()))
             self._skip_semicolons()
@@ -402,7 +405,7 @@ class Parser:
             cur = self._current()
             if cur.kind in ("TOUCH", "CHASTITY"):
                 if gag or blindfold or is_override:
-                    raise LustSyntaxError("데코레이터(@)와 obey는 position 메서드 선언에만 붙일 수 있습니다.", cur.line)
+                    raise LustSyntaxError("데코레이터(@)와 obey는 pose(position) 메서드 선언에만 붙일 수 있습니다.", cur.line)
                 vd = self._parse_var_decl(allow_keyword_name=True)
                 seen_map = seen_static_fields if is_static else seen_inst_fields
                 if vd.name in seen_map:
@@ -412,7 +415,7 @@ class Parser:
                 else:
                     seen_map[vd.name] = vd.is_const
                 fields.append(RoleFieldDecl(vd.name, vd.value, vd.is_const, visibility, is_static))
-            elif cur.kind == "POSITION":
+            elif cur.kind in ("POSE", "POSITION"):
                 if is_static and is_override:
                     raise LustSyntaxError("freeuse(정적) 메서드는 obey로 오버라이드할 수 없습니다.", cur.line)
                 pd = self._parse_position(gag=gag, blindfold=blindfold, allow_keyword_name=True)
@@ -425,7 +428,7 @@ class Parser:
                 seen_set.add(pd.name)
                 methods.append(RoleMethodDecl(pd.name, pd.params, pd.body, pd.gag, pd.blindfold, visibility, is_override, is_static, pd.line))
             else:
-                raise LustSyntaxError("role 본문에는 필드(touch/chastity) 또는 메서드(position)만 선언할 수 있습니다.", cur.line)
+                raise LustSyntaxError("role 본문에는 필드(touch/chastity) 또는 메서드(pose)만 선언할 수 있습니다.", cur.line)
             self._skip_semicolons()
         self._expect("RBRACE", "role 본문을 닫는 '}'가 필요합니다.")
         return RoleDecl(name, is_dom, parent_name, parent_expr, contracts, contract_exprs, fields, methods, start_tok.line)
@@ -596,9 +599,9 @@ class Parser:
 
     def _parse_cast(self) -> Any:
         expr = self._parse_unary()
-        while self._match("ROLEPLAY_AS"):
+        while self._match("AS", "ROLEPLAY_AS"):
             tok = self._previous()
-            type_tok = self._expect("IDENT", "'roleplay_as' 뒤에 대상 타입 이름이 필요합니다.")
+            type_tok = self._expect("IDENT", f"'{tok.value}' 뒤에 대상 타입 이름이 필요합니다.")
             expr = CastExpr(expr, type_tok.value, tok.line)
         return expr
 
@@ -658,7 +661,7 @@ class Parser:
             return True
         stmt_starters = {
             "FOREPLAY", "TOUCH", "CHASTITY", "TEASE", "FANTASY", "THRUST", "CARESS",
-            "DEEPER", "SAFEWORD", "POSITION", "CLIMAX", "BEG", "SPANK", "CONTRACT",
+            "DEEPER", "SAFEWORD", "POSE", "POSITION", "CLIMAX", "BEG", "SPANK", "CONTRACT",
             "DOM", "ROLE", "LOCKED", "FROM", "INVITE", "AT",
         }
         if self.tokens[i].kind in stmt_starters:
@@ -686,6 +689,28 @@ class Parser:
             i += 1
         return False
 
+    def _looks_like_arrow_lambda(self) -> bool:
+        if not self._check("LPAREN"):
+            return False
+        depth = 0
+        i = self.pos
+        n = len(self.tokens)
+        while i < n:
+            kind = self.tokens[i].kind
+            if kind in ("LPAREN", "LBRACKET", "LBRACE"):
+                depth += 1
+            elif kind in ("RPAREN", "RBRACKET", "RBRACE"):
+                depth -= 1
+                if depth == 0:
+                    return kind == "RPAREN" and i + 1 < n and self.tokens[i + 1].kind == "ARROW"
+            i += 1
+        return False
+
+    def _parse_lambda_body(self, params: list[ParamSpec], line: int) -> OneNightExpr:
+        if self._check("LBRACE") and not self._looks_like_dict_literal():
+            return OneNightExpr(params, self._parse_func_block(), True, line)
+        return OneNightExpr(params, self._parse_expression(), False, line)
+
     def _parse_primary(self) -> Any:
         tok = self._current()
         if self._match("NUMBER", "STRING"): return LiteralExpr(tok.value, tok.line)
@@ -698,6 +723,10 @@ class Parser:
                 for k, p in tok.value
             ]
             return MoanStringExpr(parts, tok.line)
+        if self._check("IDENT") and self._peek(1).kind == "ARROW":
+            param_tok = self._advance_token()
+            self._advance_token()
+            return self._parse_lambda_body([ParamSpec(param_tok.value, None)], param_tok.line)
         if self._match("IDENT", "SELF"): return VarExpr(tok.value, tok.line)
         if self._match("MASTER"):
             if not self._check("DOT"):
@@ -706,9 +735,7 @@ class Parser:
         if self._match("ONE_NIGHT"):
             params = self._parse_params()
             self._expect("ARROW", "one_night 매개변수 뒤에 '->'가 필요합니다.")
-            if self._check("LBRACE") and not self._looks_like_dict_literal():
-                return OneNightExpr(params, self._parse_func_block(), True, tok.line)
-            return OneNightExpr(params, self._parse_expression(), False, tok.line)
+            return self._parse_lambda_body(params, tok.line)
         if self._check("LBRACE"):
             return self._parse_dict()
         if self._match("LBRACKET"):
@@ -719,6 +746,10 @@ class Parser:
                     break
             self._expect("RBRACKET", "리스트를 닫는 ']'가 필요합니다.")
             return ListExpr(elements, tok.line)
+        if self._check("LPAREN") and self._looks_like_arrow_lambda():
+            params = self._parse_params()
+            self._expect("ARROW", "화살표 함수 매개변수 뒤에 '->'가 필요합니다.")
+            return self._parse_lambda_body(params, tok.line)
         if self._match("LPAREN"):
             expr = self._parse_expression()
             self._expect("RPAREN", "괄호를 닫는 ')'가 필요합니다.")

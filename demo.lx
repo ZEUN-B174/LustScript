@@ -13,26 +13,26 @@ chastity MANOR_NAME = "Velvet Manor"
 
 // --- 데코레이터 & 함수 ---
 @gag
-position silent_helper(tag) {
+pose silent_helper(tag) {
     moan("이 문장은 @gag 때문에 음소거됩니다:", tag)
     climax m"[{tag}] 완료"
 }
 
 @blindfold
-position secret_gate(allow) {
+pose secret_gate(allow) {
     tease not allow {
         spank "내부 비밀 오류 메시지"
     }
     climax "통과"
 }
 
-position score_calc(base, bonus = 10, mult = 1) {
+pose score_calc(base, bonus = 10, mult = 1) {
     climax (base + bonus) * mult
 }
 
-position make_accumulator(start = 0) {
+pose make_accumulator(start = 0) {
     touch total = start
-    climax one_night(delta = 1) -> {
+    climax (delta = 1) -> {
         total += delta
         climax total
     }
@@ -40,7 +40,7 @@ position make_accumulator(start = 0) {
 
 // --- OOP: Contract, dom role, role, freeuse, obey, master, locked 격리 ---
 contract VaultSpec {
-    exposed position reveal()
+    exposed pose reveal()
 }
 
 dom role DomVault {
@@ -48,16 +48,16 @@ dom role DomVault {
     freeuse touch opened = 0
     locked touch secret = "상위 Dom만의 비밀"
 
-    freeuse exposed position bump(step = 1) {
+    freeuse exposed pose bump(step = 1) {
         DomVault.opened += step
         climax DomVault.opened
     }
 
-    exposed position read_dom_secret() {
+    exposed pose read_dom_secret() {
         climax self.secret
     }
 
-    exposed position describe() {
+    exposed pose describe() {
         climax m"DomVault({DomVault.TAG})"
     }
 }
@@ -66,19 +66,19 @@ role SubVault sub DomVault submits_to VaultSpec {
     exposed touch label = "alpha"
     locked touch secret = "하위 Sub만의 독립 비밀"
 
-    exposed position read_sub_secret() {
+    exposed pose read_sub_secret() {
         climax self.secret
     }
 
-    obey exposed position describe() {
+    obey exposed pose describe() {
         climax m"{master.describe()} -> {self.label}"
     }
 
-    exposed position reveal() {
+    exposed pose reveal() {
         climax m"{self.describe()} | dom={self.read_dom_secret()} | sub={self.read_sub_secret()}"
     }
 
-    exposed position moan_as() {
+    exposed pose moan_as() {
         climax m"<SubVault:{self.label}>"
     }
 }
@@ -90,7 +90,7 @@ foreplay {
     touch raw_path = r"C:\velvet\secrets\notes.lx"
     touch quo = 17 ~/ 5
     touch bits = (0b1100 & 0b1010) | (1 << 2)
-    touch casted = ("42" roleplay_as Number) + 8
+    touch casted = ("42" as Number) + 8
     swear(quo == 3 and casted == 50, "산술 및 캐스팅 검증")
     swear(hard != 1 and (hard fits Bool) and (dry fits Dry), "엄격한 타입 분리 검증")
     moan(m"hex={hex_val}, bin={bin_val}, 17~/5={quo}, bits={bits}, path={raw_path}")
@@ -178,7 +178,7 @@ foreplay {
     touch counter = [0]
     touch pool = orgy(["Luna", "Aria"])
     caress x in 1 till 4 {
-        pool.dispatch(one_night(v) -> {
+        pool.dispatch((v) -> {
             lock.tie_up(2.0)
             beg {
                 counter[0] += v

@@ -50,8 +50,8 @@ foreplay {
     nums.slide_in(5, 9)
     nums.tame()
     moan(nums.lace(" -> "))                    // 1 -> 1 -> 3 -> 4 -> 5 -> 9
-    moan(nums.seduce(one_night(x) -> x >= 4))  // [4, 5, 9]
-    moan(nums.melt_into(one_night(a, b) -> a + b, 0)) // 23
+    moan(nums.seduce(x -> x >= 4))              // [4, 5, 9]
+    moan(nums.melt_into((a, b) -> a + b, 0))    // 23
 } aftercare
 ```
 
@@ -84,7 +84,7 @@ foreplay {
     touch cfg = {"host": "localhost", "port": 8080}
     touch merged = cfg.entangle({"port": 9000, "tls": hard})
     moan("안전 조회:", merged.peek("timeout", 30))
-    moan("필터링:", merged.seduce(one_night(k, v) -> k != "host"))
+    moan("필터링:", merged.seduce((k, v) -> k != "host"))
 } aftercare
 ```
 

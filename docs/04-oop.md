@@ -1,4 +1,4 @@
-# 04. 객체지향 (역할 `role` · 주인 역할 `dom role` · 규약 `contract` · 접근 제어)
+# 04. 객체지향 (`Role` · 상속 · `Contract`)
 
 Lustyx는 클래스 기반 객체지향 모델인 **`role` / `dom role`**과 인터페이스 규약인 **`contract`**를 제공합니다.
 

@@ -935,7 +935,7 @@
         automaticLayout: true,
         fontFamily:
           '"JetBrains Mono", "Cascadia Code", "Fira Code", "D2Coding", ui-monospace, Consolas, monospace',
-        fontLigatures: true,
+        fontLigatures: false,
         minimap: { enabled: false },
         scrollBeyondLastLine: false,
         renderWhitespace: 'selection',

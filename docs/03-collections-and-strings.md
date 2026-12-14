@@ -1,4 +1,4 @@
-# 03. 컬렉션 · 문자열 메서드 & 칼라(`collar`) 잠금
+# 03. 자료구조 (`List` · `Dict` · `Harem`) & 문자열
 
 Lustyx는 **완전한 몰입(Full-Immersion)**을 위해 Python/JS 내장 메서드(`.append()`, `.pop()`, `.sort()`, `.strip()`, `.split()`, `.keys()`, `.get()` 등)의 호출을 전부 차단합니다. 대신 `List`(21개), `Dict`(15개), `Harem`(20개), `String`(12개) 전용 메서드 **68개**를 제공합니다.
 
@@ -18,7 +18,33 @@ Lustyx는 **완전한 몰입(Full-Immersion)**을 위해 Python/JS 내장 메서
 
 ---
 
-## 2. `List` 메서드 (21개)
+## 2. `List` 기본 문법 & 메서드 (21개)
+
+### `List` 기본 조작
+- **생성**: `[1, "two", hard]`처럼 대괄호로 생성합니다(후행 쉼표 허용). 중첩 리스트(`[[1, 2], [3, 4]]`)도 자유롭게 만들 수 있습니다.
+- **인덱싱 (`arr[idx]`)**: `0`부터 시작하며 **음수 인덱스**(`arr[-1]`은 마지막 요소)를 지원합니다. 인덱스는 반드시 정수여야 하며(`LustTypeError`), 범위를 벗어나면 **`TooDeepError`**가 발생합니다. (파이썬식 `arr[1:3]` 슬라이싱 문법은 없으며, 대신 `arr.peel(1, 3)`을 사용합니다.)
+- **요소 대입 · 복합 대입 · 증감**: `arr[0] = 99`, `arr[0] += 5`, `arr[0] harder`, `arr[0] gentler`로 제자리 수정할 수 있습니다(`collar` 잠금 시 **`CollarViolationError`**).
+- **연결 · 비교 · 포함 · 순회**:
+  - `a + b`: 두 리스트를 이어 붙인 새 `List` 반환 (`List`끼리만 가능)
+  - `a == b`: 중첩 컬렉션까지 재귀 동등 비교 (`hard != 1`)
+  - `x in arr` / `x not in arr`: 포함 여부 (`arr.holds(x)`와 동일)
+  - `caress x in arr { ... }` / `caress idx, x in arr { ... }`: 순서대로 순회
+
+```lustyx
+foreplay {
+    touch nums = [30, 10, 20]
+    moan("첫 요소:", nums[0], "| 마지막 요소:", nums[-1])
+
+    // 두 요소 교환 (swap) 및 복합 대입
+    touch tmp = nums[0]
+    nums[0] = nums[1]
+    nums[1] = tmp
+    nums[2] += 5
+    moan("수정 후:", nums, "| 연결:", nums + [40])   // [10, 30, 25] [10, 30, 25, 40]
+} aftercare
+```
+
+### `List` 메서드 (21개)
 
 | 분류 | 메서드 | 반환값 | 설명 |
 | --- | --- | --- | --- |
@@ -57,7 +83,30 @@ foreplay {
 
 ---
 
-## 3. `Dict` 메서드 (15개)
+## 3. `Dict` 기본 문법 & 메서드 (15개)
+
+### `Dict` 기본 조작
+- **생성**: `{"host": "localhost", "port": 8080}`처럼 중괄호로 생성합니다(후행 쉼표 허용, 삽입 순서 보존).
+- **허용 키 타입**: `String`, `Number`(NaN 제외), `Bool`, `dry`만 키로 쓸 수 있으며 그 외 타입을 쓰면 **`TabooKeyError`**가 발생합니다. `hard`와 `1`, `soft`와 `0`은 서로 다른 키로 구분합니다.
+- **조회 · 추가 · 수정**:
+  - `d["key"]`: 키 값 조회. **없는 키를 조회하면 `HardLimitError`**가 발생하므로 안전 조회에는 `d.peek("key", 기본값)`이나 `d.holds("key")`를 사용하세요.
+  - `d["new_key"] = val`: 새 키 추가 또는 기존 키 덮어쓰기 (`collar` 잠금 시 `CollarViolationError`).
+  - `d["cnt"] += 1` / `d["cnt"] harder`: 기존 키의 값을 제자리 갱신 (없는 키면 `HardLimitError`).
+- **포함 · 순회 · 병합**:
+  - `k in d` / `k not in d`: 키 존재 여부 (`TabooKeyError` 타입이면 오류 대신 `soft` 반환).
+  - `caress k in d { ... }` (키 순회), `caress k, v in d { ... }` (키·값 쌍 순회).
+  - 딕셔너리끼리 `+`는 불가(`LustTypeError`)하며, 비파괴 병합은 `d1.entangle(d2)`, 제자리 병합은 `d1.absorb(d2)`를 사용합니다.
+
+```lustyx
+foreplay {
+    touch user = {"name": "Aria", "score": 10}
+    user["role"] = "Host"          // 새 키 추가
+    user["score"] += 5             // 기존 키 값 수정
+    moan(user["name"], user["score"], user.peek("rank", "normal"))
+} aftercare
+```
+
+### `Dict` 메서드 (15개)
 
 딕셔너리 키는 `String`, `Number`(NaN 제외), `Bool`, `dry`만 허용되며(위반 시 **`TabooKeyError`**), 삽입 순서를 보존합니다. 없는 키를 `d[k]`로 조회하거나 `unfasten(k)`하면 **`HardLimitError`**가 발생합니다.
 
@@ -90,9 +139,14 @@ foreplay {
 
 ---
 
-## 4. 하렘 (`Harem`, 순서 보존 집합) 메서드 (20개)
+## 4. 하렘 (`Harem`, 순서 보존 집합) 기본 문법 & 메서드 (20개)
 
-`harem([iterable])`로 생성하는 **삽입 순서 보존 집합(`Harem`)**입니다. `List`, `Harem`, `Dict`(키 기준), `String`(문자 기준)으로부터 생성할 수 있으며, 원소는 딕셔너리 키 규칙(`TabooKeyError`)을 따릅니다.
+### `Harem` 기본 조작
+- **생성**: `harem()`(빈 하렘) 또는 `harem([1, 2, 2, hard])`로 생성합니다. `List`, `Harem`, `Dict`(키 기준), `String`(문자 기준)을 인자로 넘길 수 있으며 `expr as Harem` 형변환도 지원합니다.
+- **중복 제거 & 순서 보존**: 중복 원소는 자동으로 걸러지고 처음 등장한 순서가 유지됩니다. 원소는 딕셔너리 키 규칙(`TabooKeyError`)을 따르며 `hard`와 `1`은 별개 원소로 취급합니다.
+- **포함 · 순회**: `x in h` / `x not in h`로 포함 여부를 검사하고, `caress x in h { ... }` 또는 `caress idx, x in h { ... }`로 삽입 순서대로 순회합니다. (인덱싱 `h[0]`은 지원하지 않으므로 인덱스 접근이 필요하면 `h.lineup()`으로 `List` 변환 후 사용하세요.)
+
+### `Harem` 메서드 (20개)
 
 | 분류 | 메서드 | 반환값 | 설명 |
 | --- | --- | --- | --- |
@@ -129,9 +183,25 @@ foreplay {
 
 ---
 
-## 5. `String` 메서드 (12개)
+## 5. `String` 기본 문법 & 메서드 (12개)
 
-문자열은 불변이므로 모든 메서드는 새 값을 반환합니다.
+### `String` 기본 조작
+- **불변성**: 문자열은 불변(immutable)이므로 인덱스로 특정 문자를 덮어쓸 수 없으며(`s[0] = "A"`는 `LustTypeError`), 모든 메서드는 새 문자열을 반환합니다.
+- **인덱싱 (`s[idx]`)**: `0`부터 시작하며 음수 인덱스(`s[-1]`은 마지막 문자)를 지원합니다. 범위 초과 시 **`TooDeepError`**가 발생하며, 부분 문자열 추출은 `s.peel(start, end)`를 사용합니다.
+- **연결 · 보간 · 포함 · 순회**:
+  - `"hi " + "velvet"`: 문자열끼리만 `+` 결합 가능 (`"점수: " + 10`은 `LustTypeError` → `m"점수: {10}"` 또는 `"점수: " + 10 as String` 사용).
+  - `sub in s` / `sub not in s`: 부분 문자열 포함 여부 (`s.holds(sub)`와 동일, 왼쪽도 `String` 필수).
+  - `caress ch in s { ... }` / `caress idx, ch in s { ... }`: 문자 단위로 순회.
+
+```lustyx
+foreplay {
+    touch word = "Velvet"
+    moan("첫 글자:", word[0], "| 끝 글자:", word[-1], "| 슬라이스:", word.peel(0, 3))
+    moan("포함 여부:", "lve" in word, "| 길이:", word.depth())
+} aftercare
+```
+
+### `String` 메서드 (12개)
 
 | 메서드 | 설명 |
 | --- | --- |

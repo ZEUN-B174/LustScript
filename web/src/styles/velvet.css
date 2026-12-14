@@ -100,6 +100,8 @@ code,
 pre,
 kbd {
   font-family: var(--font-mono);
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
 }
 
 /* Scrollbars */
@@ -616,6 +618,7 @@ kbd {
   text-align: left;
   border-bottom: 1px solid var(--border-subtle);
   vertical-align: top;
+  word-break: keep-all;
 }
 
 .markdown-body thead th {
@@ -993,6 +996,7 @@ kbd {
   overflow-wrap: break-word;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }

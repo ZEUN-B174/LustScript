@@ -4,6 +4,8 @@
 
 컴퓨터공학의 핵심 개념(렉시컬 스코프, 클로저, 데코레이터, OOP·상속·규약·접근 제어, 동시성 뮤텍스·워커·스레드 풀, 구조화 예외·스택 트레이스, 수학/날짜/JSON/런타임 표준 모듈)을 **Lustyx** 어휘와 세계관으로 구현한 순수 Python 재귀 하강(Recursive-Descent) 인터프리터입니다. 왜 이딴걸 만들었는지 궁금하시다면 아니 원래는 걍 심심풀이로 만들려던거였는데 llm이랑 신나서 대화하다가 이지경까지 옴;
 
+> **안내:** Lustyx는 성인 유머·패러디 콘셉트의 키워드와 용어를 차용한 순수 교육·실험용 프로그래밍 언어 프로젝트이며, 실제 성인 미디어(NSFW 콘텐츠)나 비동의적 행위와는 무관합니다. 제가 쫄보라서 좀 짜치게 이런거 달은 거니까 넘어가줘잉
+
 - **무의존성 패키지 아키텍처**: Python 표준 라이브러리만 사용하며 외부 패키지 설치가 필요 없습니다(`lustyx/` 패키지).
 - **완전한 몰입(Full-Immersion)**: 파이썬 내장 메서드의 누수를 차단하고 리스트·딕셔너리·하렘(`Harem`)·문자열 전용 메서드 68개와 커스텀 예외 계층 26종(`LustRuntimeError` 계열 24종)을 제공합니다.
 - **실용적인 실행 환경**: `.lx` 스크립트 실행(CLI 인자·종료 코드·실행 상한 조절), 호출 스택 트레이스, 중괄호 자동 균형을 지원하는 대화형 REPL, 4개 내장 표준 모듈(`std/pleasure`, `std/afterglow`, `std/pillowtalk`, `std/chamber`), 웹(Pyodide) 지연 동시성 폴백을 제공합니다.
@@ -126,13 +128,13 @@ foreplay {
 
 | 문서 | 다루는 내용 |
 | --- | --- |
-| [01. 기초 문법 & 용어 대조표](docs/01-basics.md) | 용어 대조표(Glossary), 전희·뒤처리(`foreplay`/`aftercare`), 변수·상수, 리터럴(`r""`/`m""`), 연산자, `fits`/롤플레이(`as`), 입출력 |
-| [02. 제어문 · 포지션 · 예외](docs/02-control-and-functions.md) | `tease`, `fantasy`, `thrust`, `caress`, 범위(`edging`/`till`), 포지션(`pose`), 원나잇(`->`), 재갈·안대(`@gag`/`@blindfold`), `beg`/`punish`/`soothe`/`spank` |
-| [03. 컬렉션 · 문자열 · 칼라](docs/03-collections-and-strings.md) | `List`(21개), `Dict`(15개), 하렘 `Harem`(20개), `String`(12개) 전체 메서드와 칼라(`collar`) 잠금 |
+| [01. 기초 문법 & 용어](docs/01-basics.md) | 용어 대조표(Glossary), 전희·뒤처리(`foreplay`/`aftercare`), 변수·상수, 리터럴(`r""`/`m""`), 연산자, `fits`/롤플레이(`as`), 입출력 |
+| [02. 제어문 · 함수 · 예외](docs/02-control-and-functions.md) | `tease`, `fantasy`, `thrust`, `caress`, 범위(`edging`/`till`), 포지션(`pose`), 원나잇(`->`), 재갈·안대(`@gag`/`@blindfold`), `beg`/`punish`/`soothe`/`spank` |
+| [03. 자료구조 & 문자열](docs/03-collections-and-strings.md) | `List`·`Dict`·하렘(`Harem`)·`String` 기본 조작(인덱싱/대입/순회), 전용 메서드 68종, 칼라(`collar`) 잠금 |
 | [04. 객체지향 (Role · Contract)](docs/04-oop.md) | 주인·하인 역할(`dom role`/`role`/`sub`), 자동 생성자 vs `init`, `moan_as`, 접근 제어, `freeuse`, `obey`, `master`, `contract` |
-| [05. 동시성 & 런타임 안전장치](docs/05-advanced-runtime.md) | 수갑(`cuffs`), 파트너(`partner`), 오지(`orgy`), Pyodide 지연 실행 폴백, 실행 상한 및 `chamber.safewords()` |
-| [06. 초대 모듈 & 표준 모듈](docs/06-modules-and-stdlib.md) | `invite`, `from ... invite`, `locked` 비공개, `std/pleasure`, `std/afterglow`, `std/pillowtalk`, `std/chamber` |
-| [07. 흉터(예외) 사전 & CLI / REPL](docs/07-errors-and-repl.md) | 26종 예외 계층, `LustExit`, `NoAftercareWarning`, CLI 옵션 및 REPL 가이드 |
+| [05. 동시성 & 안전장치](docs/05-advanced-runtime.md) | 수갑(`cuffs`), 파트너(`partner`), 오지(`orgy`), Pyodide 지연 실행 폴백, 실행 상한 및 `chamber.safewords()` |
+| [06. 모듈 & 표준 라이브러리](docs/06-modules-and-stdlib.md) | `invite`, `from ... invite`, `locked` 비공개, `std/pleasure`, `std/afterglow`, `std/pillowtalk`, `std/chamber` |
+| [07. 예외 사전 & CLI / REPL](docs/07-errors-and-repl.md) | 26종 예외(흉터 `Scar`) 계층, `LustExit`, `NoAftercareWarning`, CLI 옵션 및 REPL 가이드 |
 | [AI 에이전트 가이드 (사용자용)](docs/AGENTS-users.md) | 전역 CLI(`lustyx`) 기반 `.lx` 스크립트 작성용 AI 규칙서 |
 | [AI 에이전트 가이드 (저장소용)](AGENTS.md) | 인터프리터 개발 및 저장소 유지보수용 AI 규칙서 |
 | [VS Code 확장 안내](lustyx-vscode/README.md) | `.vsix` 원클릭 설치, 문법 강조, 스니펫, Velvet Manor 테마, 파일 아이콘 안내 |

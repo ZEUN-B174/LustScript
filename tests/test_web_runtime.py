@@ -8,6 +8,7 @@ import struct
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -329,6 +330,48 @@ class TestWebRuntime(unittest.TestCase):
                 '<meta name="twitter:image" content="https://zeun-b174.github.io/Lustyx/assets/og-docs.png" />',
                 basics_html,
             )
+
+    def test_seo_verification_sitemap_and_robots(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = web_build.build_site(Path(tmp) / "dist", quiet=True)
+            expected_meta = (
+                '<meta name="google-site-verification" '
+                'content="SQCMf-94-kRSaZ7CA9lF3iP7HyTflYq62Da4VXypwgw" />'
+            )
+            self.assertIn(expected_meta, (dist / "index.html").read_text(encoding="utf-8"))
+            self.assertIn(expected_meta, (dist / "playground" / "index.html").read_text(encoding="utf-8"))
+
+            robots_path = dist / "robots.txt"
+            self.assertTrue(robots_path.is_file())
+            robots_txt = robots_path.read_text(encoding="utf-8")
+            self.assertIn("User-agent: *", robots_txt)
+            self.assertIn("Allow: /", robots_txt)
+            self.assertIn("Sitemap: https://zeun-b174.github.io/Lustyx/sitemap.xml", robots_txt)
+
+            sitemap_path = dist / "sitemap.xml"
+            self.assertTrue(sitemap_path.is_file())
+            root = ET.fromstring(sitemap_path.read_text(encoding="utf-8"))
+            ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+            url_elems = root.findall("sm:url", ns)
+            self.assertEqual(len(url_elems), 10)
+
+            locs = [u.findtext("sm:loc", default="", namespaces=ns) for u in url_elems]
+            lastmods = [u.findtext("sm:lastmod", default="", namespaces=ns) for u in url_elems]
+            expected_locs = [
+                "https://zeun-b174.github.io/Lustyx/",
+                "https://zeun-b174.github.io/Lustyx/docs/01-basics.html",
+                "https://zeun-b174.github.io/Lustyx/docs/02-control-and-functions.html",
+                "https://zeun-b174.github.io/Lustyx/docs/03-collections-and-strings.html",
+                "https://zeun-b174.github.io/Lustyx/docs/04-oop.html",
+                "https://zeun-b174.github.io/Lustyx/docs/05-advanced-runtime.html",
+                "https://zeun-b174.github.io/Lustyx/docs/06-modules-and-stdlib.html",
+                "https://zeun-b174.github.io/Lustyx/docs/07-errors-and-repl.html",
+                "https://zeun-b174.github.io/Lustyx/docs/vscode-extension.html",
+                "https://zeun-b174.github.io/Lustyx/playground/",
+            ]
+            self.assertEqual(locs, expected_locs)
+            for lm in lastmods:
+                self.assertRegex(lm, r"^\d{4}-\d{2}-\d{2}$")
 
 
 if __name__ == "__main__":

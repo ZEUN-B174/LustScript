@@ -11,6 +11,7 @@ lustyx/ 패키지, 예제 .lx 파일, lustyx-vscode 자산을 통합 빌드해 w
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import html
 from html.parser import HTMLParser
 import json
@@ -1365,6 +1366,38 @@ def extract_search_entries(
     return parser.finish()
 
 
+def _format_lastmod(path: Path) -> str:
+    mtime = path.stat().st_mtime
+    return datetime.fromtimestamp(mtime, tz=timezone.utc).strftime("%Y-%m-%d")
+
+
+def build_sitemap_xml(docs: List[DocSpec]) -> str:
+    entries: List[Tuple[str, str]] = []
+    for doc in docs:
+        loc = f"{SITE_BASE_URL}/" if doc.is_home else f"{SITE_BASE_URL}/{doc.out_rel}"
+        entries.append((loc, _format_lastmod(doc.src_path)))
+
+    playground_index = SRC_ROOT / "playground" / "index.html"
+    if playground_index.is_file():
+        entries.append((f"{SITE_BASE_URL}/playground/", _format_lastmod(playground_index)))
+
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ]
+    for loc, lastmod in entries:
+        lines.append("  <url>")
+        lines.append(f"    <loc>{html.escape(loc, quote=False)}</loc>")
+        lines.append(f"    <lastmod>{lastmod}</lastmod>")
+        lines.append("  </url>")
+    lines.append("</urlset>")
+    return "\n".join(lines) + "\n"
+
+
+def build_robots_txt() -> str:
+    return f"User-agent: *\nAllow: /\n\nSitemap: {SITE_BASE_URL}/sitemap.xml\n"
+
+
 def build_site(out_dir: Optional[Path] = None, *, quiet: bool = False) -> Path:
     dist_root = Path(out_dir) if out_dir is not None else DIST_ROOT
     if dist_root.exists():
@@ -1443,6 +1476,15 @@ def build_site(out_dir: Optional[Path] = None, *, quiet: bool = False) -> Path:
 
     (dist_root / "search-index.json").write_text(
         json.dumps(search_index, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    (dist_root / "sitemap.xml").write_text(
+        build_sitemap_xml(available_docs),
+        encoding="utf-8",
+    )
+    (dist_root / "robots.txt").write_text(
+        build_robots_txt(),
         encoding="utf-8",
     )
 

@@ -82,7 +82,7 @@ def run_repl(debug: bool = True, interp: Optional[Interpreter] = None) -> int:
             print(REPL_HELP_TEXT)
             continue
         if not buffer and line.strip() in ("exit", "quit"):
-            print("뒤처리 완료. REPL을 종료합니다.")
+            print("애프터케어 완료. REPL을 종료합니다.")
             return 0
 
         buffer.append(line)

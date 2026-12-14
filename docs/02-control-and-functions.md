@@ -219,7 +219,7 @@ foreplay {
             moan("재포착 성공:", rethrown.kind)
         }
     } soothe {
-        moan("뒤처리(soothe) 완료")
+        moan("달래기(soothe) 완료")
     }
 } aftercare
 ```

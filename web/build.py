@@ -1135,7 +1135,7 @@ chastity MANOR_NAME = "Velvet Manor"
 locked touch internal_secret = "외부 비공개"
 
 pose house_motto() {
-    climax m"[{MANOR_NAME}] 완벽한 몰입, 철저한 뒤처리."
+    climax m"[{MANOR_NAME}] 완벽한 몰입, 철저한 애프터케어."
 }
 
 role VelvetGuest {

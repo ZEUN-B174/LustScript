@@ -16,7 +16,7 @@ const kw = (label, category, detail, doc, example = '', deprecated = false) => (
 
 const KEYWORDS = {
   foreplay: kw('foreplay', '구조', '메인 진입점 블록 (foreplay { ... } aftercare)', '스크립트의 유일한 메인 실행 진입점을 엽니다(파일 최상위에 최대 1개). `invite`로 불러온 모듈의 `foreplay`는 건너뛰며, 끝에 `aftercare`를 생략하면 `NoAftercareWarning`이 발생합니다.', 'foreplay {\n    moan("hello")\n} aftercare'),
-  aftercare: kw('aftercare', '구조', 'foreplay 블록 종료 뒤처리 키워드', '`foreplay { ... }` 메인 블록을 정중히 닫습니다.', 'foreplay {\n    moan("done")\n} aftercare'),
+  aftercare: kw('aftercare', '구조', 'foreplay 블록 종료 애프터케어 키워드', '`foreplay { ... }` 메인 블록을 정중히 닫습니다.', 'foreplay {\n    moan("done")\n} aftercare'),
   touch: kw('touch', '선언', '가변 변수 또는 role 필드 선언', '렉시컬 스코프에 가변 변수를 선언합니다. 초기값을 생략하면 `dry`로 초기화됩니다.', 'touch x = 10\ntouch empty'),
   chastity: kw('chastity', '선언', '불변 상수 또는 role 상수 필드 선언', '초기값(`= expr`)이 필수이며 재선언·재대입 시 `ChastityViolationError`가 발생합니다.', 'chastity PI = 3.14159'),
   hard: kw('hard', '상수', '참 (Boolean true)', '논리 참 리터럴입니다. 숫자 `1`과는 엄격히 구분됩니다.', 'touch ok = hard'),

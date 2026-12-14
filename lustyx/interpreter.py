@@ -19,7 +19,7 @@ from .ast_nodes import (
     ExprStmt, FantasyStmt, FitsExpr, ForeplayStmt, FromInviteStmt, IndexExpr,
     InviteStmt, KeywordArg, ListExpr, LiteralExpr, LockedDeclStmt, MemberExpr,
     MoanStringExpr, OneNightExpr, PositionDecl, PostfixMutateStmt,
-    PunishClause, RangeExpr, RoleDecl, SafewordStmt, SpankStmt,
+    PunishClause, RangeExpr, RoleDecl, RoleFieldDecl, SafewordStmt, SpankStmt,
     TeaseStmt, TernaryExpr, ThrustStmt, UnaryExpr, VarDeclStmt, VarExpr,
 )
 from .environment import Environment, VariableCell
@@ -754,7 +754,7 @@ class Interpreter:
         if not stmt.has_aftercare:
             self._emit_warning(
                 "NoAftercareWarning",
-                "foreplay 블록 끝에 aftercare가 누락되었습니다. 끝났으면 뒤처리까지 확실히 하세요.",
+                "foreplay 블록 끝에 aftercare가 누락되었습니다. 끝났으면 애프터케어까지 확실히 하세요.",
             )
 
     def exec_stmt(self, stmt: Any, env: Environment) -> Any:

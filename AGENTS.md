@@ -23,7 +23,7 @@ AGENTS.md              # AI 에이전트용 압축 규칙서 (본 파일 — 저
 README.md              # 프로젝트 소개 및 치트시트
 docs/01~07-*.md        # 주제별 상세 문법 레퍼런스
 docs/AGENTS-users.md   # 사용자 .lx 프로젝트용 AI 에이전트 가이드 (전역 CLI lustyx 기준)
-lustyx-vscode/         # VS Code 확장 (문법 강조, 스니펫, Velvet Manor 테마, 아이콘)
+lustyx-vscode/         # VS Code 확장 (문법 강조, 스니펫, 테마, build_vsix.py, install.ps1/.sh)
 web/                   # 공식 문서 정적 사이트 빌더 및 Pyodide 웹 플레이그라운드
 tests/                 # 회귀 테스트 스위트
 install.ps1 / .sh      # 전역 실행 파일(lustyx) 설치·제거 스크립트

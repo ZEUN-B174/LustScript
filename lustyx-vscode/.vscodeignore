@@ -2,5 +2,9 @@
 **/*.vsix
 **/*.map
 node_modules/**
+__pycache__/**
+build_vsix.py
+install.ps1
+install.sh
 .DS_Store
 Thumbs.db

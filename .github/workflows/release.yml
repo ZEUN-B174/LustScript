@@ -205,10 +205,13 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          python3 lustyx-vscode/build_vsix.py --output release-assets/lustyx-vscode.vsix
           cp install.ps1 install.sh release-assets/
+          cp lustyx-vscode/install.ps1 release-assets/install-vscode.ps1
+          cp lustyx-vscode/install.sh release-assets/install-vscode.sh
           (
             cd release-assets
-            LC_ALL=C sha256sum lustyx-* install.ps1 install.sh > SHA256SUMS.txt
+            LC_ALL=C sha256sum lustyx-* install.ps1 install.sh install-vscode.ps1 install-vscode.sh > SHA256SUMS.txt
           )
           cat release-assets/SHA256SUMS.txt
 
@@ -231,6 +234,20 @@ jobs:
           ```
 
           > 최신 버전을 자동으로 받으려면 `irm https://raw.githubusercontent.com/__REPO__/main/install.ps1 | iex` 또는 `curl -fsSL https://raw.githubusercontent.com/__REPO__/main/install.sh | sh`를 사용하세요.
+
+          ### VS Code 확장 설치
+
+          **Windows (PowerShell)**
+          ```powershell
+          $env:LUSTYX_VERSION="__TAG__"; irm https://github.com/__REPO__/releases/download/__TAG__/install-vscode.ps1 | iex
+          ```
+
+          **macOS / Linux**
+          ```sh
+          curl -fsSL https://github.com/__REPO__/releases/download/__TAG__/install-vscode.sh | LUSTYX_VERSION="__TAG__" sh
+          ```
+
+          > 수동 설치: `lustyx-vscode.vsix`를 내려받아 `code --install-extension lustyx-vscode.vsix` 또는 VS Code 확장 패널 `...` -> `Install from VSIX...`로 설치하세요.
 
           ### 포함된 실행 파일
 

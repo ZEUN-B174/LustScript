@@ -24,20 +24,51 @@ Lustyx **v1.0.0** 전용 VS Code 확장 패키지입니다. 외부 의존성(`no
 
 ## 설치 / 업데이트 방법
 
-### 1) 로컬 폴더 복사 (가장 간편)
+> **참고:** 최신 VS Code는 `.vscode/extensions/` 폴더에 수동 복사만 하면 내부 `extensions.json` 인덱스에 등록되지 않아 인식이 안 되거나 VS Code 업데이트 후 자동으로 사라질 수 있습니다. 아래 정식 `.vsix` 설치 방식을 사용하세요.
 
-이 `lustyx-vscode` 폴더를 아래 VS Code 확장 경로에 복사(또는 덮어쓰기)한 뒤, VS Code에서 `Ctrl+Shift+P` -> `Developer: Reload Window`를 실행하세요.
+### 1) 원클릭 설치 스크립트 (권장)
 
-- **Windows:** `C:\Users\<사용자명>\.vscode\extensions\lustyx-vscode`
-- **macOS / Linux:** `~/.vscode/extensions/lustyx-vscode`
+**로컬 저장소에서 바로 빌드·설치** (Node.js / `vsce` 불필요, Python 3 사용)
 
-### 2) `.vsix` 패키지로 빌드해 설치 (배포용)
+```powershell
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File .\lustyx-vscode\install.ps1
+```
+
+```sh
+# macOS / Linux
+sh lustyx-vscode/install.sh
+```
+
+**GitHub Releases에서 바로 다운로드·설치** (SHA-256 검증 포함)
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/ZEUN-B174/Lustyx/main/lustyx-vscode/install.ps1 | iex
+```
+
+```sh
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/Lustyx/main/lustyx-vscode/install.sh | sh
+```
+
+- 다른 에디터 CLI(예: Cursor 등)에 설치하려면 `-Editor cursor` / `--editor cursor`를 전달하세요.
+- 제거하려면 `.\lustyx-vscode\install.ps1 -Uninstall` 또는 `sh lustyx-vscode/install.sh --uninstall`을 실행하세요.
+
+### 2) `.vsix` 패키지 직접 빌드 및 수동 설치 (Node/`vsce` 불필요)
 
 ```bash
-cd lustyx-vscode
-npx @vscode/vsce package
-code --install-extension lustyx-lang-1.0.0.vsix
+python lustyx-vscode/build_vsix.py
+code --install-extension lustyx-vscode/lustyx-lang-1.0.0.vsix --force
 ```
+
+또는 VS Code 확장 패널(`Ctrl+Shift+X`) 우측 상단 `...` 메뉴 → **`Install from VSIX...`**에서 생성된 `lustyx-lang-1.0.0.vsix`를 선택하세요.
+
+### 3) 개발 중 폴더 직접 연결
+
+1. VS Code에서 `Ctrl+Shift+P` 실행
+2. **`Developer: Install Extension from Location...`** 선택
+3. `lustyx-vscode` 폴더(`package.json`이 있는 폴더)를 선택 후 창 새로고침(`Developer: Reload Window`)
 
 ## 설정
 

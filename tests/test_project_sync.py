@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from html.parser import HTMLParser
+import importlib.util
 import json
 import re
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -223,6 +226,92 @@ class TestProjectSync(unittest.TestCase):
         monaco_src = (WEB_DIR / "src" / "playground" / "monaco-lustyx.js").read_text(encoding="utf-8")
         for prop in set(re.findall(r"\bLang\.([A-Za-z_][A-Za-z0-9_]*)", monaco_src)):
             self.assertIn(prop, bundle_exports)
+
+    def test_vscode_vsix_builder_and_installers(self) -> None:
+        builder_path = VSCODE_DIR / "build_vsix.py"
+        self.assertTrue(builder_path.is_file())
+
+        spec = importlib.util.spec_from_file_location("lustyx_build_vsix", builder_path)
+        self.assertIsNotNone(spec)
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        pkg = json.loads((VSCODE_DIR / "package.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            out_vsix = Path(tmp) / "lustyx-vscode.vsix"
+            built = mod.build_vsix(source_dir=VSCODE_DIR, output_path=out_vsix)
+            self.assertEqual(built, out_vsix.resolve())
+            self.assertTrue(built.is_file())
+
+            with zipfile.ZipFile(built, "r") as zf:
+                names = set(zf.namelist())
+                required = {
+                    "[Content_Types].xml",
+                    "extension.vsixmanifest",
+                    "extension/package.json",
+                    "extension/extension.js",
+                    "extension/parser.js",
+                    "extension/analyzer.js",
+                    "extension/languageData.js",
+                    "extension/runner.js",
+                    "extension/language-configuration.json",
+                    "extension/syntaxes/lustyx.tmLanguage.json",
+                    "extension/snippets/lustyx.code-snippets",
+                    "extension/themes/velvet-manor-color-theme.json",
+                    "extension/icons/lustyx-dark.svg",
+                    "extension/icons/lustyx-light.svg",
+                    "extension/README.md",
+                    "extension/LICENSE",
+                }
+                self.assertEqual(required - names, set())
+                for excluded in (
+                    "extension/build_vsix.py",
+                    "extension/install.ps1",
+                    "extension/install.sh",
+                    "extension/.vscodeignore",
+                ):
+                    self.assertNotIn(excluded, names)
+
+                ct_root = ET.fromstring(zf.read("[Content_Types].xml"))
+                ct_ns = "http://schemas.openxmlformats.org/package/2006/content-types"
+                self.assertEqual(ct_root.tag, f"{{{ct_ns}}}Types")
+                ct_exts = {
+                    el.attrib["Extension"]: el.attrib["ContentType"]
+                    for el in ct_root.findall(f"{{{ct_ns}}}Default")
+                }
+                for ext in ("vsixmanifest", "json", "js", "md", "svg", "code-snippets"):
+                    self.assertIn(ext, ct_exts)
+                    self.assertFalse(ext.startswith("."))
+                self.assertNotIn("", ct_exts)
+
+                mf_root = ET.fromstring(zf.read("extension.vsixmanifest"))
+                vsx_ns = "http://schemas.microsoft.com/developer/vsx-schema/2011"
+                self.assertEqual(mf_root.tag, f"{{{vsx_ns}}}PackageManifest")
+                identity = mf_root.find(f".//{{{vsx_ns}}}Identity")
+                self.assertIsNotNone(identity)
+                assert identity is not None
+                self.assertEqual(identity.attrib["Id"], pkg["name"])
+                self.assertEqual(identity.attrib["Publisher"], pkg["publisher"])
+                self.assertEqual(identity.attrib["Version"], pkg["version"])
+
+                target = mf_root.find(f".//{{{vsx_ns}}}InstallationTarget")
+                self.assertIsNotNone(target)
+                assert target is not None
+                self.assertEqual(target.attrib["Id"], "Microsoft.VisualStudio.Code")
+
+                manifest_asset = mf_root.find(
+                    f".//{{{vsx_ns}}}Asset[@Type='Microsoft.VisualStudio.Code.Manifest']"
+                )
+                self.assertIsNotNone(manifest_asset)
+                assert manifest_asset is not None
+                self.assertEqual(manifest_asset.attrib["Path"], "extension/package.json")
+
+        ps1_path = VSCODE_DIR / "install.ps1"
+        sh_path = VSCODE_DIR / "install.sh"
+        self.assertTrue(ps1_path.is_file())
+        self.assertTrue(sh_path.is_file())
+        self.assertNotIn(b"\r\n", sh_path.read_bytes())
 
     def test_web_playground_dom_worker_and_markdown_links(self) -> None:
         pg_html = (WEB_DIR / "src" / "playground" / "index.html").read_text(encoding="utf-8")

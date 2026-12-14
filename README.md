@@ -135,7 +135,7 @@ foreplay {
 | [07. 에러 사전 & CLI / REPL](docs/07-errors-and-repl.md) | 26종 예외 계층, `LustExit`, `NoAftercareWarning`, CLI 옵션 및 REPL 가이드 |
 | [AI 에이전트 가이드 (사용자용)](docs/AGENTS-users.md) | 전역 CLI(`lustyx`) 기반 `.lx` 스크립트 작성용 AI 규칙서 |
 | [AI 에이전트 가이드 (저장소용)](AGENTS.md) | 인터프리터 개발 및 저장소 유지보수용 AI 규칙서 |
-| [VS Code 확장 안내](lustyx-vscode/README.md) | 문법 강조, 스니펫, Velvet Manor 테마, 파일 아이콘 안내 |
+| [VS Code 확장 안내](lustyx-vscode/README.md) | `.vsix` 원클릭 설치, 문법 강조, 스니펫, Velvet Manor 테마, 파일 아이콘 안내 |
 
 ---
 

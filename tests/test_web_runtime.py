@@ -17,7 +17,7 @@ for p in (str(REPO_ROOT), str(WEB_RUNTIME_DIR), str(WEB_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-import lustscript  # noqa: E402
+import lustyx  # noqa: E402
 import build as web_build  # noqa: E402
 import web_runner  # noqa: E402
 
@@ -26,7 +26,7 @@ class TestWebRuntime(unittest.TestCase):
     def _run_code(
         self,
         files: dict[str, str],
-        entry: str = "main.ah",
+        entry: str = "main.lx",
         debug: bool = True,
         inputs: list[str] | None = None,
     ) -> tuple[dict, list[dict]]:
@@ -44,13 +44,13 @@ class TestWebRuntime(unittest.TestCase):
         return res, events
 
     def test_examples_single_thread_mode(self) -> None:
-        hello_code = (REPO_ROOT / "hello.ah").read_text(encoding="utf-8-sig")
-        res, events = self._run_code({"hello.ah": hello_code}, entry="hello.ah")
+        hello_code = (REPO_ROOT / "hello.lx").read_text(encoding="utf-8-sig")
+        res, events = self._run_code({"hello.lx": hello_code}, entry="hello.lx")
         self.assertTrue(res["ok"], res.get("fullError"))
         self.assertEqual([e["text"] for e in events if e["kind"] == "moan"], ["Hello, World!"])
 
-        hw_code = (REPO_ROOT / "hello_world.ah").read_text(encoding="utf-8-sig")
-        res_hw, events_hw = self._run_code({"hello_world.ah": hw_code}, entry="hello_world.ah", debug=False)
+        hw_code = (REPO_ROOT / "hello_world.lx").read_text(encoding="utf-8-sig")
+        res_hw, events_hw = self._run_code({"hello_world.lx": hw_code}, entry="hello_world.lx", debug=False)
         self.assertTrue(res_hw["ok"], res_hw.get("fullError"))
         self.assertEqual([e["text"] for e in events_hw if e["kind"] == "moan"], ["Hello, World!"])
         self.assertFalse(any(e["kind"] == "whisper" for e in events_hw))
@@ -58,15 +58,15 @@ class TestWebRuntime(unittest.TestCase):
         self.assertEqual(len(res_hw["inspector"]["workers"]), 2)
         self.assertTrue(all(w["status"] == "satisfied" for w in res_hw["inspector"]["workers"]))
 
-        demo_code = (REPO_ROOT / "demo.ah").read_text(encoding="utf-8-sig")
-        res_demo, events_demo = self._run_code({"demo.ah": demo_code}, entry="demo.ah")
+        demo_code = (REPO_ROOT / "demo.lx").read_text(encoding="utf-8-sig")
+        res_demo, events_demo = self._run_code({"demo.lx": demo_code}, entry="demo.lx")
         self.assertTrue(res_demo["ok"], res_demo.get("fullError"))
         self.assertFalse(any(e["kind"] == "warning" for e in events_demo))
 
-        trial_code = (REPO_ROOT / "velvet_trial.ah").read_text(encoding="utf-8-sig")
+        trial_code = (REPO_ROOT / "velvet_trial.lx").read_text(encoding="utf-8-sig")
         res_trial, events_trial = self._run_code(
-            {"velvet_trial.ah": trial_code},
-            entry="velvet_trial.ah",
+            {"velvet_trial.lx": trial_code},
+            entry="velvet_trial.lx",
             inputs=["아리하", "1", "2", "3", "4", "safeword"],
         )
         self.assertTrue(res_trial["ok"], res_trial.get("fullError"))
@@ -74,14 +74,14 @@ class TestWebRuntime(unittest.TestCase):
 
     def test_multifile_invite_locked_and_concurrency_inspector(self) -> None:
         files = {
-            "helper.ah": (
+            "helper.lx": (
                 "chastity TAG = 'Velvet'\n"
                 "locked touch secret = 'hidden'\n"
                 "position greet(name) { climax m'[{TAG}] {name}' }\n"
             ),
-            "main.ah": (
-                "invite './helper.ah' as h\n"
-                "from './helper.ah' invite greet\n"
+            "main.lx": (
+                "invite './helper.lx' as h\n"
+                "from './helper.lx' invite greet\n"
                 "invite 'std/chamber' as ch\n"
                 "foreplay {\n"
                 "  touch lock = cuffs()\n"
@@ -99,13 +99,13 @@ class TestWebRuntime(unittest.TestCase):
                 "} aftercare\n"
             ),
         }
-        res, events = self._run_code(files, entry="main.ah")
+        res, events = self._run_code(files, entry="main.lx")
         self.assertTrue(res["ok"], res.get("fullError"))
         moans = [e["text"] for e in events if e["kind"] == "moan"]
         self.assertEqual(moans, ["web [Velvet] Aria [10, 20, 30] 6 Velvet"])
 
         ins = res["inspector"]
-        self.assertEqual(ins["safewords"]["version"], lustscript.__version__)
+        self.assertEqual(ins["safewords"]["version"], lustyx.__version__)
         self.assertEqual(ins["safewords"]["platform"], "web")
         self.assertEqual(len(ins["workers"]), 2)
         self.assertEqual([w["kind"] for w in ins["workers"]], ["partner", "orgy"])
@@ -114,31 +114,31 @@ class TestWebRuntime(unittest.TestCase):
         self.assertIn("box", global_names)
 
         bad_files = {
-            "helper.ah": files["helper.ah"],
-            "main.ah": "invite './helper.ah' as h\nmoan(h.secret)\n",
+            "helper.lx": files["helper.lx"],
+            "main.lx": "invite './helper.lx' as h\nmoan(h.secret)\n",
         }
-        res_bad, events_bad = self._run_code(bad_files, entry="main.ah")
+        res_bad, events_bad = self._run_code(bad_files, entry="main.lx")
         self.assertFalse(res_bad["ok"])
         self.assertEqual(res_bad["errorType"], "BoundaryViolationError")
-        self.assertEqual(res_bad["file"], "main.ah")
+        self.assertEqual(res_bad["file"], "main.lx")
         self.assertEqual(res_bad["line"], 2)
-        self.assertTrue(any(e["kind"] == "error" and e.get("file") == "main.ah" for e in events_bad))
+        self.assertTrue(any(e["kind"] == "error" and e.get("file") == "main.lx" for e in events_bad))
 
         helper_err_files = {
-            "helper.ah": "position boom() {\n    spank 'boom'\n}\n",
-            "main.ah": "invite './helper.ah' as h\nh.boom()\n",
+            "helper.lx": "position boom() {\n    spank 'boom'\n}\n",
+            "main.lx": "invite './helper.lx' as h\nh.boom()\n",
         }
-        res_helper_err, events_helper_err = self._run_code(helper_err_files, entry="main.ah")
+        res_helper_err, events_helper_err = self._run_code(helper_err_files, entry="main.lx")
         self.assertFalse(res_helper_err["ok"])
         self.assertEqual(res_helper_err["errorType"], "SpankError")
-        self.assertEqual(res_helper_err["file"], "helper.ah")
+        self.assertEqual(res_helper_err["file"], "helper.lx")
         self.assertEqual(res_helper_err["line"], 2)
-        self.assertTrue(any(e["kind"] == "error" and e.get("file") == "helper.ah" for e in events_helper_err))
+        self.assertTrue(any(e["kind"] == "error" and e.get("file") == "helper.lx" for e in events_helper_err))
 
         blind_files = {
-            "main.ah": "@blindfold\nposition hidden() {\n    spank 'secret'\n}\nhidden()\n",
+            "main.lx": "@blindfold\nposition hidden() {\n    spank 'secret'\n}\nhidden()\n",
         }
-        res_blind, events_blind = self._run_code(blind_files, entry="main.ah")
+        res_blind, events_blind = self._run_code(blind_files, entry="main.lx")
         self.assertFalse(res_blind["ok"])
         self.assertEqual(res_blind["errorType"], "BlindfoldedError")
         self.assertIsNone(res_blind["file"])
@@ -146,16 +146,16 @@ class TestWebRuntime(unittest.TestCase):
         self.assertTrue(any(e["kind"] == "error" and e.get("file") is None for e in events_blind))
 
     def test_warnings_errors_and_retreat_exit_code(self) -> None:
-        res_w, events_w = self._run_code({"main.ah": "foreplay { moan(1) }\n"})
+        res_w, events_w = self._run_code({"main.lx": "foreplay { moan(1) }\n"})
         self.assertTrue(res_w["ok"])
         self.assertTrue(any(e["kind"] == "warning" and e["name"] == "NoAftercareWarning" for e in events_w))
 
-        res_e, _ = self._run_code({"main.ah": "touch x = 1\ntouch y = x + 'a'\n"})
+        res_e, _ = self._run_code({"main.lx": "touch x = 1\ntouch y = x + 'a'\n"})
         self.assertFalse(res_e["ok"])
         self.assertEqual(res_e["errorType"], "LustTypeError")
         self.assertEqual(res_e["line"], 2)
 
-        res_exit, _ = self._run_code({"main.ah": "invite 'std/chamber' as ch\nch.retreat(5)\n"})
+        res_exit, _ = self._run_code({"main.lx": "invite 'std/chamber' as ch\nch.retreat(5)\n"})
         self.assertTrue(res_exit["ok"])
         self.assertEqual(res_exit["exitCode"], 5)
 
@@ -186,20 +186,20 @@ class TestWebRuntime(unittest.TestCase):
 
             nested_files = json.dumps(
                 {
-                    "main.ah": "moan(1)\n",
-                    "lib/helper.ah": "position boom() {\n    spank 'boom'\n}\n",
+                    "main.lx": "moan(1)\n",
+                    "lib/helper.lx": "position boom() {\n    spank 'boom'\n}\n",
                 }
             )
-            r_inv = json.loads(rt.repl_eval('invite "./lib/helper.ah" as h', files_json=nested_files))
+            r_inv = json.loads(rt.repl_eval('invite "./lib/helper.lx" as h', files_json=nested_files))
             self.assertTrue(r_inv["ok"])
 
             events.clear()
             r_err = json.loads(rt.repl_eval("h.boom()"))
             self.assertFalse(r_err["ok"])
             self.assertEqual(r_err["errorType"], "SpankError")
-            self.assertEqual(r_err["file"], "lib/helper.ah")
+            self.assertEqual(r_err["file"], "lib/helper.lx")
             self.assertEqual(r_err["line"], 2)
-            self.assertTrue(any(e["kind"] == "error" and e.get("file") == "lib/helper.ah" for e in events))
+            self.assertTrue(any(e["kind"] == "error" and e.get("file") == "lib/helper.lx" for e in events))
 
             r_reset = json.loads(rt.repl_eval(".reset"))
             self.assertTrue(r_reset["ok"])
@@ -216,11 +216,11 @@ class TestWebRuntime(unittest.TestCase):
             self.assertTrue((dist / "playground" / "runtime" / "web_runner.py").is_file())
             self.assertTrue((dist / "playground" / "runtime" / "manifest.json").is_file())
             manifest = json.loads((dist / "playground" / "runtime" / "manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual(manifest["version"], lustscript.__version__)
+            self.assertEqual(manifest["version"], lustyx.__version__)
             self.assertEqual(len(manifest["files"]), 10)
-            self.assertFalse((dist / "playground" / "runtime" / "LustScript.py").exists())
+            self.assertFalse((dist / "playground" / "runtime" / "lustscript").exists())
 
-            pkg_dir = dist / "playground" / "runtime" / "lustscript"
+            pkg_dir = dist / "playground" / "runtime" / "lustyx"
             self.assertTrue(pkg_dir.is_dir())
             py_files = sorted(p.name for p in pkg_dir.glob("*.py"))
             self.assertEqual(len(py_files), 10)
@@ -251,13 +251,13 @@ class TestWebRuntime(unittest.TestCase):
                 self.assertEqual(re.findall(r"\$[^$\n<>]{1,40}\$", prose), [], math_slug)
 
             examples_js = (dist / "playground" / "examples.js").read_text(encoding="utf-8")
-            prefix = "window.LUSTSCRIPT_EXAMPLES = "
+            prefix = "window.LUSTYX_EXAMPLES = "
             start = examples_js.index(prefix) + len(prefix)
             presets = json.loads(examples_js[start:].rstrip().rstrip(";"))
             for key, preset in presets.items():
                 for fname, src in preset["files"].items():
-                    lustscript.check_syntax(src)
-                    self.assertTrue(fname.endswith(".ah"), (key, fname))
+                    lustyx.check_syntax(src)
+                    self.assertTrue(fname.endswith(".lx"), (key, fname))
 
 
 if __name__ == "__main__":

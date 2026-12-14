@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-LustScript Local Preview Server (with COOP/COEP headers for SharedArrayBuffer)
+Lustyx Local Preview Server (with COOP/COEP headers for SharedArrayBuffer)
 =============================================================================
 사용법:
     python web/serve.py              # 기본 빌드 후 http://127.0.0.1:8000 서빙
@@ -32,7 +32,7 @@ class IsolatedHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         ".svg": "image/svg+xml",
         ".json": "application/json; charset=utf-8",
         ".py": "text/plain; charset=utf-8",
-        ".ah": "text/plain; charset=utf-8",
+        ".lx": "text/plain; charset=utf-8",
         ".wasm": "application/wasm",
     }
 
@@ -50,7 +50,7 @@ class ReusableTCPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="LustScript 문서 + 웹 플레이그라운드 로컬 미리보기 서버")
+    parser = argparse.ArgumentParser(description="Lustyx 문서 + 웹 플레이그라운드 로컬 미리보기 서버")
     parser.add_argument("--host", default="127.0.0.1", help="바인딩 호스트 (기본: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8000, help="포트 번호 (기본: 8000)")
     parser.add_argument("--no-build", action="store_true", help="시작 전 자동 빌드 건너뛰기")

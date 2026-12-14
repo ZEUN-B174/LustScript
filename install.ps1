@@ -1,41 +1,41 @@
 <#
 .SYNOPSIS
-    Global installer and uninstaller for LustScript (.ah) on Windows.
+    Global installer and uninstaller for Lustyx (.lx) on Windows.
 
 .DESCRIPTION
-    Downloads the standalone lustscript-windows-x64.exe from GitHub Releases
-    (with SHA-256 verification), installs lustscript.exe and its short alias
-    ah.exe into %LOCALAPPDATA%\LustScript\bin, and registers the directory in
+    Downloads the standalone lustyx-windows-x64.exe from GitHub Releases
+    (with SHA-256 verification), installs lustyx.exe and its short alias
+    lx.exe into %LOCALAPPDATA%\Lustyx\bin, and registers the directory in
     the current user's PATH.
 
 .EXAMPLE
-    irm https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.ps1 | iex
+    irm https://raw.githubusercontent.com/ZEUN-B174/Lustyx/main/install.ps1 | iex
 
 .EXAMPLE
-    $env:LUSTSCRIPT_VERSION = "v1.0.0"
-    irm https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.ps1 | iex
+    $env:LUSTYX_VERSION = "v1.0.0"
+    irm https://raw.githubusercontent.com/ZEUN-B174/Lustyx/main/install.ps1 | iex
 
 .EXAMPLE
-    .\install.ps1 -FromLocal .\dist\lustscript.exe
+    .\install.ps1 -FromLocal .\dist\lustyx.exe
 
 .EXAMPLE
     .\install.ps1 -Uninstall
 #>
 param(
-    [string]$Version = $(if ($env:LUSTSCRIPT_VERSION) { $env:LUSTSCRIPT_VERSION } else { 'latest' }),
-    [string]$InstallDir = $(if ($env:LUSTSCRIPT_INSTALL_DIR) { $env:LUSTSCRIPT_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'LustScript\bin' }),
-    [string]$FromLocal = $(if ($env:LUSTSCRIPT_FROM_LOCAL) { $env:LUSTSCRIPT_FROM_LOCAL } else { '' }),
-    [string]$Repo = $(if ($env:LUSTSCRIPT_REPO) { $env:LUSTSCRIPT_REPO } else { 'ZEUN-B174/LustScript' }),
+    [string]$Version = $(if ($env:LUSTYX_VERSION) { $env:LUSTYX_VERSION } else { 'latest' }),
+    [string]$InstallDir = $(if ($env:LUSTYX_INSTALL_DIR) { $env:LUSTYX_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Lustyx\bin' }),
+    [string]$FromLocal = $(if ($env:LUSTYX_FROM_LOCAL) { $env:LUSTYX_FROM_LOCAL } else { '' }),
+    [string]$Repo = $(if ($env:LUSTYX_REPO) { $env:LUSTYX_REPO } else { 'ZEUN-B174/Lustyx' }),
     [switch]$NoPath,
     [switch]$Uninstall
 )
 
 $ErrorActionPreference = 'Stop'
 
-if (-not $Uninstall -and $env:LUSTSCRIPT_UNINSTALL -match '^(1|true|yes)$') {
+if (-not $Uninstall -and $env:LUSTYX_UNINSTALL -match '^(1|true|yes)$') {
     $Uninstall = $true
 }
-if (-not $NoPath -and $env:LUSTSCRIPT_NO_PATH -match '^(1|true|yes)$') {
+if (-not $NoPath -and $env:LUSTYX_NO_PATH -match '^(1|true|yes)$') {
     $NoPath = $true
 }
 
@@ -65,7 +65,7 @@ function Add-ToUserPath {
     if (-not $exists) {
         $newPath = ($entries + $Dir) -join ';'
         [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
-        Write-Host "[LustScript] Added to User PATH: $Dir"
+        Write-Host "[Lustyx] Added to User PATH: $Dir"
     }
 
     $procEntries = @($env:Path -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
@@ -88,7 +88,7 @@ function Remove-FromUserPath {
     $kept = @($entries | Where-Object { (Format-PathEntry $_) -ine $normDir })
     if ($kept.Count -ne $entries.Count) {
         [Environment]::SetEnvironmentVariable('Path', ($kept -join ';'), 'User')
-        Write-Host "[LustScript] Removed from User PATH: $Dir"
+        Write-Host "[Lustyx] Removed from User PATH: $Dir"
     }
 
     $procEntries = @($env:Path -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
@@ -97,12 +97,12 @@ function Remove-FromUserPath {
 }
 
 if ($Uninstall) {
-    $exePath = Join-Path $InstallDir 'lustscript.exe'
-    $aliasPath = Join-Path $InstallDir 'ah.exe'
+    $exePath = Join-Path $InstallDir 'lustyx.exe'
+    $aliasPath = Join-Path $InstallDir 'lx.exe'
     foreach ($target in @($aliasPath, $exePath)) {
         if (Test-Path -LiteralPath $target) {
             Remove-Item -LiteralPath $target -Force
-            Write-Host "[LustScript] Removed: $target"
+            Write-Host "[Lustyx] Removed: $target"
         }
     }
     if (-not $NoPath) {
@@ -110,36 +110,36 @@ if ($Uninstall) {
     }
 
     if ($env:LOCALAPPDATA) {
-        $cacheDir = Join-Path $env:LOCALAPPDATA 'LustScript\cache'
+        $cacheDir = Join-Path $env:LOCALAPPDATA 'Lustyx\cache'
         if (Test-Path -LiteralPath $cacheDir) {
             Remove-Item -LiteralPath $cacheDir -Recurse -Force
-            Write-Host "[LustScript] Removed cache: $cacheDir"
+            Write-Host "[Lustyx] Removed cache: $cacheDir"
         }
     }
 
     if ((Test-Path -LiteralPath $InstallDir) -and (@(Get-ChildItem -LiteralPath $InstallDir -Force).Count -eq 0)) {
         Remove-Item -LiteralPath $InstallDir -Force
         $parentDir = Split-Path -Parent $InstallDir
-        if ($parentDir -and (Split-Path -Leaf $parentDir) -ieq 'LustScript' -and (Test-Path -LiteralPath $parentDir) -and (@(Get-ChildItem -LiteralPath $parentDir -Force).Count -eq 0)) {
+        if ($parentDir -and (Split-Path -Leaf $parentDir) -ieq 'Lustyx' -and (Test-Path -LiteralPath $parentDir) -and (@(Get-ChildItem -LiteralPath $parentDir -Force).Count -eq 0)) {
             Remove-Item -LiteralPath $parentDir -Force
         }
     }
-    Write-Host '[LustScript] Uninstall complete.'
+    Write-Host '[Lustyx] Uninstall complete.'
     return
 }
 
-$assetName = 'lustscript-windows-x64.exe'
-$tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("lustscript-install-" + [System.Guid]::NewGuid().ToString('N'))
+$assetName = 'lustyx-windows-x64.exe'
+$tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("lustyx-install-" + [System.Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $tempRoot | Out-Null
 
 try {
-    $stagedExe = Join-Path $tempRoot 'lustscript.exe'
+    $stagedExe = Join-Path $tempRoot 'lustyx.exe'
 
     if (-not [string]::IsNullOrWhiteSpace($FromLocal)) {
         if (-not (Test-Path -LiteralPath $FromLocal)) {
             throw "Local executable not found: $FromLocal"
         }
-        Write-Host "[LustScript] Installing from local binary: $FromLocal"
+        Write-Host "[Lustyx] Installing from local binary: $FromLocal"
         Copy-Item -LiteralPath $FromLocal -Destination $stagedExe -Force
     } else {
         try {
@@ -158,10 +158,10 @@ try {
         $sumsUrl = "$baseUrl/SHA256SUMS.txt"
         $sumsFile = Join-Path $tempRoot 'SHA256SUMS.txt'
 
-        Write-Host "[LustScript] Downloading $assetName ($Version)..."
+        Write-Host "[Lustyx] Downloading $assetName ($Version)..."
         Invoke-WebRequest -Uri $exeUrl -OutFile $stagedExe -UseBasicParsing
 
-        Write-Host '[LustScript] Verifying SHA-256 checksum...'
+        Write-Host '[Lustyx] Verifying SHA-256 checksum...'
         Invoke-WebRequest -Uri $sumsUrl -OutFile $sumsFile -UseBasicParsing
 
         $expectedHash = $null
@@ -181,13 +181,13 @@ try {
         if ($actualHash -ne $expectedHash) {
             throw "SHA-256 mismatch for $assetName (expected $expectedHash, got $actualHash)."
         }
-        Write-Host '[LustScript] Checksum verified.'
+        Write-Host '[Lustyx] Checksum verified.'
     }
 
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 
-    $destExe = Join-Path $InstallDir 'lustscript.exe'
-    $destAlias = Join-Path $InstallDir 'ah.exe'
+    $destExe = Join-Path $InstallDir 'lustyx.exe'
+    $destAlias = Join-Path $InstallDir 'lx.exe'
 
     if (Test-Path -LiteralPath $destAlias) {
         Remove-Item -LiteralPath $destAlias -Force
@@ -209,15 +209,15 @@ try {
     }
 
     Write-Host ''
-    Write-Host '[LustScript] Installation complete!'
+    Write-Host '[Lustyx] Installation complete!'
     Write-Host "  Binary : $destExe"
     Write-Host "  Alias  : $destAlias"
     Write-Host ''
     Write-Host 'Try running (open a new terminal if another window does not see it yet):'
-    Write-Host '  lustscript --version'
-    Write-Host '  lustscript --help'
-    Write-Host '  ah'
-    Write-Host '  ah hello.ah'
+    Write-Host '  lustyx --version'
+    Write-Host '  lustyx --help'
+    Write-Host '  lx'
+    Write-Host '  lx hello.lx'
 } finally {
     if (Test-Path -LiteralPath $tempRoot) {
         Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue

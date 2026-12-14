@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * LustScript (.ah) v1.0.0 Language Metadata
- * Aligned with lustscript/ (errors.py, lexer.py, values.py, interpreter.py).
+ * Lustyx (.lx) v1.0.0 Language Metadata
+ * Aligned with lustyx/ (errors.py, lexer.py, values.py, interpreter.py).
  */
 
 const kw = (label, category, detail, doc, example = '') => ({
@@ -60,7 +60,7 @@ const KEYWORDS = {
   freeuse: kw('freeuse', 'OOP', '정적(클래스 레벨) 멤버 수식어', '`RoleName.member` 형태로 접근하는 클래스 정적 필드·메서드를 선언합니다.', 'freeuse touch count = 0'),
   self: kw('self', 'OOP', '현재 인스턴스 참조', '`role` 인스턴스 메서드 및 `init` 내부에서 현재 인스턴스를 가리킵니다.', 'self.name = name'),
   master: kw('master', 'OOP', '상위 dom role 메서드 호출 프록시 (`master.method(...)`)', '오버라이드한 부모 메서드를 호출할 때 사용합니다(`master.` 형태 전용).', 'master.init(name)'),
-  invite: kw('invite', '모듈', '모듈 불러오기 (`invite "path" [as alias]`)', '표준 모듈(`std/*`)이나 `.ah` 파일 모듈을 가져옵니다.', 'invite "std/chamber" as ch'),
+  invite: kw('invite', '모듈', '모듈 불러오기 (`invite "path" [as alias]`)', '표준 모듈(`std/*`)이나 `.lx` 파일 모듈을 가져옵니다.', 'invite "std/chamber" as ch'),
   from: kw('from', '모듈', '선택적 멤버 가져오기 (`from "path" invite ...`)', '모듈에서 지정한 공개 심볼만 현재 스코프에 직접 바인딩합니다.', 'from "std/pleasure" invite (PI, smooth)'),
 };
 
@@ -97,7 +97,7 @@ const SPECIAL_METHODS = {
 };
 
 const CAST_TYPES = {
-  String: { label: 'String', detail: '문자열로 변환', doc: '모든 값을 LustScript 문자열 표현으로 변환합니다(`moan_as()` 지원).' },
+  String: { label: 'String', detail: '문자열로 변환', doc: '모든 값을 Lustyx 문자열 표현으로 변환합니다(`moan_as()` 지원).' },
   Number: { label: 'Number', detail: '숫자로 변환', doc: '`Bool`(1/0), `Number`, 숫자 형태 문자열을 정/실수로 변환합니다.' },
   Bool: { label: 'Bool', detail: '불리언으로 변환', doc: 'Falsy 8종(`dry`, `soft`, `0`, `0.0`, `""`, `[]`, `{}`, 빈 `harem()`)은 `soft`, 나머지는 `hard`.' },
   List: { label: 'List', detail: '리스트로 변환', doc: '`List`, `Harem`, `Dict`(키 리스트), `String`(문자 리스트)을 `List`로 변환합니다.' },
@@ -133,7 +133,7 @@ const err = (label, parent, catchable, detail, doc) => ({
 });
 
 const ERROR_TYPES = {
-  LustError: err('LustError', null, false, '모든 LustScript 예외의 최상위 클래스', '직접 포착 대상이 아닌 루트 기반 예외입니다.'),
+  LustError: err('LustError', null, false, '모든 Lustyx 예외의 최상위 클래스', '직접 포착 대상이 아닌 루트 기반 예외입니다.'),
   LustSyntaxError: err('LustSyntaxError', 'LustError', false, '렉싱/파싱 문법 오류', '실행 전 구문 검사 단계에서 발생하므로 `punish`로 포착되지 않습니다.'),
   LustRuntimeError: err('LustRuntimeError', 'LustError', true, '일반 런타임 오류 기반 클래스', '모든 런타임 예외의 부모입니다.'),
   LustNameError: err('LustNameError', 'LustRuntimeError', true, '미정의 식별자/모듈 멤버 오류', '정의되지 않은 변수, 함수, 모듈 멤버 또는 `master` 메서드를 참조할 때 발생합니다.'),
@@ -359,8 +359,8 @@ const STDLIB = {
     doc: 'JSON 직렬화 · 역직렬화 표준 모듈',
     summary: 'JSON 직렬화 · 역직렬화 표준 모듈',
     members: [
-      mth('murmur', 'murmur(value, indent = dry, sort_keys = soft)', ['value', 'indent = dry', 'sort_keys = soft'], 'JSON 문자열 직렬화', 'LustScript 값을 JSON 문자열로 변환합니다(실패 시 `PillowtalkError`).', 'pt.murmur({"ok": hard}, indent=2)', 'String'),
-      mth('decipher', 'decipher(text)', ['text'], 'JSON 문자열 파싱', 'JSON 문자열을 LustScript 값으로 복원합니다(실패 시 `PillowtalkError`).', 'pt.decipher(\'{"a": 1}\')'),
+      mth('murmur', 'murmur(value, indent = dry, sort_keys = soft)', ['value', 'indent = dry', 'sort_keys = soft'], 'JSON 문자열 직렬화', 'Lustyx 값을 JSON 문자열로 변환합니다(실패 시 `PillowtalkError`).', 'pt.murmur({"ok": hard}, indent=2)', 'String'),
+      mth('decipher', 'decipher(text)', ['text'], 'JSON 문자열 파싱', 'JSON 문자열을 Lustyx 값으로 복원합니다(실패 시 `PillowtalkError`).', 'pt.decipher(\'{"a": 1}\')'),
     ],
   },
   'std/chamber': {
@@ -369,13 +369,13 @@ const STDLIB = {
     summary: 'CLI 인자 · 환경 변수 · 실행 상한 · 종료 제어 표준 모듈',
     members: [
       mth('whispers', 'whispers()', [], 'CLI 스크립트 인자 리스트', '실행 시 스크립트에 전달된 인자 리스트를 반환합니다.', 'chamber.whispers()', 'List'),
-      mth('entry_letter', 'entry_letter()', [], '메인 스크립트 경로', '메인 `.ah` 파일 경로(또는 `-c`/REPL 시 `dry`)를 반환합니다.', 'chamber.entry_letter()', 'String'),
+      mth('entry_letter', 'entry_letter()', [], '메인 스크립트 경로', '메인 `.lx` 파일 경로(또는 `-c`/REPL 시 `dry`)를 반환합니다.', 'chamber.entry_letter()', 'String'),
       mth('scent', 'scent(name, default = dry)', ['name', 'default = dry'], '환경 변수 조회', '환경 변수 `name`의 값을 조회합니다.', 'chamber.scent("PATH")'),
       mth('all_scents', 'all_scents()', [], '전체 환경 변수 딕셔너리', '현재 프로세스 환경 변수의 복사본을 반환합니다.', 'chamber.all_scents()', 'Dict'),
       mth('infuse_scent', 'infuse_scent(name, value)', ['name', 'value'], '환경 변수 설정', '환경 변수 `name`을 `value`로 설정합니다.', 'chamber.infuse_scent("APP_ENV", "dev")', 'String'),
       mth('clear_scent', 'clear_scent(name)', ['name'], '환경 변수 삭제', '환경 변수 `name`을 삭제하고 존재했으면 `hard`를 반환합니다.', 'chamber.clear_scent("APP_ENV")', 'Bool'),
       mth('bed', 'bed()', [], '실행 플랫폼 문자열', '`"windows"`, `"linux"`, `"macos"`, 웹에서는 `"web"`을 반환합니다.', 'chamber.bed()', 'String'),
-      mth('edition', 'edition()', [], '인터프리터 버전 문자열', '현재 LustScript 버전(`"1.0.0"`)을 반환합니다.', 'chamber.edition()', 'String'),
+      mth('edition', 'edition()', [], '인터프리터 버전 문자열', '현재 Lustyx 버전(`"1.0.0"`)을 반환합니다.', 'chamber.edition()', 'String'),
       mth('is_host', 'is_host()', [], '메인 실행 여부 확인', '직접 실행된 스크립트면 `hard`, `invite`된 모듈이면 `soft`를 반환합니다.', 'tease chamber.is_host() { ... }', 'Bool'),
       mth('retreat', 'retreat(code = 0)', ['code = 0'], '종료 코드로 즉시 종료', '0~255 종료 코드로 `LustExit`를 발생시킵니다(`punish`로 포착 불가).', 'chamber.retreat(0)', 'Dry'),
       mth('safewords', 'safewords()', [], '현재 실행 상한 조회', '`{"max_thrust", "max_depth", "max_range"}` 딕셔너리를 반환합니다.', 'chamber.safewords()', 'Dict'),

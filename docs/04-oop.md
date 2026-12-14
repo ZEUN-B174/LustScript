@@ -1,6 +1,6 @@
 # 04. 객체지향 (`role` · `dom role` · `contract` · 접근 제어)
 
-LustScript는 클래스 기반 객체지향 모델인 **`role` / `dom role`**과 인터페이스 규약인 **`contract`**를 제공합니다.
+Lustyx는 클래스 기반 객체지향 모델인 **`role` / `dom role`**과 인터페이스 규약인 **`contract`**를 제공합니다.
 
 ---
 
@@ -23,7 +23,7 @@ LustScript는 클래스 기반 객체지향 모델인 **`role` / `dom role`**과
   - `intimate`, `locked`, `chastity`, `freeuse` 필드는 자동 생성자 매개변수에서 제외됩니다.
   - 생략한 필드는 선언 시 지정한 기본값(미지정 시 `dry`)을 유지하며, 키워드 인자(`Host(level=5, name="Aria")`)도 지원합니다.
 
-```lustscript
+```lustyx
 foreplay {
     dom role Entity {
         exposed touch name
@@ -49,7 +49,7 @@ foreplay {
 - 반드시 `exposed`여야 하며 필수 매개변수 없이 호출 가능해야 합니다(`LustTypeError`).
 - 반환값은 반드시 `String`이어야 합니다(`LustTypeError`).
 
-```lustscript
+```lustyx
 foreplay {
     role Card {
         exposed touch suit
@@ -77,7 +77,7 @@ foreplay {
 | `intimate` | 선언한 `role`과 이를 상속한 하위 `role` 내부 | 외부 직접 접근 불가 |
 | `locked` | 선언한 그 `role` 본인의 메서드 내부만 | **상속 계층 간에도 완전 격리** (부모·자식이 동명의 `locked` 필드를 각자 독립 보관 가능) |
 
-```lustscript
+```lustyx
 foreplay {
     dom role Base {
         locked touch pin = 1111
@@ -116,7 +116,7 @@ foreplay {
 - 상위 `dom`에 오버라이드 가능한 메서드가 없거나 `locked` 메서드에 `obey`를 붙이면 **`DisobedienceError`**가 발생합니다.
 - 메서드 내부에서 **`master.메서드(...)`**로 부모의 오버라이드된 메서드를 호출할 수 있습니다. (`master`는 반드시 `.메서드`와 함께 써야 하며, 상위 클래스의 `locked` 메서드는 호출할 수 없습니다.)
 
-```lustscript
+```lustyx
 foreplay {
     dom role Counter {
         freeuse touch created = 0
@@ -162,7 +162,7 @@ foreplay {
   - 구현 메서드는 규약보다 더 많은 선택 매개변수를 가지거나 필수 매개변수가 더 적은 것은 허용됩니다(`impl_min <= sig_min` 및 `impl_max >= sig_max`).
 - `inst fits ContractName`으로 특정 인스턴스가 해당 `contract`를 이행하는지 판별할 수 있습니다.
 
-```lustscript
+```lustyx
 foreplay {
     contract Renderable {
         exposed position render(indent = 0)

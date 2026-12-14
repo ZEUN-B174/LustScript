@@ -1,7 +1,7 @@
 """
-LustScript v1.0.0 Web Runtime Adapter (Pyodide / Browser Web Worker)
+Lustyx v1.0.0 Web Runtime Adapter (Pyodide / Browser Web Worker)
 ====================================================================
-lustscript 패키지 코어를 수정하지 않고 브라우저(Emscripten/Pyodide) 환경 및
+lustyx 패키지 코어를 수정하지 않고 브라우저(Emscripten/Pyodide) 환경 및
 로컬 싱글스레드 테스트 환경에서 100% 호환 실행하기 위한 경량 어댑터 모듈입니다.
 """
 
@@ -15,9 +15,9 @@ import sys
 import time
 from typing import Any, Callable, Optional
 
-import lustscript
-from lustscript.ast_nodes import ExprStmt
-from lustscript.errors import (
+import lustyx
+from lustyx.ast_nodes import ExprStmt
+from lustyx.errors import (
     LustError,
     LustExit,
     LustRuntimeError,
@@ -26,7 +26,7 @@ from lustscript.errors import (
     _DeeperSignal,
     _SafewordSignal,
 )
-from lustscript.values import (
+from lustyx.values import (
     LustBuiltin,
     LustOrgy,
     LustPartner,
@@ -46,8 +46,8 @@ def _safe_preview(val: Any, max_len: int = 120) -> str:
     return text
 
 
-class WebInterpreter(lustscript.Interpreter):
-    """브라우저 Web Worker와 구조화 이벤트로 통신하는 LustScript v1.0 인터프리터."""
+class WebInterpreter(lustyx.Interpreter):
+    """브라우저 Web Worker와 구조화 이벤트로 통신하는 Lustyx v1.0 인터프리터."""
 
     def __init__(
         self,
@@ -193,7 +193,7 @@ class WebInterpreter(lustscript.Interpreter):
         return {
             "workers": workers,
             "safewords": {
-                "version": lustscript.__version__,
+                "version": lustyx.__version__,
                 "platform": self._platform_label(),
                 "max_thrust": self.max_thrust,
                 "max_depth": self.max_depth,
@@ -246,7 +246,7 @@ class WebRuntime:
         if getattr(err, "_is_blindfolded", False) or not err.file:
             return None
         raw = str(err.file).replace("\\", "/")
-        if raw.startswith("<") or raw == "__repl__.ah" or raw.endswith("/__repl__.ah"):
+        if raw.startswith("<") or raw == "__repl__.lx" or raw.endswith("/__repl__.lx"):
             return None
         if workspace_files:
             if raw in workspace_files:
@@ -304,7 +304,7 @@ class WebRuntime:
     def run_workspace(
         self,
         files_json: str,
-        entry_file: str = "main.ah",
+        entry_file: str = "main.lx",
         debug: bool = True,
     ) -> str:
         files: dict[str, str] = json.loads(files_json)
@@ -395,7 +395,7 @@ class WebRuntime:
 
         self._repl_buffer.append(line)
         code = "\n".join(self._repl_buffer)
-        if not lustscript.is_repl_input_complete(code):
+        if not lustyx.is_repl_input_complete(code):
             return json.dumps(
                 {
                     "ok": True,
@@ -418,10 +418,10 @@ class WebRuntime:
 
         interp = self._repl_interp
         result: dict[str, Any] = {"ok": True, "needsMore": False}
-        entry_anchor = self.workspace_root / "__repl__.ah"
+        entry_anchor = self.workspace_root / "__repl__.lx"
         interp._tls.file_stack.append(entry_anchor)
         try:
-            stmts = lustscript.check_syntax(code)
+            stmts = lustyx.check_syntax(code)
             if len(stmts) == 1 and isinstance(stmts[0], ExprStmt):
                 val = interp.eval_expr(stmts[0].expr, interp.global_env)
                 if val is not None:

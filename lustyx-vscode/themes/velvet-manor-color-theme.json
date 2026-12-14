@@ -1,5 +1,5 @@
 {
-  "name": "Velvet Manor Dark (LustScript)",
+  "name": "Velvet Manor Dark (Lustyx)",
   "type": "dark",
   "colors": {
     "editor.background": "#151118",
@@ -37,7 +37,7 @@
     },
     {
       "scope": [
-        "meta.embedded.expression.lustscript"
+        "meta.embedded.expression.lustyx"
       ],
       "settings": {
         "foreground": "#EAE1EE"
@@ -45,8 +45,8 @@
     },
     {
       "scope": [
-        "punctuation.section.interpolation.begin.lustscript",
-        "punctuation.section.interpolation.end.lustscript"
+        "punctuation.section.interpolation.begin.lustyx",
+        "punctuation.section.interpolation.end.lustyx"
       ],
       "settings": {
         "foreground": "#FF4D8D",

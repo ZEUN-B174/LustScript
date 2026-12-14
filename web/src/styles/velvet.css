@@ -1,10 +1,10 @@
 /* ==========================================================================
-   LustScript (.ah) — Velvet Manor Design System
+   Lustyx (.lx) — Velvet Manor Design System
    Shared tokens and layout styles for Documentation & Playground
    ========================================================================== */
 
 :root {
-  /* Palette derived directly from lustscript-vscode/themes/velvet-manor-color-theme.json */
+  /* Palette derived directly from lustyx-vscode/themes/velvet-manor-color-theme.json */
   --bg-void: #0d0a10;
   --bg-activity: #110d14;
   --bg-sidebar: #120e16;
@@ -643,7 +643,7 @@ kbd {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26);
 }
 
-.code-block.is-lustscript {
+.code-block.is-lustyx {
   border-color: rgba(199, 125, 255, 0.28);
 }
 
@@ -668,7 +668,7 @@ kbd {
   gap: 6px;
 }
 
-.code-block.is-lustscript .code-lang {
+.code-block.is-lustyx .code-lang {
   color: var(--purple-num);
 }
 
@@ -722,7 +722,7 @@ kbd {
   color: var(--text);
 }
 
-/* LustScript Velvet Manor Static Highlighting Tokens */
+/* Lustyx Velvet Manor Static Highlighting Tokens */
 .tok-comment { color: #73637f; font-style: italic; }
 .tok-string { color: #f2b880; }
 .tok-escape { color: #ff7aa2; }

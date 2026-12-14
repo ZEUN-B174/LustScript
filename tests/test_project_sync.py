@@ -13,17 +13,17 @@ from urllib.parse import unquote
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = REPO_ROOT / "web"
-VSCODE_DIR = REPO_ROOT / "lustscript-vscode"
+VSCODE_DIR = REPO_ROOT / "lustyx-vscode"
 
 for p in (str(REPO_ROOT), str(WEB_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
 import build as web_build  # noqa: E402
-import lustscript  # noqa: E402
-from lustscript import errors as ls_errors  # noqa: E402
-from lustscript import interpreter as ls_interp  # noqa: E402
-from lustscript import lexer as ls_lexer  # noqa: E402
+import lustyx  # noqa: E402
+from lustyx import errors as ls_errors  # noqa: E402
+from lustyx import interpreter as ls_interp  # noqa: E402
+from lustyx import lexer as ls_lexer  # noqa: E402
 
 
 def _parse_js_word_set(text: str, pattern: str) -> set[str]:
@@ -53,7 +53,7 @@ class TestProjectSync(unittest.TestCase):
         interp = ls_interp.Interpreter()
         py_keywords = set(ls_lexer.KEYWORDS)
         py_builtins = {
-            k for k, cell in interp.builtins_env.cells.items() if isinstance(cell.value, lustscript.LustBuiltin)
+            k for k, cell in interp.builtins_env.cells.items() if isinstance(cell.value, lustyx.LustBuiltin)
         }
         py_types_and_errors = set(ls_errors.BUILTIN_TYPE_NAMES) | set(ls_errors.RUNTIME_ERROR_TYPES) | {
             "LustError",
@@ -80,8 +80,8 @@ class TestProjectSync(unittest.TestCase):
         self.assertEqual(web_bi, py_builtins)
         self.assertEqual(set(web_build._TYPES), py_types_and_errors)
 
-        # 2. web/src/playground/monaco-lustscript.js Monarch tokenizer
-        monaco_src = (WEB_DIR / "src" / "playground" / "monaco-lustscript.js").read_text(encoding="utf-8")
+        # 2. web/src/playground/monaco-lustyx.js Monarch tokenizer
+        monaco_src = (WEB_DIR / "src" / "playground" / "monaco-lustyx.js").read_text(encoding="utf-8")
         m_kw: set[str] = set()
         for key in (
             "structKeywords",
@@ -103,8 +103,8 @@ class TestProjectSync(unittest.TestCase):
         self.assertEqual(m_types, py_types_and_errors)
         self.assertEqual(m_methods, set(web_build._METHODS))
 
-        # 3. lustscript-vscode/syntaxes/lustscript.tmLanguage.json
-        tm = json.loads((VSCODE_DIR / "syntaxes" / "lustscript.tmLanguage.json").read_text(encoding="utf-8"))
+        # 3. lustyx-vscode/syntaxes/lustyx.tmLanguage.json
+        tm = json.loads((VSCODE_DIR / "syntaxes" / "lustyx.tmLanguage.json").read_text(encoding="utf-8"))
 
         def _extract_tm(section: str, *, skip_magic: bool = False) -> set[str]:
             words: set[str] = set()
@@ -121,7 +121,7 @@ class TestProjectSync(unittest.TestCase):
         self.assertEqual(_extract_tm("types"), py_types_and_errors)
         self.assertEqual(_extract_tm("methods", skip_magic=True), set(web_build._METHODS))
 
-        # 4. lustscript-vscode/languageData.js stdlib + 86 runtime methods/properties
+        # 4. lustyx-vscode/languageData.js stdlib + 86 runtime methods/properties
         ld_src = (VSCODE_DIR / "languageData.js").read_text(encoding="utf-8")
         for mod_name, py_exports in py_stdlib.items():
             m = re.search(rf"'{re.escape(mod_name)}'\s*:\s*\{{.*?members\s*:\s*\[(.*?)\]\s*,?\s*\}}", ld_src, re.S)
@@ -195,10 +195,10 @@ class TestProjectSync(unittest.TestCase):
             if ev.startswith("onCommand:"):
                 self.assertIn(ev.split(":", 1)[1], pkg_cmds)
 
-        pkg_cfg = {k.removeprefix("lustscript.") for k in pkg["contributes"]["configuration"]["properties"]}
+        pkg_cfg = {k.removeprefix("lustyx.") for k in pkg["contributes"]["configuration"]["properties"]}
         ext_cfg = set(re.findall(r"config\.get\(\s*['\"]([^'\"]+)['\"]", ext_src))
         ext_cfg |= set(re.findall(r"cfg\.update\(\s*['\"]([^'\"]+)['\"]", ext_src))
-        ext_cfg |= {k.removeprefix("lustscript.") for k in re.findall(r"affectsConfiguration\(\s*['\"]([^'\"]+)['\"]", ext_src)}
+        ext_cfg |= {k.removeprefix("lustyx.") for k in re.findall(r"affectsConfiguration\(\s*['\"]([^'\"]+)['\"]", ext_src)}
         self.assertEqual(ext_cfg, pkg_cfg)
 
         js_files = ["languageData.js", "parser.js", "analyzer.js", "runner.js", "extension.js"]
@@ -220,7 +220,7 @@ class TestProjectSync(unittest.TestCase):
                 self.assertEqual(req_names - exports_map[target], set(), (jf, target))
 
         bundle_exports = exports_map["languageData.js"] | exports_map["parser.js"] | exports_map["analyzer.js"]
-        monaco_src = (WEB_DIR / "src" / "playground" / "monaco-lustscript.js").read_text(encoding="utf-8")
+        monaco_src = (WEB_DIR / "src" / "playground" / "monaco-lustyx.js").read_text(encoding="utf-8")
         for prop in set(re.findall(r"\bLang\.([A-Za-z_][A-Za-z0-9_]*)", monaco_src)):
             self.assertIn(prop, bundle_exports)
 
@@ -246,10 +246,10 @@ class TestProjectSync(unittest.TestCase):
         app_handles = set(re.findall(r"msg\.type\s*===\s*'([^']+)'", app_src))
         self.assertEqual(worker_sends, app_handles)
 
-        m = re.search(r"LUSTSCRIPT_FILES\s*=\s*\[([^\]]+)\]", worker_src)
+        m = re.search(r"LUSTYX_FILES\s*=\s*\[([^\]]+)\]", worker_src)
         self.assertIsNotNone(m)
         worker_py = set(re.findall(r"['\"]([^'\"]+)['\"]", m.group(1)))
-        actual_py = {p.name for p in (REPO_ROOT / "lustscript").glob("*.py")}
+        actual_py = {p.name for p in (REPO_ROOT / "lustyx").glob("*.py")}
         self.assertEqual(worker_py, actual_py)
 
         # Markdown links & built HTML links/anchors
@@ -280,7 +280,7 @@ class TestProjectSync(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             dist = web_build.build_site(Path(tmp).resolve(), quiet=True).resolve()
             manifest = json.loads((dist / "playground" / "runtime" / "manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual(manifest["version"], lustscript.__version__)
+            self.assertEqual(manifest["version"], lustyx.__version__)
             self.assertEqual(set(manifest["files"]), actual_py)
 
             page_ids: dict[Path, set[str]] = {}

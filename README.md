@@ -1,12 +1,12 @@
-# LustScript (`.ah`) v1.0.0
+# Lustyx (`.lx`) v1.0.0
 
-공식 홈페이지: https://zeun-b174.github.io/LustScript/
+공식 홈페이지: https://zeun-b174.github.io/Lustyx/
 
-컴퓨터공학의 핵심 개념(렉시컬 스코프, 클로저, 데코레이터, OOP·상속·규약·접근 제어, 동시성 뮤텍스·워커·스레드 풀, 구조화 예외·스택 트레이스, 수학/날짜/JSON/런타임 표준 모듈)을 **LustScript** 어휘와 세계관으로 구현한 순수 Python 재귀 하강(Recursive-Descent) 인터프리터입니다. 왜 이딴걸 만들었는지 궁금하시다면 아니 원래는 걍 심심풀이로 만들려던거였는데 llm이랑 신나서 대화하다가 이지경까지 옴;
+컴퓨터공학의 핵심 개념(렉시컬 스코프, 클로저, 데코레이터, OOP·상속·규약·접근 제어, 동시성 뮤텍스·워커·스레드 풀, 구조화 예외·스택 트레이스, 수학/날짜/JSON/런타임 표준 모듈)을 **Lustyx** 어휘와 세계관으로 구현한 순수 Python 재귀 하강(Recursive-Descent) 인터프리터입니다. 왜 이딴걸 만들었는지 궁금하시다면 아니 원래는 걍 심심풀이로 만들려던거였는데 llm이랑 신나서 대화하다가 이지경까지 옴;
 
-- **무의존성 패키지 아키텍처**: Python 표준 라이브러리만 사용하며 외부 패키지 설치가 필요 없습니다(`lustscript/` 패키지).
+- **무의존성 패키지 아키텍처**: Python 표준 라이브러리만 사용하며 외부 패키지 설치가 필요 없습니다(`lustyx/` 패키지).
 - **완전한 몰입(Full-Immersion)**: 파이썬 내장 메서드의 누수를 차단하고 리스트·딕셔너리·하렘(`Harem`)·문자열 전용 메서드 68개와 커스텀 예외 계층 26종(`LustRuntimeError` 계열 24종)을 제공합니다.
-- **실용적인 실행 환경**: `.ah` 스크립트 실행(CLI 인자·종료 코드·실행 상한 조절), 호출 스택 트레이스, 중괄호 자동 균형을 지원하는 대화형 REPL, 4개 내장 표준 모듈(`std/pleasure`, `std/afterglow`, `std/pillowtalk`, `std/chamber`), 웹(Pyodide) 지연 동시성 폴백을 제공합니다.
+- **실용적인 실행 환경**: `.lx` 스크립트 실행(CLI 인자·종료 코드·실행 상한 조절), 호출 스택 트레이스, 중괄호 자동 균형을 지원하는 대화형 REPL, 4개 내장 표준 모듈(`std/pleasure`, `std/afterglow`, `std/pillowtalk`, `std/chamber`), 웹(Pyodide) 지연 동시성 폴백을 제공합니다.
 
 ---
 
@@ -14,46 +14,46 @@
 
 ### 방법 1) 전역 CLI 설치 (Python 불필요 — GitHub Releases)
 
-Windows(x64), Linux(x64 / ARM64), macOS(Apple Silicon / Intel) 단일 실행 파일을 SHA-256 검증 후 전역 설치합니다. 설치 후 어느 폴더에서나 `lustscript` 또는 짧은 별칭 `ah`로 실행할 수 있습니다.
+Windows(x64), Linux(x64 / ARM64), macOS(Apple Silicon / Intel) 단일 실행 파일을 SHA-256 검증 후 전역 설치합니다. 설치 후 어느 폴더에서나 `lustyx` 또는 짧은 별칭 `lx`로 실행할 수 있습니다.
 
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/ZEUN-B174/Lustyx/main/install.ps1 | iex
 ```
 
 ```sh
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/Lustyx/main/install.sh | sh
 ```
 
 ```bash
 # 전역 설치 후 실행 예시
-ah                          # 대화형 REPL 실행 (또는 lustscript / ah --repl)
-lustscript hello.ah         # 또는 ah hello.ah
-ah app.ah arg1 arg2         # 스크립트에 CLI 인자(chamber.whispers()) 전달
-ah --no-limits heavy.ah     # thrust/range 무제한(0), 호출 깊이 500으로 완화
-ah -c 'moan(1 + 2)'         # 한 줄 코드 즉시 실행 (--eval)
-ah -q hello_world.ah        # whisper() 디버그 로그 끄기 (--quiet)
-ah --check demo.ah          # 실행 없이 문법(렉싱·파싱)만 검사
+lx                          # 대화형 REPL 실행 (또는 lustyx / lx --repl)
+lustyx hello.lx             # 또는 lx hello.lx
+lx app.lx arg1 arg2         # 스크립트에 CLI 인자(chamber.whispers()) 전달
+lx --no-limits heavy.lx     # thrust/range 무제한(0), 호출 깊이 500으로 완화
+lx -c 'moan(1 + 2)'         # 한 줄 코드 즉시 실행 (--eval)
+lx -q hello_world.lx        # whisper() 디버그 로그 끄기 (--quiet)
+lx --check demo.lx          # 실행 없이 문법(렉싱·파싱)만 검사
 ```
 
 ### 방법 2) 로컬 Python 저장소에서 직접 실행
 
 ```bash
-git clone https://github.com/ZEUN-B174/LustScript.git
-cd LustScript
-python -m lustscript                       # 대화형 REPL 실행
-python -m lustscript hello.ah              # .ah 스크립트 실행
-python -m lustscript -c "moan(40 + 2)"     # 한 줄 코드 즉시 실행
-python -m lustscript --check demo.ah       # 문법 검사 전용
-python -m lustscript -i hello.ah           # 실행 후 상태 유지한 채 REPL 진입
+git clone https://github.com/ZEUN-B174/Lustyx.git
+cd Lustyx
+python -m lustyx                           # 대화형 REPL 실행
+python -m lustyx hello.lx                  # .lx 스크립트 실행
+python -m lustyx -c "moan(40 + 2)"         # 한 줄 코드 즉시 실행
+python -m lustyx --check demo.lx           # 문법 검사 전용
+python -m lustyx -i hello.lx               # 실행 후 상태 유지한 채 REPL 진입
 ```
 
 ---
 
-## 한눈에 보는 LustScript v1.0.0 맛보기
+## 한눈에 보는 Lustyx v1.0.0 맛보기
 
-```lustscript
+```lustyx
 foreplay {
     invite "std/pleasure" as p
     chastity TITLE = "Velvet Manor"
@@ -88,7 +88,7 @@ foreplay {
 
 ## 핵심 문법 치트시트
 
-| 영역 | LustScript 문법 | 비고 |
+| 영역 | Lustyx 문법 | 비고 |
 | --- | --- | --- |
 | 블록 구조 | `foreplay { ... } aftercare` | `aftercare` 생략 시 `NoAftercareWarning` |
 | 변수 / 상수 | `touch x = 1`, `chastity PI = 3.14` | `chastity`는 초기화 필수, 재대입 시 `ChastityViolationError` |
@@ -121,9 +121,9 @@ foreplay {
 | [05. 동시성 & 런타임 안전장치](docs/05-advanced-runtime.md) | `cuffs`, `partner`, `orgy`, Pyodide 지연 실행 폴백, 실행 상한 및 `chamber.safewords()` |
 | [06. 모듈 시스템 & 표준 모듈](docs/06-modules-and-stdlib.md) | `invite`, `from ... invite`, `locked` 비공개, `std/pleasure`, `std/afterglow`, `std/pillowtalk`, `std/chamber` |
 | [07. 에러 사전 & CLI / REPL](docs/07-errors-and-repl.md) | 26종 예외 계층, `LustExit`, `NoAftercareWarning`, CLI 옵션 및 REPL 가이드 |
-| [AI 에이전트 가이드 (사용자용)](docs/AGENTS-users.md) | 전역 CLI(`ah`/`lustscript`) 기반 `.ah` 스크립트 작성용 AI 규칙서 |
+| [AI 에이전트 가이드 (사용자용)](docs/AGENTS-users.md) | 전역 CLI(`lx`/`lustyx`) 기반 `.lx` 스크립트 작성용 AI 규칙서 |
 | [AI 에이전트 가이드 (저장소용)](AGENTS.md) | 인터프리터 개발 및 저장소 유지보수용 AI 규칙서 |
-| [VS Code 확장 안내](lustscript-vscode/README.md) | 문법 강조, 스니펫, Velvet Manor 테마, 파일 아이콘 안내 |
+| [VS Code 확장 안내](lustyx-vscode/README.md) | 문법 강조, 스니펫, Velvet Manor 테마, 파일 아이콘 안내 |
 
 ---
 

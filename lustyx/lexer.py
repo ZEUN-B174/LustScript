@@ -147,7 +147,7 @@ def _scan_moan_expr_end(source: str, pos: int) -> tuple[int, str]:
 
 
 class Lexer:
-    """LustScript 소스 코드를 토큰 스트림으로 변환합니다."""
+    """Lustyx 소스 코드를 토큰 스트림으로 변환합니다."""
 
     def __init__(self, source: str, *, start_line: int = 1) -> None:
         self.source = source

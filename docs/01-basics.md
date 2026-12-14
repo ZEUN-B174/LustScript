@@ -1,14 +1,14 @@
 # 01. 기초 문법 (Basics)
 
-이 문서는 LustScript (`.ah`) v1.0.0의 실행 모델, 주석·줄바꿈 규칙, 변수와 상수, 리터럴, 연산자, 형변환, 기본 내장 입출력 함수를 설명합니다.
+이 문서는 Lustyx (`.lx`) v1.0.0의 실행 모델, 주석·줄바꿈 규칙, 변수와 상수, 리터럴, 연산자, 형변환, 기본 내장 입출력 함수를 설명합니다.
 
 ---
 
 ## 1. 실행 모델 (`foreplay` / `aftercare`)
 
-LustScript 코드는 최상위 문장을 바로 실행할 수도 있고, 의식 블록인 `foreplay { ... } aftercare`로 감싸 실행할 수도 있습니다.
+Lustyx 코드는 최상위 문장을 바로 실행할 수도 있고, 의식 블록인 `foreplay { ... } aftercare`로 감싸 실행할 수도 있습니다.
 
-```lustscript
+```lustyx
 foreplay {
     touch greeting = "Welcome to Velvet Manor"
     moan(greeting)
@@ -28,7 +28,7 @@ foreplay {
 - 세미콜론 `;`: 선택 사항입니다. 한 줄에 여러 문장을 쓸 때 구분자로 사용할 수 있습니다.
 
 ### 줄바꿈 규칙 (중요)
-LustScript는 세미콜론이 선택이므로, **모호성을 막기 위해 다음 구문은 앞 토큰과 같은 줄에 이어 써야 합니다.**
+Lustyx는 세미콜론이 선택이므로, **모호성을 막기 위해 다음 구문은 앞 토큰과 같은 줄에 이어 써야 합니다.**
 
 1. **함수 호출 `(`**: `fn(a)` (`fn` 다음 줄에 `(a)`를 쓰면 별도 괄호 표현식으로 파싱됩니다.)
 2. **인덱싱 `[`**: `arr[0]` (`arr` 다음 줄에 `[0]`을 쓰면 리스트 리터럴 문장으로 파싱됩니다.)
@@ -36,7 +36,7 @@ LustScript는 세미콜론이 선택이므로, **모호성을 막기 위해 다�
 4. **반환/예외 인자**: `climax expr` 및 `spank expr`에서 식을 반환·발생시키려면 반드시 같은 줄에 작성해야 합니다. 줄을 바꾸면 `climax`는 `dry`를 반환하고, `spank`는 단독 재발생으로 해석됩니다.
 5. **예외(줄바꿈 허용)**: `.`을 이용한 메서드 체이닝은 여러 줄에 걸쳐 쓸 수 있습니다.
 
-```lustscript
+```lustyx
 foreplay {
     touch items = [3, 1, 2]
     touch result = items
@@ -50,7 +50,7 @@ foreplay {
 
 ## 3. 변수(`touch`), 상수(`chastity`), 스코프
 
-LustScript는 **렉시컬 스코프(Lexical Scope)**를 사용합니다.
+Lustyx는 **렉시컬 스코프(Lexical Scope)**를 사용합니다.
 
 - **`touch` (가변 변수)**:
   - `touch x = 10`처럼 선언과 초기화를 동시에 하거나, `touch x`처럼 초깃값을 생략해 `dry`로 초기화할 수 있습니다.
@@ -60,7 +60,7 @@ LustScript는 **렉시컬 스코프(Lexical Scope)**를 사용합니다.
   - 한 번 묶인 `chastity` 상수는 같은 스코프에서 재선언하거나 `=`·복합 대입·`harder`/`gentler`로 수정할 수 없습니다(`ChastityViolationError`).
   - 전역 내장 함수(`moan`, `taste` 등)도 `chastity`로 보호되어 최상위에서 덮어쓸 수 없습니다.
 
-```lustscript
+```lustyx
 foreplay {
     touch mood = "calm"
     touch empty_slot        // dry로 초기화
@@ -114,7 +114,7 @@ foreplay {
    - 중괄호 `{expr}` 안의 표현식을 평가해 `format_lust_value` 규칙(`moan_as()` 포함)으로 문자열에 삽입합니다.
    - 중괄호 문자 자체를 출력하려면 `{{`와 `}}`로 두 번 겹쳐 적습니다.
 
-```lustscript
+```lustyx
 foreplay {
     touch a = 0xff
     touch ratio = 1.5e-2
@@ -195,7 +195,7 @@ foreplay {
 | `taste(x)` | 값의 런타임 타입 이름을 문자열로 반환 | `"Number"`, `"String"`, `"Bool"`, `"Dry"`, `"List"`, `"Dict"`, `"Harem"`, 인스턴스의 `role` 이름 등 |
 | `swear(cond, msg=dry)` | `cond`가 Falsy면 `SwearError` 발생, Truthy면 `hard` 반환 | 단언문(assertion) |
 
-```lustscript
+```lustyx
 foreplay {
     touch x = 7 ~/ 2
     swear(x == 3, "정수 몫 계산이 올바릅니다.")

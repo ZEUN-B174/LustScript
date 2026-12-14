@@ -1,4 +1,4 @@
-/* LustScript Docs — Copy, Open in Playground, TOC Sync, Quick Search */
+/* Lustyx Docs — Copy, Open in Playground, TOC Sync, Quick Search */
 (function () {
   'use strict';
 

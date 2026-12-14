@@ -38,20 +38,20 @@ const {
   formatTerminalCommand,
 } = require('./runner');
 
-const LANGUAGE_ID = 'lustscript';
-const DIAGNOSTIC_SOURCE = 'LustScript';
-const TERMINAL_NAME = 'LustScript';
+const LANGUAGE_ID = 'lustyx';
+const DIAGNOSTIC_SOURCE = 'Lustyx';
+const TERMINAL_NAME = 'Lustyx';
 const MAX_EXTERNAL_MODULE_BYTES = 256 * 1024;
 
 // Cache analyzed documents by URI + version + options
 const docCache = new Map();
-// Cache external .ah module analyses by absolute file path + mtimeMs
+// Cache external .lx module analyses by absolute file path + mtimeMs
 const externalModuleCache = new Map();
-// Shared LustScript integrated terminal instance
+// Shared Lustyx integrated terminal instance
 let lustTerminal = null;
 
 function getAnalysis(document) {
-  const config = vscode.workspace.getConfiguration('lustscript');
+  const config = vscode.workspace.getConfiguration('lustyx');
   const checkUndefined = config.get('diagnostics.checkUndefined', true);
   const key = document.uri.toString();
   const cached = docCache.get(key);
@@ -76,7 +76,7 @@ function toVscodeRange(lineIndex, startOffset, endOffset) {
 }
 
 /**
- * Resolves a local `invite "path"` module path relative to the current `.ah` file.
+ * Resolves a local `invite "path"` module path relative to the current `.lx` file.
  */
 function resolveLocalModuleFile(document, modulePath) {
   if (!modulePath || STDLIB[modulePath]) return null;
@@ -86,8 +86,8 @@ function resolveLocalModuleFile(document, modulePath) {
   if (fs.existsSync(direct) && fs.statSync(direct).isFile()) {
     return direct;
   }
-  if (!modulePath.endsWith('.ah')) {
-    const withExt = `${direct}.ah`;
+  if (!modulePath.endsWith('.lx')) {
+    const withExt = `${direct}.lx`;
     if (fs.existsSync(withExt) && fs.statSync(withExt).isFile()) {
       return withExt;
     }
@@ -249,13 +249,13 @@ function createCompletionProvider() {
               item.sortText = `0_${modName}`;
               items.push(item);
             }
-            // Local sibling .ah files
+            // Local sibling .lx files
             if (document.uri.scheme === 'file') {
               try {
                 const dir = path.dirname(document.uri.fsPath);
                 const currentBase = path.basename(document.uri.fsPath);
                 for (const entry of fs.readdirSync(dir)) {
-                  if (entry.endsWith('.ah') && entry !== currentBase) {
+                  if (entry.endsWith('.lx') && entry !== currentBase) {
                     const stem = entry.slice(0, -3);
                     const item = new vscode.CompletionItem(stem, vscode.CompletionItemKind.File);
                     item.detail = `로컬 모듈 (${entry})`;
@@ -616,7 +616,7 @@ function createHoverProvider() {
             buildMarkdownDoc(
               `invite "${imp.modulePath}"`,
               resolvedFile ? `로컬 모듈: ${path.basename(resolvedFile)}` : '외부 모듈 (파일을 찾을 수 없음)',
-              resolvedFile ? `경로: \`${resolvedFile}\`` : '현재 파일 디렉터리에서 해당 `.ah` 파일을 찾지 못했습니다.'
+              resolvedFile ? `경로: \`${resolvedFile}\`` : '현재 파일 디렉터리에서 해당 `.lx` 파일을 찾지 못했습니다.'
             ),
             toVscodeRange(docInfo.lineIndex, imp.pathStart, imp.pathEnd)
           );
@@ -1366,7 +1366,7 @@ function createCodeActionProvider() {
 function updateDiagnostics(document, collection) {
   if (!document || document.languageId !== LANGUAGE_ID) return;
 
-  const config = vscode.workspace.getConfiguration('lustscript');
+  const config = vscode.workspace.getConfiguration('lustyx');
   if (!config.get('diagnostics.enable', true)) {
     collection.delete(document.uri);
     return;
@@ -1395,7 +1395,7 @@ function getWorkspaceFolderPaths() {
 }
 
 function getRunnerOptions(extensionPath, targetFile) {
-  const config = vscode.workspace.getConfiguration('lustscript');
+  const config = vscode.workspace.getConfiguration('lustyx');
   return {
     executablePath: config.get('runner.executablePath', ''),
     pythonPath: config.get('runner.pythonPath', ''),
@@ -1411,7 +1411,7 @@ async function resolveTargetFileUri(resourceUri) {
   if (!uri || !(uri instanceof vscode.Uri)) {
     const editor = vscode.window.activeTextEditor;
     if (!editor) {
-      vscode.window.showWarningMessage('실행할 LustScript (.ah) 파일을 먼저 열거나 선택하세요.');
+      vscode.window.showWarningMessage('실행할 Lustyx (.lx) 파일을 먼저 열거나 선택하세요.');
       return null;
     }
     uri = editor.document.uri;
@@ -1419,7 +1419,7 @@ async function resolveTargetFileUri(resourceUri) {
 
   if (uri.scheme !== 'file') {
     const pick = await vscode.window.showWarningMessage(
-      '저장되지 않은 파일은 실행할 수 없습니다. 먼저 .ah 파일로 저장할까요?',
+      '저장되지 않은 파일은 실행할 수 없습니다. 먼저 .lx 파일로 저장할까요?',
       '저장 후 실행'
     );
     if (pick !== '저장 후 실행') return null;
@@ -1429,7 +1429,7 @@ async function resolveTargetFileUri(resourceUri) {
     uri = active.document.uri;
   }
 
-  const config = vscode.workspace.getConfiguration('lustscript');
+  const config = vscode.workspace.getConfiguration('lustyx');
   if (config.get('runner.saveBeforeRun', true)) {
     const openDoc = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
     if (openDoc && openDoc.isDirty) {
@@ -1466,39 +1466,39 @@ async function promptMissingRuntime(requestedMode, failedResult, context, target
     buttons.push('실행 파일 선택...', '설정 열기');
   } else if (requestedMode === 'python') {
     if (failedResult.missing === 'script') {
-      buttons.push('lustscript 패키지 선택...');
+      buttons.push('lustyx 패키지 선택...');
     }
     if (resolveExecutableRuntime(runnerOpts).ok) {
       buttons.push('exe로 실행');
     }
     buttons.push('설정 열기');
   } else {
-    buttons.push('lustscript 패키지 선택...', '실행 파일 선택...', '설정 열기');
+    buttons.push('lustyx 패키지 선택...', '실행 파일 선택...', '설정 열기');
   }
 
   const choice = await vscode.window.showErrorMessage(failedResult.reason, ...buttons);
   if (!choice) return;
 
   if (choice === 'Python으로 실행') {
-    await runLustScriptFile(context, targetUri, 'python');
+    await runLustyxFile(context, targetUri, 'python');
     return;
   }
   if (choice === 'exe로 실행') {
-    await runLustScriptFile(context, targetUri, 'executable');
+    await runLustyxFile(context, targetUri, 'executable');
     return;
   }
-  if (choice === 'lustscript 패키지 선택...') {
+  if (choice === 'lustyx 패키지 선택...') {
     const picked = await vscode.window.showOpenDialog({
       canSelectMany: false,
       canSelectFolders: true,
       canSelectFiles: true,
-      openLabel: 'lustscript 패키지 루트 또는 __main__.py 선택',
+      openLabel: 'lustyx 패키지 루트 또는 __main__.py 선택',
       filters: { Python: ['py'] },
     });
     if (picked && picked[0]) {
-      const cfg = vscode.workspace.getConfiguration('lustscript');
+      const cfg = vscode.workspace.getConfiguration('lustyx');
       await cfg.update('runner.interpreterPath', picked[0].fsPath, vscode.ConfigurationTarget.Global);
-      await runLustScriptFile(context, targetUri, 'python');
+      await runLustyxFile(context, targetUri, 'python');
     }
     return;
   }
@@ -1509,26 +1509,26 @@ async function promptMissingRuntime(requestedMode, failedResult, context, target
         : undefined;
     const picked = await vscode.window.showOpenDialog({
       canSelectMany: false,
-      openLabel: 'lustscript 실행 파일 선택',
+      openLabel: 'lustyx 실행 파일 선택',
       filters,
     });
     if (picked && picked[0]) {
-      const cfg = vscode.workspace.getConfiguration('lustscript');
+      const cfg = vscode.workspace.getConfiguration('lustyx');
       await cfg.update('runner.executablePath', picked[0].fsPath, vscode.ConfigurationTarget.Global);
-      await runLustScriptFile(context, targetUri, 'executable');
+      await runLustyxFile(context, targetUri, 'executable');
     }
     return;
   }
   if (choice === '설정 열기') {
-    await vscode.commands.executeCommand('workbench.action.openSettings', 'lustscript.runner');
+    await vscode.commands.executeCommand('workbench.action.openSettings', 'lustyx.runner');
   }
 }
 
-async function runLustScriptFile(context, resourceUri, forcedMode) {
+async function runLustyxFile(context, resourceUri, forcedMode) {
   const targetUri = await resolveTargetFileUri(resourceUri);
   if (!targetUri) return;
 
-  const config = vscode.workspace.getConfiguration('lustscript');
+  const config = vscode.workspace.getConfiguration('lustyx');
   const mode = forcedMode || config.get('runner.mode', 'auto');
   const runnerOpts = getRunnerOptions(context.extensionPath, targetUri.fsPath);
   const resolved = resolveRuntime(mode, runnerOpts);
@@ -1559,13 +1559,13 @@ async function runLustScriptFile(context, resourceUri, forcedMode) {
   terminal.sendText(cmdLine, true);
 }
 
-async function checkLustScriptFile(context, resourceUri) {
+async function checkLustyxFile(context, resourceUri) {
   const targetUri = await resolveTargetFileUri(resourceUri);
   if (!targetUri) return;
 
   const filePath = targetUri.fsPath;
   const fileName = path.basename(filePath);
-  const config = vscode.workspace.getConfiguration('lustscript');
+  const config = vscode.workspace.getConfiguration('lustyx');
   const mode = config.get('runner.mode', 'auto');
   const runnerOpts = getRunnerOptions(context.extensionPath, filePath);
   const resolved = resolveRuntime(mode, runnerOpts);
@@ -1579,12 +1579,12 @@ async function checkLustScriptFile(context, resourceUri) {
       });
       const errs = info.diagnostics.filter((d) => d.severity === 'error');
       if (errs.length === 0) {
-        vscode.window.showInformationMessage(`LustScript 문법 검사 통과! (${fileName}, 내장 파서)`);
+        vscode.window.showInformationMessage(`Lustyx 문법 검사 통과! (${fileName}, 내장 파서)`);
       } else {
         const first = errs[0];
         const pos = info.lineIndex.positionAt(first.start);
         vscode.window.showErrorMessage(
-          `LustScript 문법 오류 ${errs.length}건 (${fileName}:${pos.line + 1}): ${first.message}`
+          `Lustyx 문법 오류 ${errs.length}건 (${fileName}:${pos.line + 1}): ${first.message}`
         );
       }
     } catch (err) {
@@ -1616,13 +1616,13 @@ async function checkLustScriptFile(context, resourceUri) {
     (err, _stdout, stderr) => {
       if (!err) {
         vscode.window.showInformationMessage(
-          `LustScript --check (${modeLabel}): 문법 검사 통과! (${fileName})`
+          `Lustyx --check (${modeLabel}): 문법 검사 통과! (${fileName})`
         );
         return;
       }
       const detail = (stderr || err.message || '').trim();
       const lineMatch = detail.match(/\[line\s+(\d+)\]/);
-      vscode.window.showErrorMessage(`LustScript --check (${modeLabel}) 실패: ${detail}`);
+      vscode.window.showErrorMessage(`Lustyx --check (${modeLabel}) 실패: ${detail}`);
 
       if (lineMatch) {
         const lineNum = Math.max(0, parseInt(lineMatch[1], 10) - 1);
@@ -1664,17 +1664,17 @@ function activate(context) {
     createDefinitionProvider(),
     createDocumentSymbolProvider(),
     createCodeActionProvider(),
-    vscode.commands.registerCommand('lustscript.runFile', (uri) =>
-      runLustScriptFile(context, uri, null)
+    vscode.commands.registerCommand('lustyx.runFile', (uri) =>
+      runLustyxFile(context, uri, null)
     ),
-    vscode.commands.registerCommand('lustscript.runFileExecutable', (uri) =>
-      runLustScriptFile(context, uri, 'executable')
+    vscode.commands.registerCommand('lustyx.runFileExecutable', (uri) =>
+      runLustyxFile(context, uri, 'executable')
     ),
-    vscode.commands.registerCommand('lustscript.runFilePython', (uri) =>
-      runLustScriptFile(context, uri, 'python')
+    vscode.commands.registerCommand('lustyx.runFilePython', (uri) =>
+      runLustyxFile(context, uri, 'python')
     ),
-    vscode.commands.registerCommand('lustscript.checkFile', (uri) =>
-      checkLustScriptFile(context, uri)
+    vscode.commands.registerCommand('lustyx.checkFile', (uri) =>
+      checkLustyxFile(context, uri)
     ),
     vscode.window.onDidCloseTerminal((closed) => {
       if (closed === lustTerminal) {
@@ -1695,8 +1695,8 @@ function activate(context) {
     }),
     vscode.workspace.onDidChangeConfiguration((ev) => {
       if (
-        ev.affectsConfiguration('lustscript.diagnostics.enable') ||
-        ev.affectsConfiguration('lustscript.diagnostics.checkUndefined')
+        ev.affectsConfiguration('lustyx.diagnostics.enable') ||
+        ev.affectsConfiguration('lustyx.diagnostics.checkUndefined')
       ) {
         for (const doc of vscode.workspace.textDocuments) {
           updateDiagnostics(doc, diagnosticCollection);
@@ -1705,7 +1705,7 @@ function activate(context) {
     })
   );
 
-  // Diagnose already-open LustScript files on activation
+  // Diagnose already-open Lustyx files on activation
   for (const doc of vscode.workspace.textDocuments) {
     updateDiagnostics(doc, diagnosticCollection);
   }

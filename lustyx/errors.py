@@ -20,7 +20,7 @@ class CallFrame:
 
 
 class LustError(Exception):
-    """LustScript 모든 예외의 최상위 클래스."""
+    """Lustyx 모든 예외의 최상위 클래스."""
 
     def __init__(
         self,

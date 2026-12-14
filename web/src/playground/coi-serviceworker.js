@@ -45,7 +45,7 @@ if (typeof window === 'undefined') {
     if (window.crossOriginIsolated) return;
     if (!window.isSecureContext || !('serviceWorker' in navigator)) return;
 
-    const reloadKey = 'lustscript-coi-reloaded';
+    const reloadKey = 'lustyx-coi-reloaded';
     navigator.serviceWorker
       .register('./coi-serviceworker.js', { scope: './' })
       .then((reg) => {

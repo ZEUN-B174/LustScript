@@ -60,7 +60,7 @@ class _TlsState(threading.local):
 
 
 class Interpreter:
-    """LustScript v1.0 AST 인터프리터."""
+    """Lustyx v1.0 AST 인터프리터."""
 
     MAX_THRUST_ITERATIONS = 100_000
     MAX_RANGE_SIZE = 100_000
@@ -889,8 +889,8 @@ class Interpreter:
         cand = Path(raw_path)
         if not cand.is_absolute():
             cand = base_dir / cand
-        if not cand.is_file() and cand.suffix != ".ah" and cand.name:
-            with_ext = cand.parent / (cand.name + ".ah")
+        if not cand.is_file() and cand.suffix != ".lx" and cand.name:
+            with_ext = cand.parent / (cand.name + ".lx")
             if with_ext.is_file():
                 cand = with_ext
         if not cand.exists() or not cand.is_file():

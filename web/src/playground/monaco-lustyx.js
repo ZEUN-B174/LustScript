@@ -1,9 +1,9 @@
-/* Monaco Editor + Velvet Manor Dark Theme + lustscript-vscode analyzer.js integration */
+/* Monaco Editor + Velvet Manor Dark Theme + lustyx-vscode analyzer.js integration */
 (function (global) {
   'use strict';
 
   const MONACO_CDN = 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs';
-  const LANG_ID = 'lustscript';
+  const LANG_ID = 'lustyx';
   const THEME_ID = 'velvet-manor-dark';
 
   function loadScript(src) {
@@ -101,15 +101,15 @@
     });
   }
 
-  function registerLustScriptLanguage(monaco) {
+  function registerLustyxLanguage(monaco) {
     if (monaco.languages.getLanguages().some((l) => l.id === LANG_ID)) {
       return;
     }
 
     monaco.languages.register({
       id: LANG_ID,
-      extensions: ['.ah'],
-      aliases: ['LustScript', 'lustscript', 'ah'],
+      extensions: ['.lx'],
+      aliases: ['Lustyx', 'lustyx', 'lx'],
     });
 
     monaco.languages.setLanguageConfiguration(LANG_ID, {
@@ -298,7 +298,7 @@
   function buildDocMarkdown(headerCode, detail, doc, example) {
     const parts = [];
     if (headerCode) {
-      parts.push('```lustscript\n' + headerCode + '\n```');
+      parts.push('```lustyx\n' + headerCode + '\n```');
     }
     if (detail) {
       parts.push('**' + detail + '**');
@@ -307,13 +307,13 @@
       parts.push(doc);
     }
     if (example) {
-      parts.push('---\n```lustscript\n' + example + '\n```');
+      parts.push('---\n```lustyx\n' + example + '\n```');
     }
     return parts.join('\n\n');
   }
 
   function registerLanguageIntelligence(monaco) {
-    const Lang = global.LustScriptLang;
+    const Lang = global.LustyxLang;
     if (!Lang) return;
 
     const analysisCache = new WeakMap();
@@ -861,7 +861,7 @@
             continue;
           }
           actions.push({
-            title: `LustScript Quick Fix: ${qf.title}`,
+            title: `Lustyx Quick Fix: ${qf.title}`,
             kind: 'quickfix',
             isPreferred: true,
             edit: {
@@ -892,7 +892,7 @@
     try {
       const monaco = await loadMonaco();
       registerVelvetTheme(monaco);
-      registerLustScriptLanguage(monaco);
+      registerLustyxLanguage(monaco);
       registerLanguageIntelligence(monaco);
 
       function responsiveOptions(isCompact) {
@@ -968,8 +968,8 @@
 
       function refreshDiagnostics() {
         const model = editor.getModel();
-        if (!model || !global.LustScriptLang) return;
-        const info = global.LustScriptLang.analyzeDocument(model.getValue());
+        if (!model || !global.LustyxLang) return;
+        const info = global.LustyxLang.analyzeDocument(model.getValue());
         const markers = info.diagnostics.map((d) => {
           const r = toMonacoRange(monaco, info.lineIndex, d.start, d.end);
           return {
@@ -980,7 +980,7 @@
                 ? monaco.MarkerSeverity.Warning
                 : monaco.MarkerSeverity.Info,
             message: d.message,
-            source: 'LustScript',
+            source: 'Lustyx',
             code: d.code,
             startLineNumber: r.startLineNumber,
             startColumn: r.startColumn,
@@ -988,7 +988,7 @@
             endColumn: r.endColumn,
           };
         });
-        monaco.editor.setModelMarkers(model, 'lustscript', markers);
+        monaco.editor.setModelMarkers(model, 'lustyx', markers);
         onDiagnostics(markers);
       }
 

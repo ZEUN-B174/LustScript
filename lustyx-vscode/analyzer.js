@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * LustScript (.ah) v1.0.0 Static Analyzer, Type Inferencer & Quick Fix Provider
+ * Lustyx (.lx) v1.0.0 Static Analyzer, Type Inferencer & Quick Fix Provider
  */
 
 const {
@@ -15,7 +15,7 @@ const {
   FORBIDDEN_METHODS,
   FORBIDDEN_BUILTINS,
 } = require('./languageData');
-const { parseLustScript } = require('./parser');
+const { parseLustyx } = require('./parser');
 
 const RESERVED_GLOBAL_NAMES = new Set([
   ...Object.keys(FITS_TYPES),
@@ -108,7 +108,7 @@ function defaultModuleAlias(modulePath) {
   if (!modulePath || typeof modulePath !== 'string') return 'mod';
   const cleaned = modulePath.replace(/\\/g, '/').replace(/\/+$/, '');
   const last = cleaned.split('/').pop() || 'mod';
-  return last.endsWith('.ah') ? last.slice(0, -3) : last;
+  return last.endsWith('.lx') ? last.slice(0, -3) : last;
 }
 
 function maskCode(text) {
@@ -442,7 +442,7 @@ function analyzeDocument(text, options = {}) {
   const checkUndefined = options.checkUndefined !== false;
   const lineIndex = new LineIndex(text);
   const { masked, stringRanges, commentRanges } = maskCode(text);
-  const parsed = parseLustScript(text);
+  const parsed = parseLustyx(text);
   const diagnostics = [...parsed.diagnostics];
   const ast = parsed.ast;
 

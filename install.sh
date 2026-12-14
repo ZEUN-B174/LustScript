@@ -1,20 +1,20 @@
 #!/bin/sh
-# Global installer and uninstaller for LustScript (.ah) on macOS and Linux.
+# Global installer and uninstaller for Lustyx (.lx) on macOS and Linux.
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/LustScript/main/install.sh | LUSTSCRIPT_VERSION=v1.0.0 sh
-#   sh install.sh --from-local ./dist/lustscript
+#   curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/Lustyx/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/Lustyx/main/install.sh | LUSTYX_VERSION=v1.0.0 sh
+#   sh install.sh --from-local ./dist/lustyx
 #   sh install.sh --uninstall
 
 set -eu
 
-REPO="${LUSTSCRIPT_REPO:-ZEUN-B174/LustScript}"
-VERSION="${LUSTSCRIPT_VERSION:-latest}"
-INSTALL_DIR="${LUSTSCRIPT_INSTALL_DIR:-$HOME/.local/bin}"
-FROM_LOCAL="${LUSTSCRIPT_FROM_LOCAL:-}"
-NO_PATH="${LUSTSCRIPT_NO_PATH:-0}"
-UNINSTALL="${LUSTSCRIPT_UNINSTALL:-0}"
+REPO="${LUSTYX_REPO:-ZEUN-B174/Lustyx}"
+VERSION="${LUSTYX_VERSION:-latest}"
+INSTALL_DIR="${LUSTYX_INSTALL_DIR:-$HOME/.local/bin}"
+FROM_LOCAL="${LUSTYX_FROM_LOCAL:-}"
+NO_PATH="${LUSTYX_NO_PATH:-0}"
+UNINSTALL="${LUSTYX_UNINSTALL:-0}"
 
 print_usage() {
     cat <<'EOF'
@@ -24,9 +24,9 @@ Options:
   --version <tag>       Release tag to install (default: latest)
   --dir <path>          Install directory (default: $HOME/.local/bin)
   --from-local <path>   Install from a locally built binary
-  --repo <owner/name>   GitHub repository (default: ZEUN-B174/LustScript)
+  --repo <owner/name>   GitHub repository (default: ZEUN-B174/Lustyx)
   --no-path             Do not modify shell profile PATH configuration
-  --uninstall           Remove lustscript and ah from install directory
+  --uninstall           Remove lustyx and lx from install directory
   -h, --help            Show this help message
 EOF
 }
@@ -34,22 +34,22 @@ EOF
 while [ $# -gt 0 ]; do
     case "$1" in
         --version)
-            [ $# -ge 2 ] || { echo "[LustScript] Missing value for --version" >&2; exit 1; }
+            [ $# -ge 2 ] || { echo "[Lustyx] Missing value for --version" >&2; exit 1; }
             VERSION="$2"
             shift 2
             ;;
         --dir)
-            [ $# -ge 2 ] || { echo "[LustScript] Missing value for --dir" >&2; exit 1; }
+            [ $# -ge 2 ] || { echo "[Lustyx] Missing value for --dir" >&2; exit 1; }
             INSTALL_DIR="$2"
             shift 2
             ;;
         --from-local)
-            [ $# -ge 2 ] || { echo "[LustScript] Missing value for --from-local" >&2; exit 1; }
+            [ $# -ge 2 ] || { echo "[Lustyx] Missing value for --from-local" >&2; exit 1; }
             FROM_LOCAL="$2"
             shift 2
             ;;
         --repo)
-            [ $# -ge 2 ] || { echo "[LustScript] Missing value for --repo" >&2; exit 1; }
+            [ $# -ge 2 ] || { echo "[Lustyx] Missing value for --repo" >&2; exit 1; }
             REPO="$2"
             shift 2
             ;;
@@ -66,7 +66,7 @@ while [ $# -gt 0 ]; do
             exit 0
             ;;
         *)
-            echo "[LustScript] Unknown option: $1" >&2
+            echo "[Lustyx] Unknown option: $1" >&2
             print_usage >&2
             exit 1
             ;;
@@ -74,28 +74,28 @@ while [ $# -gt 0 ]; do
 done
 
 if [ "$UNINSTALL" = "1" ] || [ "$UNINSTALL" = "true" ] || [ "$UNINSTALL" = "yes" ]; then
-    for bin_name in ah lustscript; do
+    for bin_name in lx lustyx; do
         target="$INSTALL_DIR/$bin_name"
         if [ -e "$target" ] || [ -L "$target" ]; then
             rm -f "$target"
-            echo "[LustScript] Removed: $target"
+            echo "[Lustyx] Removed: $target"
         fi
     done
 
     if [ "$(uname -s)" = "Darwin" ]; then
-        CACHE_PARENT="$HOME/Library/Caches/LustScript"
+        CACHE_PARENT="$HOME/Library/Caches/Lustyx"
     else
-        CACHE_PARENT="${XDG_CACHE_HOME:-$HOME/.cache}/LustScript"
+        CACHE_PARENT="${XDG_CACHE_HOME:-$HOME/.cache}/Lustyx"
     fi
     CACHE_DIR="$CACHE_PARENT/cache"
     if [ -d "$CACHE_DIR" ]; then
         rm -rf "$CACHE_DIR"
-        echo "[LustScript] Removed cache: $CACHE_DIR"
+        echo "[Lustyx] Removed cache: $CACHE_DIR"
         rmdir "$CACHE_PARENT" 2>/dev/null || true
     fi
 
-    echo "[LustScript] Uninstall complete."
-    echo "  (If a '# LustScript' PATH line was added to your shell profile, you may remove it manually.)"
+    echo "[Lustyx] Uninstall complete."
+    echo "  (If a '# Lustyx' PATH line was added to your shell profile, you may remove it manually.)"
     exit 0
 fi
 
@@ -111,8 +111,8 @@ detect_asset() {
             os_part="macos"
             ;;
         *)
-            echo "[LustScript] Unsupported OS: $os_name" >&2
-            echo "  You can still run LustScript directly with: python3 -m lustscript" >&2
+            echo "[Lustyx] Unsupported OS: $os_name" >&2
+            echo "  You can still run Lustyx directly with: python3 -m lustyx" >&2
             exit 1
             ;;
     esac
@@ -125,13 +125,13 @@ detect_asset() {
             arch_part="arm64"
             ;;
         *)
-            echo "[LustScript] Unsupported CPU architecture: $arch_name" >&2
-            echo "  You can still run LustScript directly with: python3 -m lustscript" >&2
+            echo "[Lustyx] Unsupported CPU architecture: $arch_name" >&2
+            echo "  You can still run Lustyx directly with: python3 -m lustyx" >&2
             exit 1
             ;;
     esac
 
-    printf 'lustscript-%s-%s' "$os_part" "$arch_part"
+    printf 'lustyx-%s-%s' "$os_part" "$arch_part"
 }
 
 download_file() {
@@ -142,7 +142,7 @@ download_file() {
     elif command -v wget >/dev/null 2>&1; then
         wget -qO "$dest" "$url"
     else
-        echo "[LustScript] Neither curl nor wget is installed." >&2
+        echo "[Lustyx] Neither curl nor wget is installed." >&2
         exit 1
     fi
 }
@@ -154,25 +154,25 @@ compute_sha256() {
     elif command -v shasum >/dev/null 2>&1; then
         shasum -a 256 "$file_path" | awk '{print $1}'
     else
-        echo "[LustScript] Neither sha256sum nor shasum is available to verify checksum." >&2
+        echo "[Lustyx] Neither sha256sum nor shasum is available to verify checksum." >&2
         exit 1
     fi
 }
 
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/lustscript-install.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/lustyx-install.XXXXXX")"
 cleanup() {
     rm -rf "$TMP_DIR"
 }
 trap cleanup EXIT INT TERM
 
-STAGED_BIN="$TMP_DIR/lustscript"
+STAGED_BIN="$TMP_DIR/lustyx"
 
 if [ -n "$FROM_LOCAL" ]; then
     if [ ! -f "$FROM_LOCAL" ]; then
-        echo "[LustScript] Local binary not found: $FROM_LOCAL" >&2
+        echo "[Lustyx] Local binary not found: $FROM_LOCAL" >&2
         exit 1
     fi
-    echo "[LustScript] Installing from local binary: $FROM_LOCAL"
+    echo "[Lustyx] Installing from local binary: $FROM_LOCAL"
     cp "$FROM_LOCAL" "$STAGED_BIN"
 else
     ASSET_NAME="$(detect_asset)"
@@ -182,30 +182,30 @@ else
         BASE_URL="https://github.com/$REPO/releases/download/$VERSION"
     fi
 
-    echo "[LustScript] Downloading $ASSET_NAME ($VERSION)..."
+    echo "[Lustyx] Downloading $ASSET_NAME ($VERSION)..."
     download_file "$BASE_URL/$ASSET_NAME" "$STAGED_BIN"
 
-    echo "[LustScript] Verifying SHA-256 checksum..."
+    echo "[Lustyx] Verifying SHA-256 checksum..."
     SUMS_FILE="$TMP_DIR/SHA256SUMS.txt"
     download_file "$BASE_URL/SHA256SUMS.txt" "$SUMS_FILE"
 
     EXPECTED_HASH="$(awk -v name="$ASSET_NAME" '$2 == name || $2 == "*" name { print tolower($1); exit }' "$SUMS_FILE")"
     if [ -z "$EXPECTED_HASH" ]; then
-        echo "[LustScript] Checksum entry for '$ASSET_NAME' not found in SHA256SUMS.txt." >&2
+        echo "[Lustyx] Checksum entry for '$ASSET_NAME' not found in SHA256SUMS.txt." >&2
         exit 1
     fi
 
     ACTUAL_HASH="$(compute_sha256 "$STAGED_BIN" | tr '[:upper:]' '[:lower:]')"
     if [ "$ACTUAL_HASH" != "$EXPECTED_HASH" ]; then
-        echo "[LustScript] SHA-256 mismatch for $ASSET_NAME (expected $EXPECTED_HASH, got $ACTUAL_HASH)." >&2
+        echo "[Lustyx] SHA-256 mismatch for $ASSET_NAME (expected $EXPECTED_HASH, got $ACTUAL_HASH)." >&2
         exit 1
     fi
-    echo "[LustScript] Checksum verified."
+    echo "[Lustyx] Checksum verified."
 fi
 
 mkdir -p "$INSTALL_DIR"
-DEST_BIN="$INSTALL_DIR/lustscript"
-DEST_ALIAS="$INSTALL_DIR/ah"
+DEST_BIN="$INSTALL_DIR/lustyx"
+DEST_ALIAS="$INSTALL_DIR/lx"
 
 chmod 755 "$STAGED_BIN"
 mv -f "$STAGED_BIN" "$DEST_BIN"
@@ -233,7 +233,7 @@ if [ "$PATH_CONFIGURED" -eq 0 ] && [ "$NO_PATH" != "1" ] && [ "$NO_PATH" != "tru
     case "$SHELL_NAME" in
         zsh)
             PROFILE_FILE="$HOME/.zshrc"
-            EXPORT_LINE="export PATH=\"$SAFE_INSTALL_DIR:\$PATH\" # LustScript"
+            EXPORT_LINE="export PATH=\"$SAFE_INSTALL_DIR:\$PATH\" # Lustyx"
             ;;
         bash)
             if [ "$(uname -s)" = "Darwin" ] && [ ! -f "$HOME/.bashrc" ]; then
@@ -241,16 +241,16 @@ if [ "$PATH_CONFIGURED" -eq 0 ] && [ "$NO_PATH" != "1" ] && [ "$NO_PATH" != "tru
             else
                 PROFILE_FILE="$HOME/.bashrc"
             fi
-            EXPORT_LINE="export PATH=\"$SAFE_INSTALL_DIR:\$PATH\" # LustScript"
+            EXPORT_LINE="export PATH=\"$SAFE_INSTALL_DIR:\$PATH\" # Lustyx"
             ;;
         fish)
             PROFILE_FILE="$HOME/.config/fish/config.fish"
             mkdir -p "$(dirname "$PROFILE_FILE")"
-            EXPORT_LINE="fish_add_path \"$SAFE_INSTALL_DIR\" # LustScript"
+            EXPORT_LINE="fish_add_path \"$SAFE_INSTALL_DIR\" # Lustyx"
             ;;
         *)
             PROFILE_FILE="$HOME/.profile"
-            EXPORT_LINE="export PATH=\"$SAFE_INSTALL_DIR:\$PATH\" # LustScript"
+            EXPORT_LINE="export PATH=\"$SAFE_INSTALL_DIR:\$PATH\" # Lustyx"
             ;;
     esac
 
@@ -261,7 +261,7 @@ if [ "$PATH_CONFIGURED" -eq 0 ] && [ "$NO_PATH" != "1" ] && [ "$NO_PATH" != "tru
 fi
 
 echo ""
-echo "[LustScript] Installation complete!"
+echo "[Lustyx] Installation complete!"
 echo "  Binary : $DEST_BIN"
 echo "  Alias  : $DEST_ALIAS"
 if [ -n "$PROFILE_UPDATED" ]; then
@@ -272,7 +272,7 @@ if [ -n "$PROFILE_UPDATED" ]; then
 fi
 echo ""
 echo "Try running:"
-echo "  lustscript --version"
-echo "  lustscript --help"
-echo "  ah"
-echo "  ah hello.ah"
+echo "  lustyx --version"
+echo "  lustyx --help"
+echo "  lx"
+echo "  lx hello.lx"

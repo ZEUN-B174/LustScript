@@ -1,4 +1,4 @@
-name: Deploy LustScript Docs & Web Playground to GitHub Pages
+name: Deploy Lustyx Docs & Web Playground to GitHub Pages
 
 on:
   push:
@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Run LustScript regression tests
+      - name: Run Lustyx regression tests
         run: python -m unittest discover -s tests -v
 
       - name: Build static docs & web playground

@@ -65,7 +65,7 @@ function findOnPath(candidates, envPath, platform = process.platform) {
 }
 
 /**
- * Resolves the standalone `lustscript` / `ah` executable.
+ * Resolves the standalone `lustyx` / `lx` executable.
  */
 function resolveExecutableRuntime(options = {}) {
   const platform = options.platform || process.platform;
@@ -113,10 +113,10 @@ function resolveExecutableRuntime(options = {}) {
     };
   }
 
-  const binNames = platform === 'win32' ? ['lustscript.exe', 'ah.exe'] : ['lustscript', 'ah'];
+  const binNames = platform === 'win32' ? ['lustyx.exe', 'lx.exe'] : ['lustyx', 'lx'];
 
   // 1. PATH lookup (matches what the user runs directly in terminal)
-  const onPath = findOnPath(['lustscript', 'ah'], env.PATH || env.Path, platform);
+  const onPath = findOnPath(['lustyx', 'lx'], env.PATH || env.Path, platform);
   if (onPath) {
     return {
       ok: true,
@@ -131,7 +131,7 @@ function resolveExecutableRuntime(options = {}) {
   const defaultDirs = [];
   if (platform === 'win32') {
     const localAppData = env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
-    defaultDirs.push(path.join(localAppData, 'LustScript', 'bin'));
+    defaultDirs.push(path.join(localAppData, 'Lustyx', 'bin'));
   } else {
     defaultDirs.push(path.join(os.homedir(), '.local', 'bin'), '/usr/local/bin', '/opt/homebrew/bin');
   }
@@ -171,20 +171,20 @@ function resolveExecutableRuntime(options = {}) {
     mode: 'executable',
     missing: 'executable',
     reason:
-      "설치된 'lustscript' / 'ah' 실행 파일을 찾지 못했습니다. install.ps1(또는 install.sh)로 설치하거나 설정 'lustscript.runner.executablePath'를 지정하세요.",
+      "설치된 'lustyx' / 'lx' 실행 파일을 찾지 못했습니다. install.ps1(또는 install.sh)로 설치하거나 설정 'lustyx.runner.executablePath'를 지정하세요.",
   };
 }
 
 function isPackageRoot(dirPath) {
   if (!dirPath) return false;
   return (
-    isFile(path.join(dirPath, 'lustscript', '__main__.py')) &&
-    isFile(path.join(dirPath, 'lustscript', '__init__.py'))
+    isFile(path.join(dirPath, 'lustyx', '__main__.py')) &&
+    isFile(path.join(dirPath, 'lustyx', '__init__.py'))
   );
 }
 
 /**
- * Searches for the `lustscript` package root (or a custom .py entrypoint)
+ * Searches for the `lustyx` package root (or a custom .py entrypoint)
  * near the target file, in workspaces, or beside the extension.
  */
 function findInterpreterScript(options = {}) {
@@ -199,12 +199,12 @@ function findInterpreterScript(options = {}) {
     if (isPackageRoot(abs)) {
       return { path: abs, kind: 'package', source: 'setting' };
     }
-    if (path.basename(abs) === 'lustscript' && isFile(path.join(abs, '__main__.py'))) {
+    if (path.basename(abs) === 'lustyx' && isFile(path.join(abs, '__main__.py'))) {
       return { path: path.dirname(abs), kind: 'package', source: 'setting' };
     }
     if (
       path.basename(abs) === '__main__.py' &&
-      path.basename(path.dirname(abs)) === 'lustscript' &&
+      path.basename(path.dirname(abs)) === 'lustyx' &&
       isFile(abs)
     ) {
       return { path: path.dirname(path.dirname(abs)), kind: 'package', source: 'setting' };
@@ -215,7 +215,7 @@ function findInterpreterScript(options = {}) {
     return { path: null, configuredPath: abs, source: 'setting-missing' };
   }
 
-  // 1. Walk up from target .ah file directory (max 6 levels)
+  // 1. Walk up from target .lx file directory (max 6 levels)
   if (options.targetFile) {
     let dir = path.dirname(path.resolve(options.targetFile));
     for (let i = 0; i < 6; i++) {
@@ -247,7 +247,7 @@ function findInterpreterScript(options = {}) {
 }
 
 /**
- * Resolves the Python executable + `lustscript` package (`-m lustscript`) runtime.
+ * Resolves the Python executable + `lustyx` package (`-m lustyx`) runtime.
  */
 function resolvePythonRuntime(options = {}) {
   const platform = options.platform || process.platform;
@@ -258,8 +258,8 @@ function resolvePythonRuntime(options = {}) {
   if (!scriptInfo.path) {
     const msg =
       scriptInfo.source === 'setting-missing'
-        ? `설정한 lustscript 패키지/인터프리터 경로를 찾을 수 없습니다: ${scriptInfo.configuredPath}`
-        : "lustscript 패키지(lustscript/__main__.py)를 찾지 못했습니다. 설정 'lustscript.runner.interpreterPath'에서 경로를 지정하세요.";
+        ? `설정한 lustyx 패키지/인터프리터 경로를 찾을 수 없습니다: ${scriptInfo.configuredPath}`
+        : "lustyx 패키지(lustyx/__main__.py)를 찾지 못했습니다. 설정 'lustyx.runner.interpreterPath'에서 경로를 지정하세요.";
     return {
       ok: false,
       mode: 'python',
@@ -311,7 +311,7 @@ function resolvePythonRuntime(options = {}) {
         mode: 'python',
         missing: 'python',
         reason:
-          "시스템에서 Python 실행 파일(python / python3)을 찾지 못했습니다. Python을 설치하거나 설정 'lustscript.runner.pythonPath'를 지정하세요.",
+          "시스템에서 Python 실행 파일(python / python3)을 찾지 못했습니다. Python을 설치하거나 설정 'lustyx.runner.pythonPath'를 지정하세요.",
       };
     }
   }
@@ -324,9 +324,9 @@ function resolvePythonRuntime(options = {}) {
       ok: true,
       mode: 'python',
       executable: pyBin,
-      argsPrefix: [...pyExtra, '-m', 'lustscript'],
+      argsPrefix: [...pyExtra, '-m', 'lustyx'],
       packageRoot: scriptInfo.path,
-      scriptPath: path.join(scriptInfo.path, 'lustscript', '__main__.py'),
+      scriptPath: path.join(scriptInfo.path, 'lustyx', '__main__.py'),
       source: scriptInfo.source,
     };
   }
@@ -365,14 +365,14 @@ function resolveRuntime(requestedMode, options = {}) {
     return py.ok ? py : exe;
   }
 
-  // 2. If a local lustscript package sits in the workspace or file ancestor, prefer Python (repo workflow)
+  // 2. If a local lustyx package sits in the workspace or file ancestor, prefer Python (repo workflow)
   const scriptInfo = findInterpreterScript(options);
   if (scriptInfo.path && (scriptInfo.source === 'ancestor' || scriptInfo.source === 'workspace')) {
     const py = resolvePythonRuntime(options);
     if (py.ok) return py;
   }
 
-  // 3. Otherwise prefer installed standalone executable (`lustscript` / `ah`), falling back to Python
+  // 3. Otherwise prefer installed standalone executable (`lustyx` / `lx`), falling back to Python
   const exe = resolveExecutableRuntime(options);
   if (exe.ok) return exe;
 
@@ -384,12 +384,12 @@ function resolveRuntime(requestedMode, options = {}) {
     mode: 'auto',
     missing: 'both',
     reason:
-      "LustScript 실행기(lustscript/ah 실행 파일 또는 Python + lustscript 패키지)를 찾지 못했습니다. 설정에서 경로를 지정하거나 실행 파일을 설치하세요.",
+      "Lustyx 실행기(lustyx/lx 실행 파일 또는 Python + lustyx 패키지)를 찾지 못했습니다. 설정에서 경로를 지정하거나 실행 파일을 설치하세요.",
   };
 }
 
 /**
- * Builds the exact argv array `[executable, ...args]` for running or checking a `.ah` file.
+ * Builds the exact argv array `[executable, ...args]` for running or checking a `.lx` file.
  */
 function buildRunCommandParts(resolved, filePath, runOptions = {}) {
   const parts = [resolved.executable, ...(resolved.argsPrefix || [])];

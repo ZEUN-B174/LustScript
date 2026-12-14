@@ -7,7 +7,7 @@ const path = require('path');
 const vm = require('vm');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
-const VSCODE_DIR = path.join(REPO_ROOT, 'lustscript-vscode');
+const VSCODE_DIR = path.join(REPO_ROOT, 'lustyx-vscode');
 const lang = require(path.join(VSCODE_DIR, 'languageData.js'));
 const parser = require(path.join(VSCODE_DIR, 'parser.js'));
 const analyzer = require(path.join(VSCODE_DIR, 'analyzer.js'));
@@ -102,7 +102,7 @@ assert.deepStrictEqual(
 // 3b. Symbol offset metadata & FromInvite / master / obey regression checks
 {
   const metaDoc = [
-    'from "./mod.ah" invite helper',
+    'from "./mod.lx" invite helper',
     'contract Pingable { exposed position ping(a) }',
     'dom role Base {',
     '    exposed touch hp = 10',
@@ -168,7 +168,7 @@ assert.deepStrictEqual(
   assert.ok(!masterMembers.methods.some((m) => m.name === 'secret'), 'master mode must exclude parent locked method');
   assert.ok(!masterMembers.methods.some((m) => m.name === 'util'), 'master mode must exclude parent freeuse method');
 
-  const fromImp = mInfo.imports.find((im) => im.modulePath === './mod.ah');
+  const fromImp = mInfo.imports.find((im) => im.modulePath === './mod.lx');
   assert.ok(fromImp && fromImp.alias === null, 'from ... invite should record path import with alias: null');
   assert.strictEqual(typeof fromImp.pathStart, 'number');
   assert.strictEqual(typeof fromImp.pathEnd, 'number');
@@ -209,14 +209,14 @@ assert.deepStrictEqual(
   assert.strictEqual(lockInfo.contractsByName.get('PubContract').isLocked, false);
 }
 
-// 4. Parser 1:1 validation on all repo .ah files (0 parser syntax errors)
-for (const ahFile of ['hello.ah', 'hello_world.ah', 'demo.ah', 'velvet_trial.ah']) {
-  const src = fs.readFileSync(path.join(REPO_ROOT, ahFile), 'utf8');
-  const parsed = parser.parseLustScript(src);
+// 4. Parser 1:1 validation on all repo .lx files (0 parser syntax errors)
+for (const lxFile of ['hello.lx', 'hello_world.lx', 'demo.lx', 'velvet_trial.lx']) {
+  const src = fs.readFileSync(path.join(REPO_ROOT, lxFile), 'utf8');
+  const parsed = parser.parseLustyx(src);
   assert.strictEqual(
     parsed.diagnostics.length,
     0,
-    `${ahFile} should parse with 0 syntax diagnostics, got: ${JSON.stringify(parsed.diagnostics)}`
+    `${lxFile} should parse with 0 syntax diagnostics, got: ${JSON.stringify(parsed.diagnostics)}`
   );
 }
 
@@ -275,11 +275,11 @@ for (const ahFile of ['hello.ah', 'hello_world.ah', 'demo.ah', 'velvet_trial.ah'
 {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lust-runner-'));
   try {
-    const pkgDir = path.join(tmpDir, 'lustscript');
+    const pkgDir = path.join(tmpDir, 'lustyx');
     fs.mkdirSync(pkgDir);
     fs.writeFileSync(path.join(pkgDir, '__init__.py'), '__version__ = "1.0.0"\n', 'utf8');
-    fs.writeFileSync(path.join(pkgDir, '__main__.py'), 'from lustscript.cli import main\n', 'utf8');
-    const scriptFile = path.join(tmpDir, 'test.ah');
+    fs.writeFileSync(path.join(pkgDir, '__main__.py'), 'from lustyx.cli import main\n', 'utf8');
+    const scriptFile = path.join(tmpDir, 'test.lx');
     fs.writeFileSync(scriptFile, 'moan(1)\n', 'utf8');
 
     const pyName = process.platform === 'win32' ? 'python.exe' : 'python3';
@@ -292,11 +292,11 @@ for (const ahFile of ['hello.ah', 'hello_world.ah', 'demo.ah', 'velvet_trial.ah'
       pythonPath: fakePy,
     });
     assert.strictEqual(resolved.ok, true);
-    assert.deepStrictEqual(resolved.argsPrefix, ['-m', 'lustscript']);
+    assert.deepStrictEqual(resolved.argsPrefix, ['-m', 'lustyx']);
     assert.strictEqual(resolved.packageRoot, tmpDir);
 
     const parts = runner.buildRunCommandParts(resolved, scriptFile, { quiet: true });
-    assert.deepStrictEqual(parts, [fakePy, '-m', 'lustscript', '-q', scriptFile]);
+    assert.deepStrictEqual(parts, [fakePy, '-m', 'lustyx', '-q', scriptFile]);
 
     const psCmd = runner.formatTerminalCommand(parts, 'powershell', { pythonPath: resolved.packageRoot });
     assert.ok(psCmd.includes('$env:PYTHONPATH'), 'PowerShell command must set PYTHONPATH');
@@ -316,11 +316,11 @@ for (const ahFile of ['hello.ah', 'hello_world.ah', 'demo.ah', 'velvet_trial.ah'
 // 6b. Parser error recovery (no infinite loop) & raw string backslash diag deduplication & analyzer precision fixes
 {
   for (const broken of ['}', 'touch x = 1; )', 'foreplay { tease hard { moan(1) } ) }']) {
-    const parsed = parser.parseLustScript(broken);
+    const parsed = parser.parseLustyx(broken);
     assert.ok(parsed.diagnostics.length > 0, `Broken code should report diagnostics cleanly: ${broken}`);
   }
 
-  const rawEnd = parser.parseLustScript('touch s = r"abc\\');
+  const rawEnd = parser.parseLustyx('touch s = r"abc\\');
   assert.strictEqual(rawEnd.diagnostics.length, 1, 'Unterminated raw string ending in backslash must emit 1 diag');
 
   const invConst = analyzer.analyzeDocument('invite "std/pleasure" as p\np = 1\n');
@@ -371,15 +371,15 @@ for (const ahFile of ['hello.ah', 'hello_world.ah', 'demo.ah', 'velvet_trial.ah'
   );
 }
 
-// 7. Browser bundle (web/dist/playground/vendor/lustscript-lang.js) load check if built
-const bundlePath = path.join(REPO_ROOT, 'web', 'dist', 'playground', 'vendor', 'lustscript-lang.js');
+// 7. Browser bundle (web/dist/playground/vendor/lustyx-lang.js) load check if built
+const bundlePath = path.join(REPO_ROOT, 'web', 'dist', 'playground', 'vendor', 'lustyx-lang.js');
 if (fs.existsSync(bundlePath)) {
   const bundleSrc = fs.readFileSync(bundlePath, 'utf8');
   const sandbox = { window: {} };
   vm.runInNewContext(bundleSrc, sandbox);
-  assert.ok(sandbox.window.LustScriptLang, 'Browser bundle must attach window.LustScriptLang');
-  assert.strictEqual(Object.keys(sandbox.window.LustScriptLang.KEYWORDS).length, 48);
-  const bRes = sandbox.window.LustScriptLang.analyzeDocument('foreplay { moan(1) } aftercare');
+  assert.ok(sandbox.window.LustyxLang, 'Browser bundle must attach window.LustyxLang');
+  assert.strictEqual(Object.keys(sandbox.window.LustyxLang.KEYWORDS).length, 48);
+  const bRes = sandbox.window.LustyxLang.analyzeDocument('foreplay { moan(1) } aftercare');
   assert.strictEqual(bRes.diagnostics.length, 0);
 }
 

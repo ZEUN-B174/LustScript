@@ -1,8 +1,8 @@
-/* LustScript Web Worker — Runs Pyodide + lustscript package + web_runner.py */
+/* Lustyx Web Worker — Runs Pyodide + lustyx package + web_runner.py */
 'use strict';
 
 const PYODIDE_BASE = 'https://cdn.jsdelivr.net/pyodide/v0.27.5/full/';
-const LUSTSCRIPT_FILES = [
+const LUSTYX_FILES = [
   '__init__.py',
   '__main__.py',
   'ast_nodes.py',
@@ -107,7 +107,7 @@ async function initEngine(sharedBuffer) {
   importScripts(PYODIDE_BASE + 'pyodide.js');
   pyodide = await loadPyodide({ indexURL: PYODIDE_BASE });
 
-  let manifest = { version: '1.0.0', files: LUSTSCRIPT_FILES };
+  let manifest = { version: '1.0.0', files: LUSTYX_FILES };
   try {
     const manifestResp = await fetch('./runtime/manifest.json', { cache: 'no-cache' });
     if (manifestResp.ok) {
@@ -123,22 +123,22 @@ async function initEngine(sharedBuffer) {
     // Fallback to embedded file list if manifest.json is unavailable
   }
 
-  postStatus('loading', `LustScript v${manifest.version} 인터프리터 패키지를 마운트하는 중...`);
+  postStatus('loading', `Lustyx v${manifest.version} 인터프리터 패키지를 마운트하는 중...`);
   const [pkgSources, runnerSrc] = await Promise.all([
     Promise.all(
       manifest.files.map((name) =>
-        fetchRuntimeText(`./runtime/lustscript/${name}`, `lustscript/${name}`)
+        fetchRuntimeText(`./runtime/lustyx/${name}`, `lustyx/${name}`)
       )
     ),
     fetchRuntimeText('./runtime/web_runner.py', 'web_runner.py'),
   ]);
 
-  pyodide.FS.mkdirTree('/lustscript_sys/lustscript');
+  pyodide.FS.mkdirTree('/lustyx_sys/lustyx');
   pyodide.FS.mkdirTree('/workspace');
   manifest.files.forEach((name, idx) => {
-    pyodide.FS.writeFile(`/lustscript_sys/lustscript/${name}`, pkgSources[idx], { encoding: 'utf8' });
+    pyodide.FS.writeFile(`/lustyx_sys/lustyx/${name}`, pkgSources[idx], { encoding: 'utf8' });
   });
-  pyodide.FS.writeFile('/lustscript_sys/web_runner.py', runnerSrc, { encoding: 'utf8' });
+  pyodide.FS.writeFile('/lustyx_sys/web_runner.py', runnerSrc, { encoding: 'utf8' });
 
   pyodide.globals.set('_js_emit', emitBridge);
   pyodide.globals.set('_js_swallow', swallowBridge);
@@ -146,9 +146,9 @@ async function initEngine(sharedBuffer) {
 
   await pyodide.runPythonAsync(`
 import sys
-if "/lustscript_sys" not in sys.path:
-    sys.path.insert(0, "/lustscript_sys")
-import lustscript
+if "/lustyx_sys" not in sys.path:
+    sys.path.insert(0, "/lustyx_sys")
+import lustyx
 import web_runner
 _runtime = web_runner.WebRuntime(
     workspace_root="/workspace",
@@ -164,7 +164,7 @@ _runtime = web_runner.WebRuntime(
     type: 'ready',
     sabEnabled: Boolean(ctrl),
     pythonVersion: pyodide.runPython('import sys; sys.version.split()[0]'),
-    lustscriptVersion: pyodide.runPython('import lustscript; lustscript.__version__'),
+    lustyxVersion: pyodide.runPython('import lustyx; lustyx.__version__'),
   });
 }
 
@@ -187,7 +187,7 @@ self.onmessage = async (event) => {
     if (msg.type === 'run') {
       preloadedStdin = Array.isArray(msg.stdinLines) ? [...msg.stdinLines] : [];
       const filesJson = JSON.stringify(msg.files || {});
-      const entryFile = msg.entryFile || 'main.ah';
+      const entryFile = msg.entryFile || 'main.lx';
       const debug = msg.debug !== false;
       const resultJson = runtime.run_workspace(filesJson, entryFile, debug);
       self.postMessage({ type: 'run_done', result: JSON.parse(resultJson) });

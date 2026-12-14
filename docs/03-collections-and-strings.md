@@ -1,6 +1,6 @@
 # 03. 컬렉션 · 문자열 메서드 & `collar` 잠금
 
-LustScript는 **완전한 몰입(Full-Immersion)**을 위해 Python/JS 내장 메서드(`.append()`, `.pop()`, `.sort()`, `.strip()`, `.split()`, `.keys()`, `.get()` 등)의 호출을 전부 차단합니다. 대신 `List`(21개), `Dict`(15개), `Harem`(20개), `String`(12개) 전용 메서드 **68개**를 제공합니다.
+Lustyx는 **완전한 몰입(Full-Immersion)**을 위해 Python/JS 내장 메서드(`.append()`, `.pop()`, `.sort()`, `.strip()`, `.split()`, `.keys()`, `.get()` 등)의 호출을 전부 차단합니다. 대신 `List`(21개), `Dict`(15개), `Harem`(20개), `String`(12개) 전용 메서드 **68개**를 제공합니다.
 
 ---
 
@@ -44,7 +44,7 @@ LustScript는 **완전한 몰입(Full-Immersion)**을 위해 Python/JS 내장 �
 | 잠금/복제 | `is_collared()` | `Bool` | 잠금 여부 |
 | 잠금/복제 | `mirror()` | 새 `List` | 잠금 없는 얕은 복사본 |
 
-```lustscript
+```lustyx
 foreplay {
     touch nums = [3, 1, 4, 1]
     nums.slide_in(5, 9)
@@ -79,7 +79,7 @@ foreplay {
 | 잠금/복제 | `is_collared()` | `Bool` | 잠금 여부 |
 | 잠금/복제 | `mirror()` | 새 `Dict` | 잠금 없는 얕은 복사본 |
 
-```lustscript
+```lustyx
 foreplay {
     touch cfg = {"host": "localhost", "port": 8080}
     touch merged = cfg.entangle({"port": 9000, "tls": hard})
@@ -117,7 +117,7 @@ foreplay {
 | 잠금/복제 | `is_collared()` | `Bool` | 잠금 여부 |
 | 잠금/복제 | `mirror()` | 새 `Harem` | 잠금 없는 얕은 복사본 |
 
-```lustscript
+```lustyx
 foreplay {
     touch a = harem([1, 2, 3])
     touch b = harem([3, 4])
@@ -148,7 +148,7 @@ foreplay {
 | `pant(n)` | 문자열을 `n`번 반복 (결과 길이 최대 10,000,000자 제한) |
 | `depth()` | 문자열 길이 (`Number`) |
 
-```lustscript
+```lustyx
 foreplay {
     touch s = "  Velvet Manor  ".undress()
     moan(s.scream())               // VELVET MANOR
@@ -167,7 +167,7 @@ foreplay {
 - **열쇠 있는 잠금**: `col.collar("secret")`으로 잠그고, `col.uncollar("secret")`으로 해제합니다. 열쇠는 `hard`와 `1`을 엄격히 구분하며, 틀린 열쇠나 이미 잠긴 상태에서 재잠금 시 **`CollarViolationError`**가 발생합니다.
 - **영구 잠금**: `col.collar()`처럼 인자 없이 호출하면 **어떠한 열쇠로도 해제할 수 없는 영구 잠금**이 됩니다. 수정 가능한 사본이 필요하면 `col.mirror()`를 사용하세요.
 
-```lustscript
+```lustyx
 foreplay {
     touch vault = {"pin": 1234}.collar("master_key")
     beg {

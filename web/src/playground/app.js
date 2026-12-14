@@ -1,4 +1,4 @@
-/* LustScript Web Playground — Main Controller */
+/* Lustyx Web Playground — Main Controller */
 (function () {
   'use strict';
 
@@ -60,9 +60,9 @@
   const outputPane = document.getElementById('output-pane');
 
   // Application State
-  const EXAMPLES = window.LUSTSCRIPT_EXAMPLES || {};
+  const EXAMPLES = window.LUSTYX_EXAMPLES || {};
   let files = {};
-  let activeFile = 'main.ah';
+  let activeFile = 'main.lx';
   let editor = null;
   let suppressEditorChange = false;
   let currentDiagnostics = [];
@@ -210,7 +210,7 @@
   function setWorkspace(newFiles, entryName) {
     files = { ...newFiles };
     const names = Object.keys(files);
-    activeFile = entryName && files[entryName] !== undefined ? entryName : names[0] || 'main.ah';
+    activeFile = entryName && files[entryName] !== undefined ? entryName : names[0] || 'main.lx';
     renderFileTabs();
     if (editor) {
       suppressEditorChange = true;
@@ -268,16 +268,16 @@
     addBtn.type = 'button';
     addBtn.className = 'file-tab-add';
     addBtn.textContent = '+ 새 파일';
-    addBtn.title = 'invite로 불러올 새 .ah 모듈 파일 추가';
+    addBtn.title = 'invite로 불러올 새 .lx 모듈 파일 추가';
     addBtn.addEventListener('click', () => {
-      let raw = window.prompt('새 파일 이름을 입력하세요 (예: helper.ah):', 'helper.ah');
+      let raw = window.prompt('새 파일 이름을 입력하세요 (예: helper.lx):', 'helper.lx');
       if (!raw) return;
       raw = raw.trim().replace(/^\/+/, '');
       if (!raw || raw.includes('..') || raw.includes('\\')) {
         showToast('올바른 파일 이름을 입력하세요.');
         return;
       }
-      if (!raw.endsWith('.ah')) raw += '.ah';
+      if (!raw.endsWith('.lx')) raw += '.lx';
       if (files[raw] !== undefined) {
         showToast(`'${raw}' 파일이 이미 존재합니다.`);
         return;
@@ -300,7 +300,7 @@
       saveAllBtn.type = 'button';
       saveAllBtn.className = 'file-tab-add file-tab-save-all';
       saveAllBtn.textContent = '↓ 전체 (.zip)';
-      saveAllBtn.title = '워크스페이스의 모든 .ah 파일을 ZIP으로 저장';
+      saveAllBtn.title = '워크스페이스의 모든 .lx 파일을 ZIP으로 저장';
       saveAllBtn.addEventListener('click', saveWorkspaceZip);
       fileTabsBar.appendChild(saveAllBtn);
     }
@@ -553,8 +553,8 @@
         setRuntimeUiState('', msg.message);
       } else if (msg.type === 'ready') {
         engineReady = true;
-        const verLabel = msg.lustscriptVersion ? `v${msg.lustscriptVersion}` : 'v1.0';
-        setRuntimeUiState('ready', `Python ${msg.pythonVersion} · LustScript ${verLabel} 준비 완료`);
+        const verLabel = msg.lustyxVersion ? `v${msg.lustyxVersion}` : 'v1.0';
+        setRuntimeUiState('ready', `Python ${msg.pythonVersion} · Lustyx ${verLabel} 준비 완료`);
         if (pendingAutorun) {
           pendingAutorun = false;
           runCurrentWorkspace();
@@ -596,9 +596,9 @@
         if (msg.reset) {
           replOutput.innerHTML =
             '<div class="log-line log-system">REPL 세션이 초기화되었습니다.</div>';
-          replPrompt.textContent = 'ah>';
+          replPrompt.textContent = 'lx>';
         } else {
-          replPrompt.textContent = res.needsMore ? '...' : 'ah>';
+          replPrompt.textContent = res.needsMore ? '...' : 'lx>';
           if (res.ok && res.value !== undefined) {
             const row = document.createElement('div');
             row.className = 'log-line log-repl-val';
@@ -607,7 +607,7 @@
             replOutput.scrollTop = replOutput.scrollHeight;
           }
         }
-        setRuntimeUiState('ready', 'LustScript v1.0 준비 완료');
+        setRuntimeUiState('ready', 'Lustyx v1.0 준비 완료');
         replInput.focus();
       } else if (msg.type === 'fatal') {
         isRunning = false;
@@ -761,7 +761,7 @@
     worker.postMessage({ type: 'repl_reset', debug: !quietToggle.checked });
   });
 
-  // Save File(s) to Local Computer (.ah / .zip)
+  // Save File(s) to Local Computer (.lx / .zip)
   const CRC32_TABLE = (function () {
     const table = new Uint32Array(256);
     for (let i = 0; i < 256; i++) {
@@ -805,7 +805,7 @@
           .replace(/\\/g, '/')
           .split('/')
           .filter((seg) => seg && seg !== '.' && seg !== '..')
-          .join('/') || 'main.ah';
+          .join('/') || 'main.lx';
       const nameBytes = textEncoder.encode(normalized);
       const dataBytes = textEncoder.encode(String(content ?? ''));
       const checksum = crc32(dataBytes);
@@ -872,10 +872,10 @@
   }
 
   function sanitizeDownloadName(filename) {
-    const base = String(filename || 'main.ah').split(/[\\/]/).pop() || 'main.ah';
+    const base = String(filename || 'main.lx').split(/[\\/]/).pop() || 'main.lx';
     let clean = base.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim();
-    if (!clean || clean === '.' || clean === '..') clean = 'main.ah';
-    if (!clean.toLowerCase().endsWith('.ah')) clean += '.ah';
+    if (!clean || clean === '.' || clean === '..') clean = 'main.lx';
+    if (!clean.toLowerCase().endsWith('.lx')) clean += '.lx';
     return clean;
   }
 
@@ -908,7 +908,7 @@
       return;
     }
     const zipBlob = buildZipBlob(files);
-    const stem = sanitizeDownloadName(activeFile).replace(/\.ah$/i, '') || 'lustscript';
+    const stem = sanitizeDownloadName(activeFile).replace(/\.lx$/i, '') || 'lustyx';
     const zipName = `${stem}-workspace.zip`;
     triggerBlobDownload(zipBlob, zipName);
     showToast(`${names.length}개 파일을 '${zipName}'으로 저장했습니다.`);
@@ -930,8 +930,8 @@
     if (editor) files[activeFile] = editor.getValue();
     const fileKeys = Object.keys(files);
     let hash;
-    if (fileKeys.length === 1 && fileKeys[0] === 'main.ah') {
-      const enc = await encodePayload(files['main.ah']);
+    if (fileKeys.length === 1 && fileKeys[0] === 'main.lx') {
+      const enc = await encodePayload(files['main.lx']);
       hash = `#code=${encodeURIComponent(enc)}`;
     } else {
       const enc = await encodePayload(JSON.stringify({ entry: activeFile, files }));
@@ -1035,7 +1035,7 @@
       try {
         const decoded = await decodePayload(codeParam);
         if (decoded !== null) {
-          setWorkspace({ 'main.ah': decoded }, 'main.ah');
+          setWorkspace({ 'main.lx': decoded }, 'main.lx');
           return;
         }
       } catch (_err) {}

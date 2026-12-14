@@ -1,38 +1,38 @@
-# AGENTS.md — LustScript (`.ah`) 사용자 프로젝트용 AI 에이전트 가이드
+# AGENTS.md — Lustyx (`.lx`) 사용자 프로젝트용 AI 에이전트 가이드
 
-이 문서는 전역 설치된 **LustScript (`.ah`) v1.0.0** CLI(`ah` / `lustscript`) 환경에서 `.ah` 스크립트를 작성·실행·디버깅할 때 사용하는 AI 에이전트 규칙서입니다.
-`.ah` 코드를 작성하거나 수정할 때 **파이썬/JS 문법을 섞어 쓰지 말고 반드시 아래 규칙을 준수**하세요.
+이 문서는 전역 설치된 **Lustyx (`.lx`) v1.0.0** CLI(`lx` / `lustyx`) 환경에서 `.lx` 스크립트를 작성·실행·디버깅할 때 사용하는 AI 에이전트 규칙서입니다.
+`.lx` 코드를 작성하거나 수정할 때 **파이썬/JS 문법을 섞어 쓰지 말고 반드시 아래 규칙을 준수**하세요.
 
 ---
 
-## 1. 실행 및 검증 명령 (`ah` / `lustscript`)
+## 1. 실행 및 검증 명령 (`lx` / `lustyx`)
 
-전역 CLI가 설치되어 있으면 어느 디렉터리에서나 `ah` 또는 `lustscript` 명령으로 실행할 수 있습니다.
+전역 CLI가 설치되어 있으면 어느 디렉터리에서나 `lx` 또는 `lustyx` 명령으로 실행할 수 있습니다.
 
 ```bash
-ah <script.ah> [args..]     # .ah 파일 실행 및 CLI 인자 전달 (chamber.whispers())
-ah --no-limits <script.ah>  # thrust/range 무제한(0), 호출 깊이 500으로 완화 (--max-thrust/--max-depth/--max-range)
-ah --check <script.ah>      # 실행 없이 문법(렉싱·파싱)만 검사 (정상 0, 오류 1)
-ah -c "moan(1 + 2)"         # 한 줄 코드 즉시 실행 (--eval)
-ah -c "moan(1)" -- a b      # -c 코드에 script_args 전달
-ah -                        # 표준 입력(stdin)에서 코드 실행
-ah -i <script.ah>           # 실행 후 상태 유지한 채 REPL 진입 (--inspect)
-ah -q <script.ah>           # whisper() 디버그 로그 비활성화 (--quiet)
-ah                          # 대화형 REPL (파일 미지정 시 기본 동작, --repl 명시 가능)
-ah -V                       # 버전 정보 출력 (--version)
-ah -h                       # 도움말 출력 (--help)
+lx <script.lx> [args..]     # .lx 파일 실행 및 CLI 인자 전달 (chamber.whispers())
+lx --no-limits <script.lx>  # thrust/range 무제한(0), 호출 깊이 500으로 완화 (--max-thrust/--max-depth/--max-range)
+lx --check <script.lx>      # 실행 없이 문법(렉싱·파싱)만 검사 (정상 0, 오류 1)
+lx -c "moan(1 + 2)"         # 한 줄 코드 즉시 실행 (--eval)
+lx -c "moan(1)" -- a b      # -c 코드에 script_args 전달
+lx -                        # 표준 입력(stdin)에서 코드 실행
+lx -i <script.lx>           # 실행 후 상태 유지한 채 REPL 진입 (--inspect)
+lx -q <script.lx>           # whisper() 디버그 로그 비활성화 (--quiet)
+lx                          # 대화형 REPL (파일 미지정 시 기본 동작, --repl 명시 가능)
+lx -V                       # 버전 정보 출력 (--version)
+lx -h                       # 도움말 출력 (--help)
 ```
 
 ### 필수 검증 규칙
-- `.ah` 파일을 생성·수정했다면 반드시 `ah --check <파일.ah>`로 문법을 확인하고 `ah <파일.ah>`로 직접 실행해 **종료 코드 0** 및 의도치 않은 `[WARNING]`(`NoAftercareWarning`) 미발생을 확인하세요.
+- `.lx` 파일을 생성·수정했다면 반드시 `lx --check <파일.lx>`로 문법을 확인하고 `lx <파일.lx>`로 직접 실행해 **종료 코드 0** 및 의도치 않은 `[WARNING]`(`NoAftercareWarning`) 미발생을 확인하세요.
 - `swallow()` 표준 입력을 받는 대화형 스크립트는 파이프로 테스트 입력을 넘겨 동작을 검증할 수 있습니다.
-- `ah` / `lustscript` 명령을 찾을 수 없다면 전역 CLI 설치 여부를 확인하세요 (`https://zeun-b174.github.io/LustScript/`).
+- `lx` / `lustyx` 명령을 찾을 수 없다면 전역 CLI 설치 여부를 확인하세요 (`https://zeun-b174.github.io/Lustyx/`).
 
 ---
 
 ## 2. AI가 가장 자주 틀리는 절대 금지 사항 (Hard Rules)
 
-1. **파이썬/JS 내장 메서드 호출 금지**: `.append()`, `.pop()`, `.push()`, `.sort()`, `.insert()`, `.remove()`, `.clear()`, `.map()`, `.filter()`, `.strip()`, `.split()`, `.upper()`, `.lower()`, `.replace()`, `.join()`, `.keys()`, `.values()`, `.items()`, `.get()`, `.copy()`, `.reverse()`, `len()`, `typeof` 등은 **전부 차단되어 `LustRuntimeError`**(또는 `LustNameError`)가 발생합니다. 반드시 4절의 LustScript 전용 메서드(`.depth()`, `.tame()`, `.slip_in()`, `.banish()`, `.cleanse()` 등)와 `taste(x)` / `fits`만 쓰세요.
+1. **파이썬/JS 내장 메서드 호출 금지**: `.append()`, `.pop()`, `.push()`, `.sort()`, `.insert()`, `.remove()`, `.clear()`, `.map()`, `.filter()`, `.strip()`, `.split()`, `.upper()`, `.lower()`, `.replace()`, `.join()`, `.keys()`, `.values()`, `.items()`, `.get()`, `.copy()`, `.reverse()`, `len()`, `typeof` 등은 **전부 차단되어 `LustRuntimeError`**(또는 `LustNameError`)가 발생합니다. 반드시 4절의 Lustyx 전용 메서드(`.depth()`, `.tame()`, `.slip_in()`, `.banish()`, `.cleanse()` 등)와 `taste(x)` / `fits`만 쓰세요.
 2. **`+` 이종 타입 결합 및 딕셔너리 `+` 금지**: `"점수: " + 10`이나 `d1 + d2`는 `LustTypeError`입니다. 문자열 결합은 Moan-string `m"점수: {10}"` 또는 `"점수: " + (10 roleplay_as String)`, 딕셔너리 비파괴 병합은 `d1.entangle(d2)`를 사용하세요. (`+`는 숫자+숫자, 문자열+문자열, `Scar`+문자열, 리스트+리스트만 허용)
 3. **불리언 산술/비트/비교 금지**: `hard`/`soft`는 `+`, `-`, `*`, `/`, `~/`, `%`, `**`, `&`, `|`, `^`, `~`, `<<`, `>>`, `<`, `<=`, `>`, `>=`, 단항 `+`/`-`, `harder`/`gentler`에 사용할 수 없습니다(`LustTypeError`). 또한 정수 나눗셈은 `//`(한 줄 주석)가 아니라 **`~/`**입니다.
 4. **같은 블록 내 `climax` 뒤 코드 금지**: `climax` 실행 시 같은 블록에 후속 문장이 남아 있으면 **`PrematureClimaxError`**가 발생합니다. 조기 반환은 반드시 `tease (...) { climax x }`처럼 하위 블록의 마지막 문장으로 작성하세요.

@@ -17,7 +17,7 @@ from .parser import check_syntax
 
 
 REPL_HELP_TEXT = """\
-LustScript (.ah) v1.0 REPL 도움말
+Lustyx (.lx) v1.0 REPL 도움말
 ----------------------------------
 REPL 명령어:
   help            이 도움말 표시
@@ -64,16 +64,16 @@ def is_repl_input_complete(source: str) -> bool:
 
 
 def run_repl(debug: bool = True, interp: Optional[Interpreter] = None) -> int:
-    """대화형 LustScript REPL을 실행합니다."""
+    """대화형 Lustyx REPL을 실행합니다."""
     if interp is None:
         interp = Interpreter(debug=debug)
-    print(f"LustScript (.ah) {__version__} Interactive REPL")
+    print(f"Lustyx (.lx) {__version__} Interactive REPL")
     print("도움말은 'help', 종료하려면 'exit' 또는 'quit'을 입력하세요.\n")
 
     buffer: list[str] = []
     while True:
         try:
-            line = input("... " if buffer else "ah> ")
+            line = input("... " if buffer else "lx> ")
         except (EOFError, KeyboardInterrupt):
             print("\nREPL을 종료합니다.")
             return 0
@@ -117,30 +117,30 @@ def _read_source_from_stdin() -> str:
 
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="lustscript" if Path(sys.argv[0]).name == "__main__.py" else None,
+        prog="lustyx" if Path(sys.argv[0]).name == "__main__.py" else None,
         add_help=False,
         allow_abbrev=False,
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        description=f"LustScript (.ah) {__version__} — 트리 워킹 인터프리터",
+        description=f"Lustyx (.lx) {__version__} — 트리 워킹 인터프리터",
         epilog=(
             "실행 예시:\n"
             "  %(prog)s                              대화형 REPL 시작 (기본 동작)\n"
-            "  %(prog)s hello.ah                     .ah 스크립트 파일 실행\n"
-            "  %(prog)s script.ah arg1 arg2          스크립트에 CLI 인자(chamber.whispers()) 전달\n"
+            "  %(prog)s hello.lx                     .lx 스크립트 파일 실행\n"
+            "  %(prog)s script.lx arg1 arg2          스크립트에 CLI 인자(chamber.whispers()) 전달\n"
             '  %(prog)s -c "moan(1 + 2)"             한 줄 코드 즉시 실행\n'
             '  %(prog)s -c "moan(1)" -- arg1 arg2    -c 코드에 script_args 전달\n'
             "  %(prog)s -                            표준 입력(stdin)에서 코드 실행\n"
-            "  %(prog)s -i hello.ah                  파일 실행 후 상태를 유지한 채 REPL 진입\n"
-            "  %(prog)s -q hello.ah                  whisper() 디버그 로그 비활성화\n"
-            "  %(prog)s --no-limits heavy.ah         thrust/range/재귀 상한 완화 실행\n"
-            "  %(prog)s --check demo.ah              실행 없이 문법(렉싱·파싱)만 검사\n"
+            "  %(prog)s -i hello.lx                  파일 실행 후 상태를 유지한 채 REPL 진입\n"
+            "  %(prog)s -q hello.lx                  whisper() 디버그 로그 비활성화\n"
+            "  %(prog)s --no-limits heavy.lx         thrust/range/재귀 상한 완화 실행\n"
+            "  %(prog)s --check demo.lx              실행 없이 문법(렉싱·파싱)만 검사\n"
             "  %(prog)s -V                           버전 정보 출력"
         ),
     )
-    parser.add_argument("file", nargs="?", help="실행할 .ah 소스 파일 경로 ('-' 지정 시 stdin 실행, 생략 시 REPL)")
+    parser.add_argument("file", nargs="?", help="실행할 .lx 소스 파일 경로 ('-' 지정 시 stdin 실행, 생략 시 REPL)")
     parser.add_argument("script_args", nargs=argparse.REMAINDER, help="스크립트에 전달할 CLI 인자 (chamber.whispers())")
     parser.add_argument("-h", "--help", action="help", default=argparse.SUPPRESS, help="도움말 표시 후 종료")
-    parser.add_argument("-V", "--version", action="version", version=f"LustScript {__version__}", help="버전 정보 출력 후 종료")
+    parser.add_argument("-V", "--version", action="version", version=f"Lustyx {__version__}", help="버전 정보 출력 후 종료")
     parser.add_argument("-c", "--eval", dest="command", metavar="CODE", help="문자열 코드를 즉시 실행")
     parser.add_argument("-i", "--inspect", action="store_true", help="스크립트/-c 실행 후 상태를 유지한 채 REPL 진입")
     parser.add_argument("--check", action="store_true", help="실행 없이 문법(렉싱·파싱)만 검사")

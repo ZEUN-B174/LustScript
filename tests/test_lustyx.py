@@ -1,4 +1,4 @@
-"""Comprehensive regression test suite for LustScript (.ah) v1.0.0."""
+"""Comprehensive regression test suite for Lustyx (.lx) v1.0.0."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from lustscript import (  # noqa: E402
+from lustyx import (  # noqa: E402
     BUILTIN_TYPE_NAMES,
     KEYWORDS,
     RESERVED_GLOBAL_TYPE_NAMES,
@@ -54,7 +54,7 @@ from lustscript import (  # noqa: E402
 
 
 def run_code(code: str, **interp_kwargs) -> tuple[Interpreter, str, str]:
-    """Run LustScript source and return (interpreter, stdout, stderr)."""
+    """Run Lustyx source and return (interpreter, stdout, stderr)."""
     interp = Interpreter(**interp_kwargs)
     out_buf = io.StringIO()
     err_buf = io.StringIO()
@@ -770,7 +770,7 @@ class TestModulesAndStdlib(unittest.TestCase):
     def test_file_modules_locked_and_circular_invite(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
-            (tmp_path / "helper.ah").write_text(
+            (tmp_path / "helper.lx").write_text(
                 "\n".join([
                     'invite "std/chamber" as ch',
                     "locked touch secret = 42",
@@ -780,7 +780,7 @@ class TestModulesAndStdlib(unittest.TestCase):
                 ]),
                 encoding="utf-8",
             )
-            main_file = tmp_path / "main.ah"
+            main_file = tmp_path / "main.lx"
             main_file.write_text(
                 """
                 invite "helper"
@@ -798,22 +798,22 @@ class TestModulesAndStdlib(unittest.TestCase):
             )
             Interpreter().run_file(main_file)
 
-            bad_file = tmp_path / "bad.ah"
+            bad_file = tmp_path / "bad.lx"
             bad_file.write_text('invite "helper"\nmoan(helper.secret)\n', encoding="utf-8")
             with self.assertRaises(BoundaryViolationError):
                 Interpreter().run_file(bad_file)
 
-            bad_from = tmp_path / "bad_from.ah"
+            bad_from = tmp_path / "bad_from.lx"
             bad_from.write_text('from "helper" invite secret\n', encoding="utf-8")
             with self.assertRaises(BoundaryViolationError):
                 Interpreter().run_file(bad_from)
 
-            (tmp_path / "cyc_a.ah").write_text('invite "cyc_b"\n', encoding="utf-8")
-            (tmp_path / "cyc_b.ah").write_text('invite "cyc_a"\n', encoding="utf-8")
+            (tmp_path / "cyc_a.lx").write_text('invite "cyc_b"\n', encoding="utf-8")
+            (tmp_path / "cyc_b.lx").write_text('invite "cyc_a"\n', encoding="utf-8")
             with self.assertRaises(CircularInviteError):
-                Interpreter().run_file(tmp_path / "cyc_a.ah")
+                Interpreter().run_file(tmp_path / "cyc_a.lx")
 
-            missing = tmp_path / "missing.ah"
+            missing = tmp_path / "missing.lx"
             missing.write_text('invite "no_such_module"\n', encoding="utf-8")
             with self.assertRaises(ModuleInviteError):
                 Interpreter().run_file(missing)
@@ -855,11 +855,11 @@ class TestModulesAndStdlib(unittest.TestCase):
         swear(ch.edition() == "1.0.0" and ch.is_host() == hard)
         swear(ch.whispers() == ["arg1", "arg2"])
         swear(ch.bed() fits String)
-        ch.infuse_scent("LUSTSCRIPT_TEST_SCENT", "velvet")
-        swear(ch.scent("LUSTSCRIPT_TEST_SCENT") == "velvet")
-        swear(ch.all_scents()["LUSTSCRIPT_TEST_SCENT"] == "velvet")
-        swear(ch.clear_scent("LUSTSCRIPT_TEST_SCENT") == hard)
-        swear(ch.scent("LUSTSCRIPT_TEST_SCENT", "def") == "def")
+        ch.infuse_scent("LUSTYX_TEST_SCENT", "velvet")
+        swear(ch.scent("LUSTYX_TEST_SCENT") == "velvet")
+        swear(ch.all_scents()["LUSTYX_TEST_SCENT"] == "velvet")
+        swear(ch.clear_scent("LUSTYX_TEST_SCENT") == hard)
+        swear(ch.scent("LUSTYX_TEST_SCENT", "def") == "def")
         touch sw = ch.set_safewords({"max_thrust": 5000, "max_depth": 100, "max_range": 5000})
         swear(sw["max_thrust"] == 5000 and ch.safewords()["max_depth"] == 100)
         """
@@ -900,21 +900,21 @@ class TestCLIReplAndExamples(unittest.TestCase):
         self.assertTrue(is_repl_input_complete('touch s = r"a\\nb"'))
 
         r_ver = subprocess.run(
-            [sys.executable, "-m", "lustscript", "-V"],
+            [sys.executable, "-m", "lustyx", "-V"],
             cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
         )
         self.assertEqual(r_ver.returncode, 0)
-        self.assertIn(f"LustScript {__version__}", r_ver.stdout)
+        self.assertIn(f"Lustyx {__version__}", r_ver.stdout)
 
         r_eval = subprocess.run(
-            [sys.executable, "-m", "lustscript", "-c", 'invite "std/chamber" as c; moan(c.whispers())', "--", "x", "y"],
+            [sys.executable, "-m", "lustyx", "-c", 'invite "std/chamber" as c; moan(c.whispers())', "--", "x", "y"],
             cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
         )
         self.assertEqual(r_eval.returncode, 0, r_eval.stderr)
         self.assertEqual(r_eval.stdout.strip(), '["x", "y"]')
 
         r_stdin = subprocess.run(
-            [sys.executable, "-m", "lustscript", "-"],
+            [sys.executable, "-m", "lustyx", "-"],
             input="moan(21 * 2)\n",
             cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
         )
@@ -922,13 +922,13 @@ class TestCLIReplAndExamples(unittest.TestCase):
         self.assertEqual(r_stdin.stdout.strip(), "42")
 
         r_chk = subprocess.run(
-            [sys.executable, "-m", "lustscript", "--check", "-c", "touch x = 1 + 2"],
+            [sys.executable, "-m", "lustyx", "--check", "-c", "touch x = 1 + 2"],
             cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
         )
         self.assertEqual(r_chk.returncode, 0)
 
         r_repl = subprocess.run(
-            [sys.executable, "-m", "lustscript"],
+            [sys.executable, "-m", "lustyx"],
             input="touch a = 40\nmoan(a + 2)\nexit\n",
             cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
         )
@@ -948,7 +948,7 @@ class TestCLIReplAndExamples(unittest.TestCase):
 
     def test_bundled_examples(self) -> None:
         r_hello = subprocess.run(
-            [sys.executable, "-m", "lustscript", "hello.ah"],
+            [sys.executable, "-m", "lustyx", "hello.lx"],
             cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
         )
         self.assertEqual(r_hello.returncode, 0, r_hello.stderr)
@@ -956,7 +956,7 @@ class TestCLIReplAndExamples(unittest.TestCase):
         self.assertEqual(r_hello.stderr, "")
 
         r_hw = subprocess.run(
-            [sys.executable, "-m", "lustscript", "-q", "hello_world.ah"],
+            [sys.executable, "-m", "lustyx", "-q", "hello_world.lx"],
             cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
         )
         self.assertEqual(r_hw.returncode, 0, r_hw.stderr)
@@ -964,14 +964,14 @@ class TestCLIReplAndExamples(unittest.TestCase):
         self.assertNotIn("[WARNING]", r_hw.stderr)
 
         r_demo = subprocess.run(
-            [sys.executable, "-m", "lustscript", "demo.ah"],
+            [sys.executable, "-m", "lustyx", "demo.lx"],
             cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
         )
         self.assertEqual(r_demo.returncode, 0, r_demo.stderr)
         self.assertNotIn("[WARNING]", r_demo.stderr)
 
         r_trial = subprocess.run(
-            [sys.executable, "-m", "lustscript", "velvet_trial.ah"],
+            [sys.executable, "-m", "lustyx", "velvet_trial.lx"],
             input="아리하\n1\n2\n3\n4\nsafeword\n",
             cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
         )

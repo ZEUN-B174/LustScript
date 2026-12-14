@@ -1,5 +1,5 @@
 // ============================================================
-// Velvet Trial (velvet_trial.ah) — LustScript v1.0.0
+// Velvet Trial (velvet_trial.lx) — Lustyx v1.0.0
 // 인터랙티브 턴제 시련 시뮬레이터
 // ============================================================
 
@@ -84,7 +84,7 @@ position show_status(round_num, max_rounds, stamina, composure, obedience) {
 
 foreplay {
     moan("============================================================")
-    moan("              VELVET MANOR : 심야의 시련 (.ah)              ")
+    moan("              VELVET MANOR : 심야의 시련 (.lx)              ")
     moan("============================================================")
 
     touch player = swallow("도전자의 이름을 입력하세요 (엔터 시 '아리하'): ").undress()

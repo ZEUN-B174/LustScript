@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * LustScript (.ah) v1.0.0 Lexer & Recursive-Descent Parser (Pure JS)
- * Matches lustscript/lexer.py and lustscript/parser.py 1:1.
+ * Lustyx (.lx) v1.0.0 Lexer & Recursive-Descent Parser (Pure JS)
+ * Matches lustyx/lexer.py and lustyx/parser.py 1:1.
  */
 
 const { KEYWORDS, CAST_TYPES } = require('./languageData');
@@ -1632,7 +1632,7 @@ class Parser {
   }
 }
 
-function parseLustScript(source) {
+function parseLustyx(source) {
   const { tokens, diagnostics } = tokenize(source, 0, 1);
   const parser = new Parser(tokens, diagnostics);
   const ast = parser.parse();
@@ -1641,5 +1641,5 @@ function parseLustScript(source) {
 
 module.exports = {
   tokenize,
-  parseLustScript,
+  parseLustyx,
 };

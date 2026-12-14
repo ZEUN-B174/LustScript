@@ -1,13 +1,13 @@
 # 05. 동시성 (`cuffs` · `partner` · `orgy`) 및 런타임 안전장치
 
-LustScript v1.0.0은 뮤텍스 락, 단일 백그라운드 워커, 스레드 풀을 언어 차원에서 내장합니다.
+Lustyx v1.0.0은 뮤텍스 락, 단일 백그라운드 워커, 스레드 풀을 언어 차원에서 내장합니다.
 
 ---
 
 ## 1. 동시성 실행 모델 (네이티브 스레드 & 웹 Pyodide 폴백)
 
 - **네이티브 환경 (Windows / Linux / macOS)**: `partner()`와 `orgy()`는 Python `threading.Thread` 기반의 데몬 워커 스레드에서 실제로 병렬 실행됩니다.
-- **웹 브라우저 환경 (Pyodide / Emscripten)**: OS 스레드를 만들 수 없는 싱글스레드 환경(`sys.platform == "emscripten"`)에서는 별도 어댑터 없이도 인터프리터 코어가 자동으로 **지연 순차 실행(deferred execution)**으로 폴백합니다. 즉, `.finish()` 호출 시점에 예약된 작업이 안전하게 실행·수집되므로 동일한 `.ah` 동시성 코드가 CLI와 웹 플레이그라운드 모두에서 동작합니다.
+- **웹 브라우저 환경 (Pyodide / Emscripten)**: OS 스레드를 만들 수 없는 싱글스레드 환경(`sys.platform == "emscripten"`)에서는 별도 어댑터 없이도 인터프리터 코어가 자동으로 **지연 순차 실행(deferred execution)**으로 폴백합니다. 즉, `.finish()` 호출 시점에 예약된 작업이 안전하게 실행·수집되므로 동일한 `.lx` 동시성 코드가 CLI와 웹 플레이그라운드 모두에서 동작합니다.
 - **컨텍스트 전파**: 워커 생성 시 호출자의 `@gag` 상태, 파일 스택, 모듈 깊이, 인클로징 `role` 컨텍스트가 워커로 전달됩니다.
 
 ---
@@ -22,7 +22,7 @@ LustScript v1.0.0은 뮤텍스 락, 단일 백그라운드 워커, 스레드 풀
 - **`untie()`**: 잠금을 해제합니다.
   - 잠겨 있지 않거나 다른 스레드가 소유한 `cuffs`를 풀려 하면 **`TangledBondageError`**가 발생합니다.
 
-```lustscript
+```lustyx
 foreplay {
     touch lock = cuffs()
     touch shared = [0]
@@ -66,7 +66,7 @@ foreplay {
 | `.is_ruined()` | `Bool` | 예외 발생으로 실패했는지 여부 |
 | `.finish(timeout=dry)` | 작업 반환값 | 완료될 때까지 대기 후 반환값 반환 (`timeout`은 초 단위 숫자 또는 `dry`). 타임아웃 또는 자기 자신 대기는 **`TangledBondageError`**. 워커 내부에서 에러가 발생했다면 해당 예외를 그대로 재발생 |
 
-```lustscript
+```lustyx
 foreplay {
     position work(label, ms) {
         refractory(ms)
@@ -95,7 +95,7 @@ foreplay {
 | `.dispatch(fn, *args, **kwargs)` | `dry` | 작업 큐에 비동기 작업 등록 (이미 `finish()`된 풀에 호출 시 `LustRuntimeError`) |
 | `.finish(timeout=dry)` | `List` | 등록된 모든 작업이 끝날 때까지 대기한 뒤 **등록 순서대로** 결과 리스트 반환. 타임아웃·자기대기 시 **`TangledBondageError`**, 작업 중 에러가 있었다면 첫 번째 실패 예외를 재발생 |
 
-```lustscript
+```lustyx
 foreplay {
     touch pool = orgy(["Luna", "Aria"])
     caress x in 1 all_the_way 4 {
@@ -120,7 +120,7 @@ foreplay {
 | 비트 시프트(`<<`) / 정수 `**` | `100,000`비트 | `LustRuntimeError` | 고정 안전 상한 |
 | `String.pant(n)` 결과 길이 | `10,000,000`자 | `LustRuntimeError` | 고정 안전 상한 |
 
-```lustscript
+```lustyx
 foreplay {
     invite "std/chamber" as ch
     moan("현재 상한:", ch.safewords())

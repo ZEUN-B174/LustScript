@@ -1,0 +1,225 @@
+{
+  "name": "lustyx-lang",
+  "displayName": "Lustyx (.lx) Language Support",
+  "description": "Full language support for Lustyx (.lx) v1.0.0: syntax highlighting, IntelliSense autocomplete, hover docs, signature help, strict parser-backed diagnostics with Quick Fix, one-click exe/Python file runner, Go to Definition, Outline, snippets, icon, and Velvet Manor dark theme.",
+  "version": "1.0.0",
+  "publisher": "lustyx",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.70.0"
+  },
+  "activationEvents": [
+    "onLanguage:lustyx",
+    "onCommand:lustyx.runFile",
+    "onCommand:lustyx.runFileExecutable",
+    "onCommand:lustyx.runFilePython",
+    "onCommand:lustyx.checkFile"
+  ],
+  "main": "./extension.js",
+  "categories": [
+    "Programming Languages",
+    "Snippets",
+    "Themes",
+    "Linters"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "lustyx",
+        "aliases": [
+          "Lustyx",
+          "lustyx",
+          "lx"
+        ],
+        "extensions": [
+          ".lx"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./icons/lustyx-light.svg",
+          "dark": "./icons/lustyx-dark.svg"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "lustyx",
+        "scopeName": "source.lustyx",
+        "path": "./syntaxes/lustyx.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "lustyx",
+        "path": "./snippets/lustyx.code-snippets"
+      }
+    ],
+    "themes": [
+      {
+        "label": "Velvet Manor Dark (Lustyx)",
+        "uiTheme": "vs-dark",
+        "path": "./themes/velvet-manor-color-theme.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "lustyx.runFile",
+        "title": "Lustyx: 파일 실행",
+        "icon": "$(play)"
+      },
+      {
+        "command": "lustyx.runFileExecutable",
+        "title": "Lustyx: 파일 실행 (exe / lustyx)",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "lustyx.runFilePython",
+        "title": "Lustyx: 파일 실행 (Python / python -m lustyx)",
+        "icon": "$(play-circle)"
+      },
+      {
+        "command": "lustyx.checkFile",
+        "title": "Lustyx: 문법 검사 (--check)",
+        "icon": "$(check)"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "lustyx.runFileExecutable",
+          "when": "resourceExtname == .lx",
+          "group": "lustyx@1"
+        },
+        {
+          "command": "lustyx.runFilePython",
+          "when": "resourceExtname == .lx",
+          "group": "lustyx@2"
+        },
+        {
+          "command": "lustyx.checkFile",
+          "when": "resourceExtname == .lx",
+          "group": "lustyx@3"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "lustyx.runFileExecutable",
+          "when": "editorLangId == lustyx",
+          "group": "lustyx@1"
+        },
+        {
+          "command": "lustyx.runFilePython",
+          "when": "editorLangId == lustyx",
+          "group": "lustyx@2"
+        },
+        {
+          "command": "lustyx.checkFile",
+          "when": "editorLangId == lustyx",
+          "group": "lustyx@3"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "lustyx.runFileExecutable",
+          "when": "resourceExtname == .lx",
+          "group": "lustyx@1"
+        },
+        {
+          "command": "lustyx.runFilePython",
+          "when": "resourceExtname == .lx",
+          "group": "lustyx@2"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "lustyx.runFile",
+          "when": "editorLangId == lustyx",
+          "group": "navigation@1"
+        },
+        {
+          "command": "lustyx.runFileExecutable",
+          "when": "editorLangId == lustyx",
+          "group": "lustyx@1"
+        },
+        {
+          "command": "lustyx.runFilePython",
+          "when": "editorLangId == lustyx",
+          "group": "lustyx@2"
+        },
+        {
+          "command": "lustyx.checkFile",
+          "when": "editorLangId == lustyx",
+          "group": "lustyx@3"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Lustyx",
+      "properties": {
+        "lustyx.diagnostics.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable live static diagnostics and Quick Fixes for Lustyx (.lx) files."
+        },
+        "lustyx.diagnostics.checkUndefined": {
+          "type": "boolean",
+          "default": true,
+          "description": "Report undeclared identifiers and assignments without 'touch' in Lustyx (.lx) files."
+        },
+        "lustyx.runner.mode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "executable",
+            "python"
+          ],
+          "enumDescriptions": [
+            "자동 감지 (워크스페이스에 lustyx 패키지가 있으면 Python, 아니면 전역 lustyx/lx 실행 파일 우선)",
+            "전역 단일 실행 파일 (lustyx / lx)로 실행",
+            "Python + lustyx 패키지(-m lustyx)로 실행"
+          ],
+          "default": "auto",
+          "description": "Default runtime mode for 'Lustyx: 파일 실행' (Play button / Command Palette)."
+        },
+        "lustyx.runner.executablePath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path to the standalone 'lustyx' or 'lx' executable. Leave empty to auto-detect from PATH or default install directories."
+        },
+        "lustyx.runner.pythonPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path or command for Python (e.g. 'python', 'python3', or full path). Leave empty for auto-detection."
+        },
+        "lustyx.runner.interpreterPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path to the 'lustyx' package root (or lustyx/__main__.py, supports ${workspaceFolder}). Leave empty to search automatically near the file or workspace."
+        },
+        "lustyx.runner.quiet": {
+          "type": "boolean",
+          "default": false,
+          "description": "Pass -q (--quiet) to suppress whisper() debug logs when running .lx files."
+        },
+        "lustyx.runner.saveBeforeRun": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically save dirty .lx files before executing or checking syntax."
+        },
+        "lustyx.runner.clearTerminal": {
+          "type": "boolean",
+          "default": false,
+          "description": "Clear the Lustyx integrated terminal before each run."
+        },
+        "lustyx.runner.extraArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Additional CLI flags passed before the .lx file path when running (e.g. [\"-i\"] to enter REPL after execution)."
+        }
+      }
+    }
+  }
+}

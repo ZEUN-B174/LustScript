@@ -168,7 +168,7 @@ class _LustKey:
 
 
 class LustList(_CollarMixin, list):
-    """collar 잠금을 지원하는 LustScript 리스트."""
+    """collar 잠금을 지원하는 Lustyx 리스트."""
 
     def __init__(self, iterable: Any = ()) -> None:
         super().__init__(iterable)
@@ -540,7 +540,7 @@ _MISSING_ATTR = object()
 
 
 class LustRole:
-    """LustScript 클래스(role / dom role) 정의."""
+    """Lustyx 클래스(role / dom role) 정의."""
 
     def __init__(
         self,

@@ -1,6 +1,6 @@
 // ============================================================
-// LustScript (.ah) v1.0.0 종합 기능 데모
-// 실행: python -m lustscript demo.ah
+// Lustyx (.lx) v1.0.0 종합 기능 데모
+// 실행: python -m lustyx demo.lx
 // ============================================================
 
 invite "std/pleasure" as pleasure
@@ -87,7 +87,7 @@ foreplay {
     moan(m"=== [1] 리터럴 & 연산자 ({MANOR_NAME}) ===")
     touch hex_val = 0xff
     touch bin_val = 0b1010
-    touch raw_path = r"C:\velvet\secrets\notes.ah"
+    touch raw_path = r"C:\velvet\secrets\notes.lx"
     touch quo = 17 ~/ 5
     touch bits = (0b1100 & 0b1010) | (1 << 2)
     touch casted = ("42" roleplay_as Number) + 8

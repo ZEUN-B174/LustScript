@@ -1,16 +1,16 @@
-# AGENTS.md — LustScript (`.ah`) AI 에이전트 작업 가이드
+# AGENTS.md — Lustyx (`.lx`) AI 에이전트 작업 가이드
 
-이 저장소는 순수 Python 표준 라이브러리 기반 패키지 `lustscript/`로 실행되는 커스텀 언어 **LustScript (`.ah`) v1.0.0** 프로젝트입니다.
-`.ah` 스크립트를 작성하거나 `lustscript/` 인터프리터를 수정할 때, **파이썬/JS 문법을 섞어 쓰지 말고 반드시 아래 규칙을 준수**하세요.
+이 저장소는 순수 Python 표준 라이브러리 기반 패키지 `lustyx/`로 실행되는 커스텀 언어 **Lustyx (`.lx`) v1.0.0** 프로젝트입니다.
+`.lx` 스크립트를 작성하거나 `lustyx/` 인터프리터를 수정할 때, **파이썬/JS 문법을 섞어 쓰지 말고 반드시 아래 규칙을 준수**하세요.
 
 ---
 
 ## 1. 저장소 구조 및 실행·검증 명령
 
 ```text
-lustscript/            # LustScript v1.0.0 패키지 (외부 의존성 0개, 표준 라이브러리 전용)
+lustyx/                # Lustyx v1.0.0 패키지 (외부 의존성 0개, 표준 라이브러리 전용)
   __init__.py          # 공개 심볼 익스포트
-  __main__.py          # `python -m lustscript` CLI 진입점
+  __main__.py          # `python -m lustyx` CLI 진입점
   errors.py            # __version__("1.0.0"), 26종 LustError 계층, LustExit, 예약 타입/예외명
   values.py            # 런타임 값(LustList/Dict/Harem/Role/Instance/Scar/Cuffs/Partner/Orgy 등)
   lexer.py             # 토크나이저, 48개 키워드, r"..." raw string 및 m"..." moan-string 스캔
@@ -22,45 +22,45 @@ lustscript/            # LustScript v1.0.0 패키지 (외부 의존성 0개, 표
 AGENTS.md              # AI 에이전트용 압축 규칙서 (본 파일 — 저장소 유지보수용)
 README.md              # 프로젝트 소개 및 치트시트
 docs/01~07-*.md        # 주제별 상세 문법 레퍼런스
-docs/AGENTS-users.md   # 사용자 .ah 프로젝트용 AI 에이전트 가이드 (전역 CLI ah/lustscript 기준)
-lustscript-vscode/     # VS Code 확장 (문법 강조, 스니펫, Velvet Manor 테마, 아이콘)
+docs/AGENTS-users.md   # 사용자 .lx 프로젝트용 AI 에이전트 가이드 (전역 CLI lx/lustyx 기준)
+lustyx-vscode/         # VS Code 확장 (문법 강조, 스니펫, Velvet Manor 테마, 아이콘)
 web/                   # 공식 문서 정적 사이트 빌더 및 Pyodide 웹 플레이그라운드
 tests/                 # 회귀 테스트 스위트
-install.ps1 / .sh      # 전역 실행 파일(lustscript / ah) 설치·제거 스크립트
+install.ps1 / .sh      # 전역 실행 파일(lustyx / lx) 설치·제거 스크립트
 ```
 
 ```bash
-python -m lustscript                       # 대화형 REPL (파일 미지정 시 기본 동작)
-python -m lustscript <script.ah> [args..]  # .ah 파일 실행 및 CLI 인자 전달 (chamber.whispers())
-python -m lustscript --no-limits <file.ah> # thrust/range 무제한(0), 호출 깊이 500으로 완화
-python -m lustscript -c "moan(1 + 2)"      # 한 줄 코드 즉시 실행 (--eval)
-python -m lustscript -c "moan(1)" -- a b   # -c 코드에 script_args 전달
-python -m lustscript -                     # 표준 입력(stdin)에서 코드 실행
-python -m lustscript -i <script.ah>        # 실행 후 상태 유지한 채 REPL 진입 (--inspect)
-python -m lustscript --check <script.ah>   # 실행 없이 문법(렉싱·파싱)만 검사
-python -m lustscript -q <file.ah>          # whisper() 디버그 로그 비활성화 (--quiet)
-python -m lustscript --repl                # 대화형 REPL 명시 실행
-python -m lustscript -V                    # 버전 정보 출력 (--version)
-python -m lustscript -h                    # 도움말 출력 (--help)
+python -m lustyx                       # 대화형 REPL (파일 미지정 시 기본 동작)
+python -m lustyx <script.lx> [args..]  # .lx 파일 실행 및 CLI 인자 전달 (chamber.whispers())
+python -m lustyx --no-limits <file.lx> # thrust/range 무제한(0), 호출 깊이 500으로 완화
+python -m lustyx -c "moan(1 + 2)"      # 한 줄 코드 즉시 실행 (--eval)
+python -m lustyx -c "moan(1)" -- a b   # -c 코드에 script_args 전달
+python -m lustyx -                     # 표준 입력(stdin)에서 코드 실행
+python -m lustyx -i <script.lx>        # 실행 후 상태 유지한 채 REPL 진입 (--inspect)
+python -m lustyx --check <script.lx>   # 실행 없이 문법(렉싱·파싱)만 검사
+python -m lustyx -q <file.lx>          # whisper() 디버그 로그 비활성화 (--quiet)
+python -m lustyx --repl                # 대화형 REPL 명시 실행
+python -m lustyx -V                    # 버전 정보 출력 (--version)
+python -m lustyx -h                    # 도움말 출력 (--help)
 python -m unittest discover -s tests -v    # 전체 회귀 테스트 스위트 실행
 ```
 
-### 전역 실행 파일 (`lustscript` / `ah`)
-- `install.ps1`(Windows PowerShell) / `install.sh`(macOS·Linux)로 단일 실행 파일을 전역 설치하면 어느 폴더에서나 `lustscript` 또는 짧은 별칭 `ah`로 동일한 CLI 옵션을 사용할 수 있습니다.
-- 이 저장소에서 `lustscript/` 수정 사항을 검증할 때는 전역 바이너리가 아니라 반드시 로컬 `python -m lustscript`로 실행하세요.
+### 전역 실행 파일 (`lustyx` / `lx`)
+- `install.ps1`(Windows PowerShell) / `install.sh`(macOS·Linux)로 단일 실행 파일을 전역 설치하면 어느 폴더에서나 `lustyx` 또는 짧은 별칭 `lx`로 동일한 CLI 옵션을 사용할 수 있습니다.
+- 이 저장소에서 `lustyx/` 수정 사항을 검증할 때는 전역 바이너리가 아니라 반드시 로컬 `python -m lustyx`로 실행하세요.
 
 ### 필수 검증 규칙
-- `.ah` 파일을 생성·수정했다면 반드시 `python -m lustscript --check <파일.ah>`와 `python -m lustscript <파일.ah>`로 직접 실행해 **종료 코드 0** 및 의도치 않은 `[WARNING]`(`NoAftercareWarning`) 미발생을 확인하세요.
-- `lustscript/`를 수정했다면:
+- `.lx` 파일을 생성·수정했다면 반드시 `python -m lustyx --check <파일.lx>`와 `python -m lustyx <파일.lx>`로 직접 실행해 **종료 코드 0** 및 의도치 않은 `[WARNING]`(`NoAftercareWarning`) 미발생을 확인하세요.
+- `lustyx/`를 수정했다면:
   1. 외부 의존성 0개 원칙과 파이썬 내장 메서드 누수 차단 원칙을 유지하세요.
-  2. `python -m unittest discover -s tests -v` 및 주요 `.ah` 예제를 모두 실행해 회귀가 없는지 확인하세요.
-  3. 문법·메서드·예외·표준 모듈이 바뀌면 `README.md`, `docs/`(`docs/AGENTS-users.md` 포함), `AGENTS.md`, `lustscript-vscode/`, `web/`을 함께 동기화하세요.
+  2. `python -m unittest discover -s tests -v` 및 주요 `.lx` 예제를 모두 실행해 회귀가 없는지 확인하세요.
+  3. 문법·메서드·예외·표준 모듈이 바뀌면 `README.md`, `docs/`(`docs/AGENTS-users.md` 포함), `AGENTS.md`, `lustyx-vscode/`, `web/`을 함께 동기화하세요.
 
 ---
 
 ## 2. AI가 가장 자주 틀리는 절대 금지 사항 (Hard Rules)
 
-1. **파이썬/JS 내장 메서드 호출 금지**: `.append()`, `.pop()`, `.push()`, `.sort()`, `.insert()`, `.remove()`, `.clear()`, `.map()`, `.filter()`, `.strip()`, `.split()`, `.upper()`, `.lower()`, `.replace()`, `.join()`, `.keys()`, `.values()`, `.items()`, `.get()`, `.copy()`, `.reverse()`, `len()`, `typeof` 등은 **전부 차단되어 `LustRuntimeError`**(또는 `LustNameError`)가 발생합니다. 반드시 4절의 LustScript 전용 메서드(`.depth()`, `.tame()`, `.slip_in()`, `.banish()`, `.cleanse()` 등)와 `taste(x)` / `fits`만 쓰세요.
+1. **파이썬/JS 내장 메서드 호출 금지**: `.append()`, `.pop()`, `.push()`, `.sort()`, `.insert()`, `.remove()`, `.clear()`, `.map()`, `.filter()`, `.strip()`, `.split()`, `.upper()`, `.lower()`, `.replace()`, `.join()`, `.keys()`, `.values()`, `.items()`, `.get()`, `.copy()`, `.reverse()`, `len()`, `typeof` 등은 **전부 차단되어 `LustRuntimeError`**(또는 `LustNameError`)가 발생합니다. 반드시 4절의 Lustyx 전용 메서드(`.depth()`, `.tame()`, `.slip_in()`, `.banish()`, `.cleanse()` 등)와 `taste(x)` / `fits`만 쓰세요.
 2. **`+` 이종 타입 결합 및 딕셔너리 `+` 금지**: `"점수: " + 10`이나 `d1 + d2`는 `LustTypeError`입니다. 문자열 결합은 Moan-string `m"점수: {10}"` 또는 `"점수: " + (10 roleplay_as String)`, 딕셔너리 비파괴 병합은 `d1.entangle(d2)`를 사용하세요. (`+`는 숫자+숫자, 문자열+문자열, `Scar`+문자열, 리스트+리스트만 허용)
 3. **불리언 산술/비트/비교 금지**: `hard`/`soft`는 `+`, `-`, `*`, `/`, `~/`, `%`, `**`, `&`, `|`, `^`, `~`, `<<`, `>>`, `<`, `<=`, `>`, `>=`, 단항 `+`/`-`, `harder`/`gentler`에 사용할 수 없습니다(`LustTypeError`). 또한 정수 나눗셈은 `//`(한 줄 주석)가 아니라 **`~/`**입니다.
 4. **같은 블록 내 `climax` 뒤 코드 금지**: `climax` 실행 시 같은 블록에 후속 문장이 남아 있으면 **`PrematureClimaxError`**가 발생합니다. 조기 반환은 반드시 `tease (...) { climax x }`처럼 하위 블록의 마지막 문장으로 작성하세요.

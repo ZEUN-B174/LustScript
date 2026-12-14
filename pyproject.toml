@@ -3,20 +3,20 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "lustscript"
+name = "lustyx"
 dynamic = ["version"]
-description = "LustScript (.ah) — zero-dependency Python tree-walking interpreter with OOP, concurrency, modules, and Velvet Manor Web IDE"
+description = "Lustyx (.lx) — zero-dependency Python tree-walking interpreter with OOP, concurrency, modules, and Velvet Manor Web IDE"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
 dependencies = []
 
 [project.scripts]
-lustscript = "lustscript.cli:main"
-ah = "lustscript.cli:main"
+lustyx = "lustyx.cli:main"
+lx = "lustyx.cli:main"
 
 [tool.setuptools.dynamic]
-version = {attr = "lustscript.__version__"}
+version = {attr = "lustyx.__version__"}
 
 [tool.setuptools.packages.find]
-include = ["lustscript*"]
+include = ["lustyx*"]

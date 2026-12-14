@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-LustScript (.ah) Static Documentation + Web Playground Site Builder
-===================================================================
+Lustyx (.lx) Static Documentation + Web Playground Site Builder
+===============================================================
 외부 패키지 의존성 0개(Python 표준 라이브러리 전용)로 루트의 README.md, docs/*.md,
-lustscript/ 패키지, 예제 .ah 파일, lustscript-vscode 자산을 통합 빌드해 web/dist/를 생성합니다.
+lustyx/ 패키지, 예제 .lx 파일, lustyx-vscode 자산을 통합 빌드해 web/dist/를 생성합니다.
 
 사용법:
     python web/build.py
@@ -26,14 +26,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-import lustscript  # noqa: E402
+import lustyx  # noqa: E402
 
 WEB_ROOT = REPO_ROOT / "web"
 SRC_ROOT = WEB_ROOT / "src"
 DIST_ROOT = WEB_ROOT / "dist"
-GITHUB_REPO_URL = "https://github.com/ZEUN-B174/LustScript"
-LUSTSCRIPT_VERSION = lustscript.__version__
-LUSTSCRIPT_SHORT_VERSION = ".".join(LUSTSCRIPT_VERSION.split(".")[:2])
+GITHUB_REPO_URL = "https://github.com/ZEUN-B174/Lustyx"
+LUSTYX_VERSION = lustyx.__version__
+LUSTYX_SHORT_VERSION = ".".join(LUSTYX_VERSION.split(".")[:2])
 
 
 @dataclass
@@ -54,7 +54,7 @@ DOC_SPECS: List[DocSpec] = [
         out_rel="index.html",
         nav_num="00",
         nav_title="소개 & 치트시트",
-        page_title="LustScript (.ah) v1.0 — 공식 문서 & 웹 인터프리터",
+        page_title="Lustyx (.lx) v1.0 — 공식 문서 & 웹 인터프리터",
         is_home=True,
     ),
     DocSpec(
@@ -63,7 +63,7 @@ DOC_SPECS: List[DocSpec] = [
         out_rel="docs/01-basics.html",
         nav_num="01",
         nav_title="기초 문법",
-        page_title="01. 기초 문법 — LustScript",
+        page_title="01. 기초 문법 — Lustyx",
     ),
     DocSpec(
         slug="02-control-and-functions",
@@ -71,7 +71,7 @@ DOC_SPECS: List[DocSpec] = [
         out_rel="docs/02-control-and-functions.html",
         nav_num="02",
         nav_title="제어문 · 함수 · 예외 처리",
-        page_title="02. 제어문 · 함수 · 데코레이터 · 예외 처리 — LustScript",
+        page_title="02. 제어문 · 함수 · 데코레이터 · 예외 처리 — Lustyx",
     ),
     DocSpec(
         slug="03-collections-and-strings",
@@ -79,7 +79,7 @@ DOC_SPECS: List[DocSpec] = [
         out_rel="docs/03-collections-and-strings.html",
         nav_num="03",
         nav_title="컬렉션 · 문자열 · collar",
-        page_title="03. 컬렉션 · 문자열 메서드 & collar 잠금 — LustScript",
+        page_title="03. 컬렉션 · 문자열 메서드 & collar 잠금 — Lustyx",
     ),
     DocSpec(
         slug="04-oop",
@@ -87,7 +87,7 @@ DOC_SPECS: List[DocSpec] = [
         out_rel="docs/04-oop.html",
         nav_num="04",
         nav_title="객체지향 (Role · Contract)",
-        page_title="04. 객체지향 (Role · 상속 · Contract · 접근 제어) — LustScript",
+        page_title="04. 객체지향 (Role · 상속 · Contract · 접근 제어) — Lustyx",
     ),
     DocSpec(
         slug="05-advanced-runtime",
@@ -95,7 +95,7 @@ DOC_SPECS: List[DocSpec] = [
         out_rel="docs/05-advanced-runtime.html",
         nav_num="05",
         nav_title="동시성 & 런타임 안전장치",
-        page_title="05. 동시성 (cuffs · partner · orgy) & 런타임 안전장치 — LustScript",
+        page_title="05. 동시성 (cuffs · partner · orgy) & 런타임 안전장치 — Lustyx",
     ),
     DocSpec(
         slug="06-modules-and-stdlib",
@@ -103,7 +103,7 @@ DOC_SPECS: List[DocSpec] = [
         out_rel="docs/06-modules-and-stdlib.html",
         nav_num="06",
         nav_title="모듈 시스템 & 표준 모듈",
-        page_title="06. 모듈 시스템(invite)과 표준 모듈 — LustScript",
+        page_title="06. 모듈 시스템(invite)과 표준 모듈 — Lustyx",
     ),
     DocSpec(
         slug="07-errors-and-repl",
@@ -111,21 +111,21 @@ DOC_SPECS: List[DocSpec] = [
         out_rel="docs/07-errors-and-repl.html",
         nav_num="07",
         nav_title="에러 사전 & CLI / REPL",
-        page_title="07. 에러 · 경고 사전 & CLI/REPL 가이드 — LustScript",
+        page_title="07. 에러 · 경고 사전 & CLI/REPL 가이드 — Lustyx",
     ),
     DocSpec(
         slug="vscode-extension",
-        src_path=REPO_ROOT / "lustscript-vscode" / "README.md",
+        src_path=REPO_ROOT / "lustyx-vscode" / "README.md",
         out_rel="docs/vscode-extension.html",
         nav_num="VS",
         nav_title="VS Code 확장 안내",
-        page_title="VS Code 확장 안내 — LustScript",
+        page_title="VS Code 확장 안내 — Lustyx",
     ),
 ]
 
 
 # =============================================================================
-# LustScript Velvet Manor Static Syntax Highlighter (Zero External Dependencies)
+# Lustyx Velvet Manor Static Syntax Highlighter (Zero External Dependencies)
 # =============================================================================
 
 _KW_STRUCT = frozenset({"foreplay", "aftercare", "from", "invite"})
@@ -184,7 +184,7 @@ def _span(cls: str, text: str) -> str:
     return f'<span class="{cls}">{html.escape(text)}</span>'
 
 
-def highlight_lustscript(code: str) -> str:
+def highlight_lustyx(code: str) -> str:
     out: List[str] = []
     i = 0
     n = len(code)
@@ -252,7 +252,7 @@ def highlight_lustscript(code: str) -> str:
                             if depth == 0:
                                 break
                     idx += 1
-                out.append(highlight_lustscript(code[expr_start:idx]))
+                out.append(highlight_lustyx(code[expr_start:idx]))
                 if idx < n and code[idx] == "}":
                     out.append(_span("tok-interp-brace", "}"))
                     idx += 1
@@ -412,30 +412,30 @@ def rewrite_href(href: str, doc: DocSpec) -> str:
     path_part, sep, frag = href.partition("#")
     anchor = f"#{frag}" if sep else ""
 
-    # Example .ah files -> open directly in Web Playground
+    # Example .lx files -> open directly in Web Playground
     example_map = {
-        "hello.ah": "hello",
-        "hello_world.ah": "hello_world",
-        "velvet_trial.ah": "velvet_trial",
-        "demo.ah": "demo",
+        "hello.lx": "hello",
+        "hello_world.lx": "hello_world",
+        "velvet_trial.lx": "velvet_trial",
+        "demo.lx": "demo",
     }
     clean_name = Path(path_part).name
-    if clean_name in example_map and path_part.endswith(".ah"):
+    if clean_name in example_map and path_part.endswith(".lx"):
         return f"{root_prefix}playground/index.html?example={example_map[clean_name]}"
 
     if path_part in ("../README.md", "README.md"):
         return f"{root_prefix}index.html{anchor}"
-    if path_part == "lustscript-vscode/README.md":
+    if path_part == "lustyx-vscode/README.md":
         return f"{root_prefix}docs/vscode-extension.html{anchor}"
-    if path_part in ("lustscript-vscode/", "lustscript-vscode"):
-        return f"{GITHUB_REPO_URL}/tree/main/lustscript-vscode"
+    if path_part in ("lustyx-vscode/", "lustyx-vscode"):
+        return f"{GITHUB_REPO_URL}/tree/main/lustyx-vscode"
     if path_part in ("docs/AGENTS-users.md", "AGENTS-users.md", "../docs/AGENTS-users.md"):
         return f"{root_prefix}llms.txt"
     if path_part in ("AGENTS.md", "../AGENTS.md"):
         return f"{GITHUB_REPO_URL}/blob/main/AGENTS.md{anchor}"
     if path_part in ("LICENSE", "../LICENSE"):
         if doc.slug == "vscode-extension" and path_part == "LICENSE":
-            return f"{GITHUB_REPO_URL}/blob/main/lustscript-vscode/LICENSE{anchor}"
+            return f"{GITHUB_REPO_URL}/blob/main/lustyx-vscode/LICENSE{anchor}"
         return f"{GITHUB_REPO_URL}/blob/main/LICENSE{anchor}"
     if path_part.startswith("docs/") and path_part.endswith(".md"):
         stem = Path(path_part).stem
@@ -684,9 +684,9 @@ def convert_markdown(md_text: str, doc: DocSpec) -> Tuple[str, List[Dict[str, ob
             if i < n:
                 i += 1
             code_body = "\n".join(code_lines)
-            is_lust = lang in ("lustscript", "ah", "lust")
-            rendered_code = highlight_lustscript(code_body) if is_lust else html.escape(code_body)
-            lang_label = "lustscript (.ah)" if is_lust else (lang or "text")
+            is_lust = lang in ("lustyx", "lx", "lust")
+            rendered_code = highlight_lustyx(code_body) if is_lust else html.escape(code_body)
+            lang_label = "lustyx (.lx)" if is_lust else (lang or "text")
             run_btn_html = (
                 '<button class="code-btn code-btn-run" type="button" data-action="run-code">'
                 '▶ 실행</button>'
@@ -694,7 +694,7 @@ def convert_markdown(md_text: str, doc: DocSpec) -> Tuple[str, List[Dict[str, ob
                 else ""
             )
             out.append(
-                f'<div class="code-block{" is-lustscript" if is_lust else ""}">'
+                f'<div class="code-block{" is-lustyx" if is_lust else ""}">'
                 f'<div class="code-header">'
                 f'<span class="code-lang">{html.escape(lang_label)}</span>'
                 f'<div class="code-actions">{run_btn_html}'
@@ -895,14 +895,14 @@ def render_doc_page(
         hero_html = f"""
         <section class="hero-banner">
           <div class="hero-eyebrow">Velvet Manor Edition · Python 무의존성 + 브라우저 Pyodide WASM</div>
-          <h1 class="hero-title">LustScript (.ah) v1.0</h1>
+          <h1 class="hero-title">Lustyx (.lx) v1.0</h1>
           <p class="hero-desc">
             순수 Python 표준 라이브러리 기반 인터프리터와 브라우저 내장 웹 IDE를 한곳에서 만나보세요.
             문서의 모든 예제 코드 블록에서 <strong>▶ 실행</strong> 버튼을 누르면 즉시 웹 플레이그라운드에서 실행됩니다.
           </p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="./playground/index.html">▶ 웹 플레이그라운드 열기</a>
-            <a class="btn" href="./playground/index.html?example=velvet_trial">🎮 velvet_trial.ah 바로 플레이</a>
+            <a class="btn" href="./playground/index.html?example=velvet_trial">🎮 velvet_trial.lx 바로 플레이</a>
             <a class="btn btn-ghost" href="./docs/01-basics.html">기초 문법 시작하기 →</a>
           </div>
           <div class="hero-chips">
@@ -932,7 +932,7 @@ def render_doc_page(
         next_card = (
             f'<a class="pager-card next" href="{root_prefix}playground/index.html">'
             f'<span class="pager-label">직접 실행해 보기 →</span>'
-            f'<span class="pager-title">LustScript 웹 플레이그라운드</span></a>'
+            f'<span class="pager-title">Lustyx 웹 플레이그라운드</span></a>'
         )
 
     return f"""<!DOCTYPE html>
@@ -941,7 +941,7 @@ def render_doc_page(
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{html.escape(doc.page_title)}</title>
-  <link rel="icon" type="image/svg+xml" href="{root_prefix}assets/lustscript-dark.svg" />
+  <link rel="icon" type="image/svg+xml" href="{root_prefix}assets/lustyx-dark.svg" />
   <link rel="stylesheet" href="{root_prefix}assets/velvet.css" />
 </head>
 <body>
@@ -950,9 +950,9 @@ def render_doc_page(
       <button id="menu-toggle" class="menu-toggle" type="button" aria-label="사이드바 메뉴 열기">☰</button>
       <a class="brand-link" href="{root_prefix}index.html">
         <span class="brand-icon" aria-hidden="true">
-          <img src="{root_prefix}assets/lustscript-dark.svg" width="18" height="18" alt="" />
+          <img src="{root_prefix}assets/lustyx-dark.svg" width="18" height="18" alt="" />
         </span>
-        <span>LustScript</span>
+        <span>Lustyx</span>
         <span class="brand-badge">v1.0</span>
       </a>
       <nav class="nav-links" aria-label="주요 메뉴">
@@ -990,8 +990,8 @@ def render_doc_page(
         <div class="sidebar-title">바로 실행</div>
         <ul class="sidebar-list">
           <li><a class="sidebar-link" href="{root_prefix}playground/index.html"><span class="sidebar-num">▶</span><span>웹 인터프리터 IDE</span></a></li>
-          <li><a class="sidebar-link" href="{root_prefix}playground/index.html?example=hello_world"><span class="sidebar-num">★</span><span>hello_world.ah</span></a></li>
-          <li><a class="sidebar-link" href="{root_prefix}playground/index.html?example=velvet_trial"><span class="sidebar-num">🎮</span><span>velvet_trial.ah</span></a></li>
+          <li><a class="sidebar-link" href="{root_prefix}playground/index.html?example=hello_world"><span class="sidebar-num">★</span><span>hello_world.lx</span></a></li>
+          <li><a class="sidebar-link" href="{root_prefix}playground/index.html?example=velvet_trial"><span class="sidebar-num">🎮</span><span>velvet_trial.lx</span></a></li>
           <li><a class="sidebar-link" href="{root_prefix}playground/index.html?example=multifile"><span class="sidebar-num">⧉</span><span>멀티파일 invite 데모</span></a></li>
           <li><a class="sidebar-link" href="{GITHUB_REPO_URL}" target="_blank" rel="noopener"><span class="sidebar-num">↗</span><span>GitHub 저장소</span></a></li>
         </ul>
@@ -1038,11 +1038,11 @@ def render_doc_page(
 # =============================================================================
 
 def build_vscode_lang_bundle() -> str:
-    lang_data = (REPO_ROOT / "lustscript-vscode" / "languageData.js").read_text(encoding="utf-8")
-    parser_js = (REPO_ROOT / "lustscript-vscode" / "parser.js").read_text(encoding="utf-8")
-    analyzer = (REPO_ROOT / "lustscript-vscode" / "analyzer.js").read_text(encoding="utf-8")
+    lang_data = (REPO_ROOT / "lustyx-vscode" / "languageData.js").read_text(encoding="utf-8")
+    parser_js = (REPO_ROOT / "lustyx-vscode" / "parser.js").read_text(encoding="utf-8")
+    analyzer = (REPO_ROOT / "lustyx-vscode" / "analyzer.js").read_text(encoding="utf-8")
     return (
-        "/* Auto-generated browser bundle from lustscript-vscode/languageData.js, parser.js & analyzer.js */\n"
+        "/* Auto-generated browser bundle from lustyx-vscode/languageData.js, parser.js & analyzer.js */\n"
         "(function (global) {\n"
         "  'use strict';\n"
         "  const langMod = { exports: {} };\n"
@@ -1064,21 +1064,21 @@ def build_vscode_lang_bundle() -> str:
         "    if (id === './parser') return parserMod.exports;\n"
         "    throw new Error('Unknown module: ' + id);\n"
         "  });\n"
-        "  global.LustScriptLang = Object.assign({}, langMod.exports, parserMod.exports, analyzerMod.exports);\n"
+        "  global.LustyxLang = Object.assign({}, langMod.exports, parserMod.exports, analyzerMod.exports);\n"
         "})(window);\n"
     )
 
 
 def build_examples_js() -> str:
-    hello_code = (REPO_ROOT / "hello.ah").read_text(encoding="utf-8-sig")
-    hello_world_code = (REPO_ROOT / "hello_world.ah").read_text(encoding="utf-8-sig")
-    velvet_trial_code = (REPO_ROOT / "velvet_trial.ah").read_text(encoding="utf-8-sig")
-    demo_code = (REPO_ROOT / "demo.ah").read_text(encoding="utf-8-sig")
+    hello_code = (REPO_ROOT / "hello.lx").read_text(encoding="utf-8-sig")
+    hello_world_code = (REPO_ROOT / "hello_world.lx").read_text(encoding="utf-8-sig")
+    velvet_trial_code = (REPO_ROOT / "velvet_trial.lx").read_text(encoding="utf-8-sig")
+    demo_code = (REPO_ROOT / "demo.lx").read_text(encoding="utf-8-sig")
 
     multifile_main = """// 멀티파일 invite / from ... invite 데모
-// 상단의 'atelier.ah' 탭도 클릭해서 함께 수정해 보세요!
-invite "./atelier.ah" as atelier
-from "./atelier.ah" invite house_motto
+// 상단의 'atelier.lx' 탭도 클릭해서 함께 수정해 보세요!
+invite "./atelier.lx" as atelier
+from "./atelier.lx" invite house_motto
 
 foreplay {
     moan("=== 멀티파일 모듈 invite 실행 ===")
@@ -1089,7 +1089,7 @@ foreplay {
     guest.toast()
 } aftercare
 """
-    multifile_atelier = """// atelier.ah — main.ah에서 invite되는 커스텀 모듈
+    multifile_atelier = """// atelier.lx — main.lx에서 invite되는 커스텀 모듈
 chastity MANOR_NAME = "Velvet Manor"
 locked touch internal_secret = "외부 비공개"
 
@@ -1147,39 +1147,39 @@ foreplay {
 
     examples = {
         "hello": {
-            "entry": "hello.ah",
-            "files": {"hello.ah": hello_code},
-            "note": "hello.ah 예제를 불러왔습니다.",
+            "entry": "hello.lx",
+            "files": {"hello.lx": hello_code},
+            "note": "hello.lx 예제를 불러왔습니다.",
         },
         "hello_world": {
-            "entry": "hello_world.ah",
-            "files": {"hello_world.ah": hello_world_code},
-            "note": "hello_world.ah 풀 기능 예제를 불러왔습니다.",
+            "entry": "hello_world.lx",
+            "files": {"hello_world.lx": hello_world_code},
+            "note": "hello_world.lx 풀 기능 예제를 불러왔습니다.",
         },
         "velvet_trial": {
-            "entry": "velvet_trial.ah",
-            "files": {"velvet_trial.ah": velvet_trial_code},
-            "note": "velvet_trial.ah 대화형 게임을 불러왔습니다. 실행 후 콘솔에서 직접 입력해 보세요!",
+            "entry": "velvet_trial.lx",
+            "files": {"velvet_trial.lx": velvet_trial_code},
+            "note": "velvet_trial.lx 대화형 게임을 불러왔습니다. 실행 후 콘솔에서 직접 입력해 보세요!",
         },
         "demo": {
-            "entry": "demo.ah",
-            "files": {"demo.ah": demo_code},
-            "note": "demo.ah v1.0 종합 데모를 불러왔습니다.",
+            "entry": "demo.lx",
+            "files": {"demo.lx": demo_code},
+            "note": "demo.lx v1.0 종합 데모를 불러왔습니다.",
         },
         "multifile": {
-            "entry": "main.ah",
-            "files": {"main.ah": multifile_main, "atelier.ah": multifile_atelier},
-            "note": "멀티파일 워크스페이스(main.ah + atelier.ah)를 불러왔습니다.",
+            "entry": "main.lx",
+            "files": {"main.lx": multifile_main, "atelier.lx": multifile_atelier},
+            "note": "멀티파일 워크스페이스(main.lx + atelier.lx)를 불러왔습니다.",
         },
         "concurrency_inspector": {
-            "entry": "concurrency_demo.ah",
-            "files": {"concurrency_demo.ah": concurrency_inspector_code},
+            "entry": "concurrency_demo.lx",
+            "files": {"concurrency_demo.lx": concurrency_inspector_code},
             "note": "실행 후 우측 '인스펙터' 탭에서 워커와 실행 상한, 전역 심볼을 확인해 보세요!",
         },
     }
     return (
-        "/* Auto-generated playground example presets from root .ah files */\n"
-        "window.LUSTSCRIPT_EXAMPLES = "
+        "/* Auto-generated playground example presets from root .lx files */\n"
+        "window.LUSTYX_EXAMPLES = "
         + json.dumps(examples, ensure_ascii=False, indent=2)
         + ";\n"
     )
@@ -1346,8 +1346,8 @@ def build_site(out_dir: Optional[Path] = None, *, quiet: bool = False) -> Path:
     shutil.copy2(SRC_ROOT / "styles" / "velvet.css", dist_root / "assets" / "velvet.css")
     shutil.copy2(SRC_ROOT / "docs" / "docs.js", dist_root / "assets" / "docs.js")
     shutil.copy2(
-        REPO_ROOT / "lustscript-vscode" / "icons" / "lustscript-dark.svg",
-        dist_root / "assets" / "lustscript-dark.svg",
+        REPO_ROOT / "lustyx-vscode" / "icons" / "lustyx-dark.svg",
+        dist_root / "assets" / "lustyx-dark.svg",
     )
 
     # Copy playground frontend + runtime Python files
@@ -1355,10 +1355,10 @@ def build_site(out_dir: Optional[Path] = None, *, quiet: bool = False) -> Path:
         if src_file.is_file():
             shutil.copy2(src_file, dist_root / "playground" / src_file.name)
 
-    lust_pkg_dst = dist_root / "playground" / "runtime" / "lustscript"
+    lust_pkg_dst = dist_root / "playground" / "runtime" / "lustyx"
     lust_pkg_dst.mkdir(parents=True, exist_ok=True)
     pkg_filenames: List[str] = []
-    for py_file in sorted((REPO_ROOT / "lustscript").glob("*.py")):
+    for py_file in sorted((REPO_ROOT / "lustyx").glob("*.py")):
         shutil.copy2(py_file, lust_pkg_dst / py_file.name)
         pkg_filenames.append(py_file.name)
     shutil.copy2(
@@ -1366,12 +1366,12 @@ def build_site(out_dir: Optional[Path] = None, *, quiet: bool = False) -> Path:
         dist_root / "playground" / "runtime" / "web_runner.py",
     )
     (dist_root / "playground" / "runtime" / "manifest.json").write_text(
-        json.dumps({"version": LUSTSCRIPT_VERSION, "files": pkg_filenames}, ensure_ascii=False, indent=2),
+        json.dumps({"version": LUSTYX_VERSION, "files": pkg_filenames}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
 
     # Generate browser bundles
-    (dist_root / "playground" / "vendor" / "lustscript-lang.js").write_text(
+    (dist_root / "playground" / "vendor" / "lustyx-lang.js").write_text(
         build_vscode_lang_bundle(), encoding="utf-8"
     )
     (dist_root / "playground" / "examples.js").write_text(
@@ -1403,7 +1403,7 @@ def build_site(out_dir: Optional[Path] = None, *, quiet: bool = False) -> Path:
 
     if not quiet:
         print(
-            f"[build] LustScript 통합 정적 사이트 빌드 완료 -> {dist_root} "
+            f"[build] Lustyx 통합 정적 사이트 빌드 완료 -> {dist_root} "
             f"(문서 {len(available_docs)}페이지, 검색 항목 {len(search_index)}개)"
         )
     return dist_root

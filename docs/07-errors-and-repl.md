@@ -1,6 +1,6 @@
 # 07. 에러 · 경고 사전 & CLI / REPL 가이드
 
-이 문서는 LustScript v1.0.0의 26종 예외 클래스 계층, 경고, 그리고 CLI 및 대화형 REPL 사용법을 정리합니다.
+이 문서는 Lustyx v1.0.0의 26종 예외 클래스 계층, 경고, 그리고 CLI 및 대화형 REPL 사용법을 정리합니다.
 
 ---
 
@@ -74,14 +74,14 @@ BaseException
 
 ---
 
-## 2. CLI 실행 옵션 (`python -m lustscript` / `lustscript` / `ah`)
+## 2. CLI 실행 옵션 (`python -m lustyx` / `lustyx` / `lx`)
 
-전역 설치가 되어 있다면 `ah` 또는 `lustscript`로, 저장소 로컬에서는 `python -m lustscript`로 실행할 수 있습니다.
+전역 설치가 되어 있다면 `lx` 또는 `lustyx`로, 저장소 로컬에서는 `python -m lustyx`로 실행할 수 있습니다.
 
 | 옵션 | 설명 |
 | --- | --- |
 | `(인자 없음)` / `--repl` | 대화형 REPL 시작 |
-| `<file> [args...]` | `.ah` 파일 실행 (`file`이 `-`면 표준 입력 실행). 뒤따르는 인자는 `chamber.whispers()`로 전달 |
+| `<file> [args...]` | `.lx` 파일 실행 (`file`이 `-`면 표준 입력 실행). 뒤따르는 인자는 `chamber.whispers()`로 전달 |
 | `-c CODE` / `--eval CODE` | 한 줄 또는 문자열 코드 즉시 실행 (`-- a b`로 `script_args` 전달 가능) |
 | `-i` / `--inspect` | 파일 또는 `-c` 실행 후 전역 상태를 유지한 채 REPL로 진입 |
 | `--check` | 실행하지 않고 렉싱·파싱만 수행해 문법 오류 검증 (정상 종료 코드 `0`, 오류 `1`) |
@@ -90,25 +90,25 @@ BaseException
 | `--max-depth N` | 최대 호출 깊이 (`1~500`, 기본 `150`) |
 | `--max-range N` | 범위 리스트 최대 원소 수 (`0`은 무제한, 기본 `100,000`) |
 | `--no-limits` | `max_thrust=0`, `max_range=0`, `max_depth=500`으로 실행 상한 완화 |
-| `-V` / `--version` | 버전 문자열(`LustScript 1.0.0`) 출력 후 종료 |
+| `-V` / `--version` | 버전 문자열(`Lustyx 1.0.0`) 출력 후 종료 |
 | `-h` / `--help` | 도움말 출력 후 종료 |
 
 ```bash
 # 예시
-python -m lustscript --check hello.ah
-python -m lustscript -c "moan(1 + 2)"
-python -m lustscript -c "invite 'std/chamber' as c; moan(c.whispers())" -- foo bar
-python -m lustscript -q --no-limits heavy.ah
+python -m lustyx --check hello.lx
+python -m lustyx -c "moan(1 + 2)"
+python -m lustyx -c "invite 'std/chamber' as c; moan(c.whispers())" -- foo bar
+python -m lustyx -q --no-limits heavy.lx
 ```
 
 ---
 
 ## 3. 대화형 REPL 사용법
 
-파일이나 `-c`를 주지 않고 실행하면 대화형 REPL(`ah> `)이 시작됩니다.
+파일이나 `-c`를 주지 않고 실행하면 대화형 REPL(`lx> `)이 시작됩니다.
 
 - **자동 멀티라인 입력**: 괄호(`{}` `()` `[]`), 문자열(`"..."`, `r"..."`, `m"..."`), 블록 주석(`/* ... */`)이 닫히지 않은 상태에서 엔터를 누르면 자동으로 `... ` 프롬프트로 이어집니다.
 - **내장 REPL 명령**:
   - `help`: v1.0.0 문법 요약 도움말 표시
   - `exit` 또는 `quit`: REPL 종료 (`Ctrl+C` / `Ctrl+D` 지원)
-- **인스펙트 모드 (`-i`)**: 스크립트에서 발생한 `LustError`나 종료 후 변수·함수 상태를 그대로 유지한 채 `ah>` 프롬프트로 진입해 디버깅할 수 있습니다.
+- **인스펙트 모드 (`-i`)**: 스크립트에서 발생한 `LustError`나 종료 후 변수·함수 상태를 그대로 유지한 채 `lx>` 프롬프트로 진입해 디버깅할 수 있습니다.

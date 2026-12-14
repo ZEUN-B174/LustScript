@@ -238,7 +238,7 @@ for (const lxFile of ['hello.lx', 'hello_world.lx', 'demo.lx', 'velvet_trial.lx'
   ].join('\n');
   const res = analyzer.analyzeDocument(foreignCode);
   const byFix = (rep) => res.diagnostics.find((d) => d.quickFix && d.quickFix.replaceText && d.quickFix.replaceText.trim() === rep);
-  assert.ok(byFix('position'), 'def should suggest position');
+  assert.ok(byFix('pose'), 'def should suggest pose');
   assert.ok(byFix('touch'), 'let should suggest touch');
   assert.ok(byFix('chastity'), 'const should suggest chastity');
   assert.ok(byFix('//'), '# should suggest //');

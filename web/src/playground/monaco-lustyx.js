@@ -147,7 +147,7 @@
       structKeywords: ['foreplay', 'aftercare', 'from', 'invite'],
       flowKeywords: [
         'tease', 'rough', 'fantasy', 'scene', 'thrust', 'caress', 'in',
-        'edging', 'all_the_way', 'pace', 'deeper', 'safeword', 'climax',
+        'edging', 'till', 'all_the_way', 'pace', 'deeper', 'safeword', 'climax',
         'beg', 'punish', 'soothe', 'spank', 'as',
       ],
       declKeywords: ['touch', 'chastity', 'position', 'one_night', 'role', 'contract'],
@@ -519,15 +519,19 @@
 
         for (const kw of Object.values(Lang.KEYWORDS)) {
           seen.add(kw.label);
-          suggestions.push({
+          const item = {
             label: kw.label,
             kind: monaco.languages.CompletionItemKind.Keyword,
             detail: `[${kw.category}] ${kw.detail}`,
             documentation: { value: buildDocMarkdown(kw.label, kw.detail, kw.doc, kw.example) },
             insertText: kw.label,
-            sortText: '1_' + kw.label,
+            sortText: (kw.deprecated ? '9_' : '1_') + kw.label,
             range,
-          });
+          };
+          if (kw.deprecated && monaco.languages.CompletionItemTag) {
+            item.tags = [monaco.languages.CompletionItemTag.Deprecated];
+          }
+          suggestions.push(item);
         }
 
         for (const bi of Object.values(Lang.BUILTINS)) {
@@ -972,7 +976,7 @@
         const info = global.LustyxLang.analyzeDocument(model.getValue());
         const markers = info.diagnostics.map((d) => {
           const r = toMonacoRange(monaco, info.lineIndex, d.start, d.end);
-          return {
+          const marker = {
             severity:
               d.severity === 'error'
                 ? monaco.MarkerSeverity.Error
@@ -987,6 +991,10 @@
             endLineNumber: r.endLineNumber,
             endColumn: r.endColumn,
           };
+          if (Array.isArray(d.tags) && d.tags.includes('deprecated') && monaco.MarkerTag) {
+            marker.tags = [monaco.MarkerTag.Deprecated];
+          }
+          return marker;
         });
         monaco.editor.setModelMarkers(model, 'lustyx', markers);
         onDiagnostics(markers);

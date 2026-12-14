@@ -574,12 +574,17 @@ class Parser:
         return expr
 
     def _parse_range(self) -> Any:
-        expr = self._parse_bitor()
-        while self._match("EDGING", "ALL_THE_WAY"):
+        if self._match("EDGING", "TILL", "ALL_THE_WAY"):
             tok = self._previous()
             end_expr = self._parse_bitor()
             step_expr = self._parse_bitor() if self._match("PACE") else None
-            expr = RangeExpr(expr, end_expr, tok.kind == "ALL_THE_WAY", step_expr, tok.line)
+            return RangeExpr(LiteralExpr(0, tok.line), end_expr, tok.kind != "EDGING", step_expr, tok.line)
+        expr = self._parse_bitor()
+        while self._match("EDGING", "TILL", "ALL_THE_WAY"):
+            tok = self._previous()
+            end_expr = self._parse_bitor()
+            step_expr = self._parse_bitor() if self._match("PACE") else None
+            expr = RangeExpr(expr, end_expr, tok.kind != "EDGING", step_expr, tok.line)
         return expr
 
     def _parse_bitor(self) -> Any: return self._parse_left_assoc(self._parse_bitxor, "PIPE")

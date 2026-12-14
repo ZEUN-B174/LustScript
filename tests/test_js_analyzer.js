@@ -14,7 +14,7 @@ const analyzer = require(path.join(VSCODE_DIR, 'analyzer.js'));
 const runner = require(path.join(VSCODE_DIR, 'runner.js'));
 
 // 1. Language spec counts & metadata sync (v1.1.0)
-assert.strictEqual(Object.keys(lang.KEYWORDS).length, 48, 'Expected 48 keywords');
+assert.strictEqual(Object.keys(lang.KEYWORDS).length, 49, 'Expected 49 keywords');
 assert.strictEqual(Object.keys(lang.BUILTINS).length, 11, 'Expected 11 global builtins');
 assert.strictEqual(Object.keys(lang.CAST_TYPES).length, 5, 'Expected 5 roleplay_as types');
 assert.strictEqual(Object.keys(lang.FITS_TYPES).length, 17, 'Expected 17 fits types');
@@ -411,6 +411,40 @@ for (const lxFile of ['hello.lx', 'hello_world.lx', 'demo.lx', 'velvet_trial.lx'
     0,
     `2-pass analyzer must allow mutual recursion and forward roles: ${JSON.stringify(mutualRec.diagnostics)}`
   );
+
+  // Range shorthand (edging N, till N) & till keyword
+  const rangeShorthand = analyzer.analyzeDocument([
+    'foreplay {',
+    '    touch a = edging 5',
+    '    touch b = till 5 pace 2',
+    '    touch c = 1 till 5',
+    '    caress i in edging 5 { moan(i) }',
+    '    caress j in till 3 { moan(j) }',
+    '} aftercare',
+  ].join('\n'));
+  assert.strictEqual(
+    rangeShorthand.diagnostics.length,
+    0,
+    `Range shorthand & till must analyze cleanly: ${JSON.stringify(rangeShorthand.diagnostics)}`
+  );
+
+  // Deprecated all_the_way warning + Quick Fix to till
+  const depRange = analyzer.analyzeDocument([
+    'foreplay {',
+    '    touch a = 1 all_the_way 5',
+    '    touch b = all_the_way 3',
+    '} aftercare',
+  ].join('\n'));
+  const depDiags = depRange.diagnostics.filter((d) => d.code === 'deprecated-keyword');
+  assert.strictEqual(depDiags.length, 2, 'Both binary and unary all_the_way must emit deprecated-keyword warning');
+  for (const d of depDiags) {
+    assert.strictEqual(d.severity, 'warning');
+    assert.ok(Array.isArray(d.tags) && d.tags.includes('deprecated'));
+    assert.ok(d.quickFix && d.quickFix.replaceText === 'till');
+  }
+
+  const tillAsVar = analyzer.analyzeDocument('foreplay { touch till = 1 } aftercare\n');
+  assert.ok(tillAsVar.diagnostics.some((d) => d.code === 'syntax-error'), 'till is a reserved keyword');
 }
 
 // 7. Browser bundle (web/dist/playground/vendor/lustyx-lang.js) load check if built
@@ -420,7 +454,7 @@ if (fs.existsSync(bundlePath)) {
   const sandbox = { window: {} };
   vm.runInNewContext(bundleSrc, sandbox);
   assert.ok(sandbox.window.LustyxLang, 'Browser bundle must attach window.LustyxLang');
-  assert.strictEqual(Object.keys(sandbox.window.LustyxLang.KEYWORDS).length, 48);
+  assert.strictEqual(Object.keys(sandbox.window.LustyxLang.KEYWORDS).length, 49);
   const bRes = sandbox.window.LustyxLang.analyzeDocument('foreplay { moan(1) } aftercare');
   assert.strictEqual(bRes.diagnostics.length, 0);
 }

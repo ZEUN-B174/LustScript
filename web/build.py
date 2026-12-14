@@ -144,7 +144,7 @@ _KW_STRUCT = frozenset({"foreplay", "aftercare", "from", "invite"})
 _KW_FLOW = frozenset(
     {
         "tease", "rough", "fantasy", "scene", "thrust", "caress", "in",
-        "edging", "all_the_way", "pace", "deeper", "safeword", "climax",
+        "edging", "till", "all_the_way", "pace", "deeper", "safeword", "climax",
         "beg", "punish", "soothe", "spank", "as",
     }
 )
@@ -918,7 +918,7 @@ def render_doc_page(
             <a class="btn btn-ghost" href="./docs/01-basics.html">기초 문법 시작하기 →</a>
           </div>
           <div class="hero-chips">
-            <span class="hero-chip"><strong>48</strong>개 전용 키워드</span>
+            <span class="hero-chip"><strong>49</strong>개 전용 키워드</span>
             <span class="hero-chip"><strong>26</strong>종 커스텀 예외</span>
             <span class="hero-chip"><strong>OOP · 동시성 · collar · invite</strong></span>
             <span class="hero-chip"><strong>서버 0대</strong> · 브라우저 WASM 실행</span>
@@ -1170,7 +1170,7 @@ foreplay {
 
     touch pool = orgy(["Sera", "Kira"])
     touch box = [0]
-    caress n in 1 all_the_way 4 {
+    caress n in 1 till 4 {
         pool.dispatch(one_night(v) -> {
             lock.tie_up(2.0)
             beg {

@@ -23,7 +23,7 @@ KEYWORDS: dict[str, str] = {
     w: w.upper()
     for w in (
         "foreplay", "aftercare", "touch", "chastity", "hard", "soft", "dry",
-        "or", "and", "not", "in", "fits", "edging", "all_the_way", "pace",
+        "or", "and", "not", "in", "fits", "edging", "till", "all_the_way", "pace",
         "roleplay_as", "tease", "rough", "fantasy", "scene", "thrust", "caress",
         "deeper", "safeword", "position", "one_night", "climax", "beg", "punish",
         "soothe", "as", "spank", "harder", "gentler",

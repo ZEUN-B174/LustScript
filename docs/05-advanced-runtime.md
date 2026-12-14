@@ -98,7 +98,7 @@ foreplay {
 ```lustyx
 foreplay {
     touch pool = orgy(["Luna", "Aria"])
-    caress x in 1 all_the_way 4 {
+    caress x in 1 till 4 {
         pool.dispatch(one_night(v) -> v * v, x)
     }
     touch results = pool.finish(5.0)

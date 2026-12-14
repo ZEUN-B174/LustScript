@@ -116,7 +116,7 @@ foreplay {
         countdown gentler
     }
     touch odds = []
-    caress _, n in 1 all_the_way 9 pace 2 {
+    caress _, n in 1 till 9 pace 2 {
         tease n == 5 { deeper }
         odds.slide_in(n)
     }
@@ -177,7 +177,7 @@ foreplay {
     touch lock = cuffs()
     touch counter = [0]
     touch pool = orgy(["Luna", "Aria"])
-    caress x in 1 all_the_way 4 {
+    caress x in 1 till 4 {
         pool.dispatch(one_night(v) -> {
             lock.tie_up(2.0)
             beg {

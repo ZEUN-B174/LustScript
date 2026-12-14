@@ -1442,8 +1442,26 @@ class Parser {
   }
 
   parseRange() {
+    if (this.match('EDGING', 'TILL', 'ALL_THE_WAY')) {
+      const tok = this.previous();
+      const endExpr = this.parseBitOr();
+      const stepExpr = this.match('PACE') ? this.parseBitOr() : null;
+      return {
+        type: 'RangeExpr',
+        startExpr: { type: 'LiteralExpr', value: 0, kind: 'NUMBER', start: tok.start, end: tok.end, line: tok.line },
+        endExpr,
+        inclusive: tok.kind !== 'EDGING',
+        stepExpr,
+        opKind: tok.kind,
+        opStart: tok.start,
+        opEnd: tok.end,
+        start: tok.start,
+        end: (stepExpr || endExpr).end,
+        line: tok.line,
+      };
+    }
     let expr = this.parseBitOr();
-    while (this.match('EDGING', 'ALL_THE_WAY')) {
+    while (this.match('EDGING', 'TILL', 'ALL_THE_WAY')) {
       const tok = this.previous();
       const endExpr = this.parseBitOr();
       const stepExpr = this.match('PACE') ? this.parseBitOr() : null;
@@ -1451,8 +1469,11 @@ class Parser {
         type: 'RangeExpr',
         startExpr: expr,
         endExpr,
-        inclusive: tok.kind === 'ALL_THE_WAY',
+        inclusive: tok.kind !== 'EDGING',
         stepExpr,
+        opKind: tok.kind,
+        opStart: tok.start,
+        opEnd: tok.end,
         start: expr.start,
         end: (stepExpr || endExpr).end,
         line: tok.line,

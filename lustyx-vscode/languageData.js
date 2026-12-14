@@ -5,12 +5,13 @@
  * Aligned with lustyx/ (errors.py, lexer.py, values.py, interpreter.py).
  */
 
-const kw = (label, category, detail, doc, example = '') => ({
+const kw = (label, category, detail, doc, example = '', deprecated = false) => ({
   label,
   category,
   detail,
   doc,
   example,
+  deprecated,
 });
 
 const KEYWORDS = {
@@ -26,9 +27,10 @@ const KEYWORDS = {
   not: kw('not', '연산자', '논리 부정 NOT', '피연산자의 진릿값을 반전한 `Bool`을 반환합니다.', 'tease not valid { safeword }'),
   in: kw('in', '연산자', '컬렉션/문자열 포함 검사 및 caress 순회', '`List`, `Dict`(키), `Harem`, `String`에 대한 포함 여부를 검사합니다.', 'tease "a" in ["a", "b"] { moan("found") }'),
   fits: kw('fits', '연산자', '타입 / 예외 / role / contract 판별', '`expr fits Type|ErrorType|Role|Contract` 형태로 검사합니다.', 'tease err fits HardLimitError { moan("missing") }'),
-  edging: kw('edging', '범위', '반개구간 범위 [start, end)', '시작값 이상 끝값 미만의 정수 범위를 만듭니다.', 'caress i in 0 edging 5 { moan(i) }'),
-  all_the_way: kw('all_the_way', '범위', '폐구간 범위 [start, end]', '시작값 이상 끝값 이하의 정수 범위를 만듭니다.', 'caress i in 1 all_the_way 5 { moan(i) }'),
-  pace: kw('pace', '범위', '범위 보폭(step) 지정', '`edging` 또는 `all_the_way` 뒤에 정수 보폭을 지정합니다 (`0` 불가).', 'touch evens = 0 all_the_way 8 pace 2'),
+  edging: kw('edging', '범위', '반개구간 범위 [start, end) (시작 생략 시 0)', '시작값 이상 끝값 미만의 정수 범위를 만듭니다. 시작값을 생략하면 `0`부터 시작합니다(`edging 5` == `0 edging 5`).', 'caress i in edging 5 { moan(i) }'),
+  till: kw('till', '범위', '폐구간 범위 [start, end] (시작 생략 시 0)', '시작값 이상 끝값 이하의 정수 범위를 만듭니다. 시작값을 생략하면 `0`부터 시작합니다(`till 5` == `0 till 5`).', 'caress i in 1 till 5 { moan(i) }'),
+  all_the_way: kw('all_the_way', '범위', '[Deprecated] 폐구간 범위 [start, end] — 대신 till 사용 권장', '⚠️ **지원 중단 예정 (Deprecated)**: `till`의 하위 호환 별칭으로, 향후 메이저 버전에서 제거될 수 있습니다. 신규 코드에서는 `till`을 사용하세요. 시작값을 생략하면 `0`부터 시작합니다.', 'caress i in 1 till 5 { moan(i) }', true),
+  pace: kw('pace', '범위', '범위 보폭(step) 지정', '`edging`, `till`, `all_the_way` 뒤에 정수 보폭을 지정합니다 (`0` 불가).', 'touch evens = till 8 pace 2'),
   roleplay_as: kw('roleplay_as', '연산자', '명시적 형변환 (String/Number/Bool/List/Harem)', '값을 지정한 5종 내장 타입 중 하나로 변환합니다.', 'touch n = "42" roleplay_as Number'),
   tease: kw('tease', '제어문', '조건문 (if)', '조건이 Truthy일 때 블록을 실행합니다.', 'tease x > 0 {\n    moan(x)\n}'),
   rough: kw('rough', '제어문', '대체 분기 (else / rough tease / fantasy 기본 분기)', '`tease`의 else/elif 분기 또는 `fantasy`의 기본 분기로 사용합니다.', 'tease ok { moan("yes") } rough { moan("no") }'),

@@ -571,7 +571,12 @@ function createCompletionProvider() {
           );
           item.detail = `[${kw.category}] ${kw.detail}`;
           item.documentation = buildMarkdownDoc(kw.label, kw.detail, kw.doc, kw.example);
-          item.sortText = `3_${kw.label}`;
+          if (kw.deprecated && vscode.CompletionItemTag) {
+            item.tags = [vscode.CompletionItemTag.Deprecated];
+            item.sortText = `9_${kw.label}`;
+          } else {
+            item.sortText = `3_${kw.label}`;
+          }
           items.push(item);
         }
 
@@ -1387,6 +1392,9 @@ function updateDiagnostics(document, collection) {
     const diag = new vscode.Diagnostic(range, d.message, severity);
     diag.source = DIAGNOSTIC_SOURCE;
     diag.code = d.code;
+    if (Array.isArray(d.tags) && d.tags.includes('deprecated') && vscode.DiagnosticTag) {
+      diag.tags = [vscode.DiagnosticTag.Deprecated];
+    }
     return diag;
   });
 

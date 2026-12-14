@@ -54,7 +54,7 @@
   "Caress Loop": {
     "prefix": "caress",
     "body": [
-      "caress ${1:item} in ${2:1 all_the_way 5} {",
+      "caress ${1:item} in ${2:1 till 5} {",
       "    $0",
       "}"
     ],

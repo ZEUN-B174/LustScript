@@ -66,7 +66,7 @@ def run_code(code: str, *, interactive: bool = True, **interp_kwargs) -> tuple[I
 class TestMetadataAndSyntax(unittest.TestCase):
     def test_package_constants(self) -> None:
         self.assertEqual(__version__, "1.1.0")
-        self.assertEqual(len(KEYWORDS), 48)
+        self.assertEqual(len(KEYWORDS), 49)
         self.assertEqual(len(BUILTIN_TYPE_NAMES), 17)
         self.assertEqual(len(RUNTIME_ERROR_TYPES), 24)
         self.assertEqual(len(RESERVED_GLOBAL_TYPE_NAMES), 41)
@@ -449,7 +449,33 @@ class TestControlFlowFunctionsAndDecorators(unittest.TestCase):
         }
         swear(pairs == ["a=1", "b=2"])
         swear((0 edging 5 pace 2) == [0, 2, 4])
+        swear((1 till 5) == [1, 2, 3, 4, 5])
+        swear((5 till 1 pace -2) == [5, 3, 1])
         swear((5 all_the_way 1 pace -2) == [5, 3, 1])
+        swear((edging 5) == [0, 1, 2, 3, 4])
+        swear((edging 0) == [])
+        swear((edging 6 pace 2) == [0, 2, 4])
+        swear((edging -4 pace -1) == [0, -1, -2, -3])
+        swear((till 4) == [0, 1, 2, 3, 4])
+        swear((till 0) == [0])
+        swear((till 6 pace 2) == [0, 2, 4, 6])
+        swear((all_the_way 3) == [0, 1, 2, 3])
+        swear(3 in edging 5)
+        swear(5 not in edging 5)
+        swear(5 in till 5)
+
+        touch lazy_sum = 0
+        caress i in edging 50 {
+            lazy_sum += i
+            tease i == 4 { safeword }
+        }
+        swear(lazy_sum == 10)
+
+        touch till_acc = []
+        caress i in till 3 {
+            till_acc.slide_in(i)
+        }
+        swear(till_acc == [0, 1, 2, 3])
         """
         run_code(code, max_range=10)
 
@@ -457,6 +483,16 @@ class TestControlFlowFunctionsAndDecorators(unittest.TestCase):
             run_code("thrust hard { touch x = 1 }", max_thrust=20)
         with self.assertRaises(RangeLimitError):
             run_code("touch a = 0 edging 100", max_range=10)
+        with self.assertRaises(RangeLimitError):
+            run_code("touch a = edging 100", max_range=10)
+        with self.assertRaises(RangeLimitError):
+            run_code("touch a = till 100", max_range=10)
+        with self.assertRaises(LustSyntaxError):
+            run_code("touch till = 1")
+        with self.assertRaises(LustSyntaxError):
+            run_code("touch a = edging")
+        with self.assertRaises(LustSyntaxError):
+            run_code("touch a = till")
 
     def test_position_one_night_defaults_kwargs_and_recursion(self) -> None:
         code = """

@@ -112,7 +112,7 @@ foreplay {
 | 조건문 | `tease cond { ... } rough tease cond2 { ... } rough { ... }` | `if / elif / else` 대응 |
 | 값 분기 | `fantasy x { scene 1, 2 { ... } rough { ... } }` | 자동 탈출, 다중 값 쉼표 나열 가능 |
 | 반복문 | `thrust cond { ... }`, `caress a, b in iter { ... }` | 제어: `deeper`(continue), `safeword`(break) |
-| 범위 | `0 edging 5`, `1 all_the_way 5 pace 2` | `edging`: 끝 제외, `all_the_way`: 끝 포함 |
+| 범위 | `edging 5`, `0 edging 5`, `1 till 5 pace 2` | `edging`: 끝 제외, `till`: 끝 포함, 시작 생략 시 `0` (`all_the_way`는 deprecated 별칭) |
 | 함수 / 람다 | `position f(a, b = 1) { climax a + b }`, `one_night(x) -> x * 2` | 키워드 인자 지원, 기본 반환 `dry` |
 | 데코레이터 | `@gag`, `@blindfold` | `position` 및 `role` 메서드 전용 |
 | 예외 처리 | `beg { ... } punish (HardLimitError as err) { ... } soothe { ... }` | 발생 `spank "메시지"`, 재발생 단독 `spank` |

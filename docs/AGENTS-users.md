@@ -41,9 +41,9 @@ lustyx -h                       # 도움말 출력 (--help)
    - 일반 `.lx` 파일/표준 입력(`-`)은 C의 `main()`처럼 최상위에 선언문(`invite`, `from ... invite`, `touch`, `chastity`, `position`, `dom role`/`role`, `contract`, `locked ...`)과 **최대 1개의 `foreplay { ... } aftercare`**만 허용합니다(일반 실행문을 `foreplay` 밖에 쓰거나 중첩·중복 `foreplay`를 쓰면 `LustSyntaxError`). 직접 실행 시 `foreplay`가 없으면 `LustRuntimeError`가 발생하며, 모듈(`invite`)로 불러올 때는 `foreplay`가 없어도 되고 있어도 실행·경고 없이 자동 건너뜁니다(REPL만 예외적으로 `foreplay` 없이 최상위 실행 허용).
    - `foreplay { ... } aftercare` 끝의 `aftercare`를 생략하지 마세요(`NoAftercareWarning`). `foreplay` 내부에서 `climax`(종료 코드 `0`) 또는 `climax 0..255`로 종료할 수 있습니다(`1..255`는 `LustExit`).
    - 예외 정리용 `beg { ... } [punish (...) { ... }...] [soothe { ... }]`에서는 `punish`와 `soothe` 중 하나 이상이 필수이며, `soothe { ... }` 내부에서 바깥으로 탈출하는 `climax`/`safeword`/`deeper`는 금지됩니다(`LustSyntaxError`).
-7. **키워드(48개) 및 전역 예약 타입/예외명(41개) 사용 금지**:
-   - **키워드 48개** (`.attr`, `role` 필드/메서드명, `contract` 메서드명, `from ... invite` 원본 멤버명 제외):
-     > `foreplay`, `aftercare`, `touch`, `chastity`, `hard`, `soft`, `dry`, `or`, `and`, `not`, `in`, `fits`, `edging`, `all_the_way`, `pace`, `roleplay_as`, `tease`, `rough`, `fantasy`, `scene`, `thrust`, `caress`, `deeper`, `safeword`, `position`, `one_night`, `climax`, `beg`, `punish`, `soothe`, `as`, `spank`, `harder`, `gentler`, `dom`, `role`, `sub`, `submits_to`, `contract`, `exposed`, `intimate`, `locked`, `obey`, `freeuse`, `self`, `master`, `invite`, `from`
+7. **키워드(49개) 및 전역 예약 타입/예외명(41개) 사용 금지**:
+   - **키워드 49개** (`.attr`, `role` 필드/메서드명, `contract` 메서드명, `from ... invite` 원본 멤버명 제외):
+     > `foreplay`, `aftercare`, `touch`, `chastity`, `hard`, `soft`, `dry`, `or`, `and`, `not`, `in`, `fits`, `edging`, `till`, `all_the_way`, `pace`, `roleplay_as`, `tease`, `rough`, `fantasy`, `scene`, `thrust`, `caress`, `deeper`, `safeword`, `position`, `one_night`, `climax`, `beg`, `punish`, `soothe`, `as`, `spank`, `harder`, `gentler`, `dom`, `role`, `sub`, `submits_to`, `contract`, `exposed`, `intimate`, `locked`, `obey`, `freeuse`, `self`, `master`, `invite`, `from`
    - **전역 예약 타입/예외명 41개** (어떤 스코프에서도 변수·함수·`role` 이름으로 재선언/가리기 금지 — `ChastityViolationError`):
      > `Dry`, `Bool`, `Number`, `String`, `List`, `Dict`, `Harem`, `Position`, `Role`, `Contract`, `Scar`, `Module`, `Cuffs`, `Partner`, `Orgy`, `Type`, `ErrorType`, `LustRuntimeError`, `LustNameError`, `LustTypeError`, `TabooKeyError`, `TooDeepError`, `OverstimulatedError`, `RangeLimitError`, `DryCollectionError`, `DryPullOutError`, `HardLimitError`, `ChastityViolationError`, `CollarViolationError`, `PrematureClimaxError`, `IgnoredSafewordError`, `TangledBondageError`, `SpankError`, `BoundaryViolationError`, `ContractBreachError`, `DisobedienceError`, `ModuleInviteError`, `CircularInviteError`, `BlindfoldedError`, `PillowtalkError`, `SwearError`
 8. **딕셔너리 안전 규칙**: 없는 키에 `d[k]` 접근/복합 대입/증감/`unfasten(k)` 시 `HardLimitError`가 발생합니다(안전 조회는 `d.peek(k, default)` 또는 `d.holds(k)`). 키는 `String`/`Number`(NaN 제외)/`Bool`/`dry`만 허용됩니다(그 외 `TabooKeyError`).
@@ -74,7 +74,7 @@ lustyx -h                       # 도움말 출력 (--help)
   - `fantasy expr { scene v1, v2 { ... } ... [rough { ... }] }` (자동 탈출, 값 동등 비교 분기)
   - `thrust cond { ... }` (기본 최대 100,000회 초과 시 `IgnoredSafewordError`; `--no-limits`/`chamber.set_safewords()`로 조절 가능)
   - `caress x in iter { ... }` / `caress a, b in iter { ... }` (`List`/`Harem`/`String`/`RangeExpr`: `(idx, val)`, `Dict`: `(key, val)`; `RangeExpr` 직결 시 $O(1)$ 지연 순회)
-  - 정수 범위 표현식(`LustList` 생성, 기본 최대 100,000개 초과 시 `RangeLimitError`, `caress` 직결 시 지연 순회): `start edging end` (`[start, end)`), `start all_the_way end` (`[start, end]`), 선택 보폭 `... pace step` (정수 전용, `step == 0` 불가)
+  - 정수 범위 표현식(`LustList` 생성, 기본 최대 100,000개 초과 시 `RangeLimitError`, `caress` 직결 시 지연 순회): `[start] edging end` (`[start, end)`), `[start] till end` (`[start, end]`, 시작값 생략 시 `0`; 구 별칭 `all_the_way`는 향후 메이저 버전에서 제거될 수 있는 deprecated 문법이므로 신규 코드에서는 `till` 사용), 선택 보폭 `... pace step` (정수 전용, `step == 0` 불가)
   - `deeper` (`continue`), `safeword` (`break`) — 반복문 외부 및 내부 함수 경계 너머 사용 시 `LustSyntaxError`
 - **함수 / 람다 / 데코레이터**:
   - `position fn(a, b = 10) { climax a + b }` (키워드 인자 `fn(b=2)` 지원, 기본값은 호출 시점 평가, 중복 매개변수명 정적 차단, 기본 반환 `dry`, 기본 호출 깊이 150 초과 시 `OverstimulatedError`)

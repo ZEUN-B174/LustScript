@@ -31,7 +31,7 @@ REPL 명령어:
   harem([1, 2, 2])        하렘(Harem)    swear(cond, "msg")      단언(assert)
   moan(x)                 표준 출력      whisper(x) / whimper(x) 디버그 / 에러 출력
   tease cond { ... }      조건문         fantasy x { scene ... } 값 분기 매칭
-  caress x in 1 all_the_way 5 { ... }    반복문 (범위: edging / all_the_way / pace)
+  caress x in 1 till 5 { ... }           반복문 (범위: edging / till / pace, 시작 생략=0)
   position f(a, b = 1) { climax a + b }  함수 · 키워드 인자 · 람다(one_night)
   dom role / role / sub / contract       객체지향 (obey, freeuse, master, moan_as)
   cuffs() / partner(...) / orgy(2)       동시성 (웹 Pyodide 지연 실행 자동 폴백)

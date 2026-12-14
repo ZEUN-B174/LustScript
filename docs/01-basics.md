@@ -86,10 +86,10 @@ foreplay {
 
 ## 4. 키워드 및 전역 예약 이름
 
-### 예약 키워드 (48개)
-아래 48개 키워드는 일반 변수·함수·`role`·매개변수 이름으로 사용할 수 없습니다(`LustSyntaxError`).
+### 예약 키워드 (49개)
+아래 49개 키워드는 일반 변수·함수·`role`·매개변수 이름으로 사용할 수 없습니다(`LustSyntaxError`).
 
-> `foreplay`, `aftercare`, `touch`, `chastity`, `hard`, `soft`, `dry`, `or`, `and`, `not`, `in`, `fits`, `edging`, `all_the_way`, `pace`, `roleplay_as`, `tease`, `rough`, `fantasy`, `scene`, `thrust`, `caress`, `deeper`, `safeword`, `position`, `one_night`, `climax`, `beg`, `punish`, `soothe`, `as`, `spank`, `harder`, `gentler`, `dom`, `role`, `sub`, `submits_to`, `contract`, `exposed`, `intimate`, `locked`, `obey`, `freeuse`, `self`, `master`, `invite`, `from`
+> `foreplay`, `aftercare`, `touch`, `chastity`, `hard`, `soft`, `dry`, `or`, `and`, `not`, `in`, `fits`, `edging`, `till`, `all_the_way`, `pace`, `roleplay_as`, `tease`, `rough`, `fantasy`, `scene`, `thrust`, `caress`, `deeper`, `safeword`, `position`, `one_night`, `climax`, `beg`, `punish`, `soothe`, `as`, `spank`, `harder`, `gentler`, `dom`, `role`, `sub`, `submits_to`, `contract`, `exposed`, `intimate`, `locked`, `obey`, `freeuse`, `self`, `master`, `invite`, `from`
 
 - 예외: `.` 뒤 속성명, `role` 내부의 필드/메서드명, `contract` 내부 메서드명, `from "..." invite`의 원본 멤버명 자리에는 키워드를 쓸 수 있습니다. 단, `from "..." invite`로 예약어 멤버를 가져올 때는 `as 별칭`을 반드시 지정해야 합니다.
 - `master`는 `role` 메서드 내부에서 `master.메서드(...)` 형태로만 사용할 수 있습니다.
@@ -160,7 +160,7 @@ foreplay {
 | 4 | `not` | 우결합 | 논리 NOT (`Bool` 반환) |
 | 5 | `==`, `!=` | 좌결합 | 재귀 동등 비교 (`hard != 1`, `NaN != NaN`) |
 | 6 | `<`, `<=`, `>`, `>=`, `in`, `not in`, `fits` | 좌결합 | 대소 비교, 포함 검사, 타입/역할/규약/예외 판별 |
-| 7 | `edging`, `all_the_way` (+ `pace`) | 좌결합 | 정수 범위 리스트 생성 |
+| 7 | `edging`, `till` (+ `pace`) | 좌결합 / 전위 | 정수 범위 리스트 생성 (시작값 생략 시 `0`; `all_the_way`는 deprecated 별칭) |
 | 8 | `\|` | 좌결합 | 비트 OR (정수 전용) |
 | 9 | `^` | 좌결합 | 비트 XOR (정수 전용) |
 | 10 | `&` | 좌결합 | 비트 AND (정수 전용) |

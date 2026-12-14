@@ -64,17 +64,20 @@ foreplay {
 } aftercare
 ```
 
-### 정수 범위 표현식 (`edging`, `all_the_way`, `pace`)
-- `start edging end`: `start` 이상 `end` 미만 (`[start, end)`)
-- `start all_the_way end`: `start` 이상 `end` 이하 (`[start, end]`)
+### 정수 범위 표현식 (`edging`, `till`, `pace`)
+- `start edging end` / `edging end`: `start` 이상 `end` 미만 (`[start, end)`, 시작값 생략 시 `0`)
+- `start till end` / `till end`: `start` 이상 `end` 이하 (`[start, end]`, 시작값 생략 시 `0`)
 - `... pace step`: 정수 보폭 지정(기본 `1`, `step == 0`이면 `LustRuntimeError`).
 
-범위 표현식을 일반 식(예: `touch arr = 1 all_the_way 5`)으로 평가하면 `List`를 생성하며, 기본 원소 수 상한(`100,000`개)을 초과하면 **`RangeLimitError`**가 발생합니다. 반면 `caress`에 직접 연결하면 메모리 리스트를 만들지 않고 $O(1)$ 지연 순회합니다.
+> **지원 중단 예정 (Deprecated):** 기존 `all_the_way` 키워드는 하위 호환을 위해 `till`과 동일한 별칭으로 당분간 계속 동작하지만, **향후 메이저 버전에서 지원이 중단(제거)될 수 있습니다.** 신규 코드에서는 `till`을 사용하세요.
+
+범위 표현식을 일반 식(예: `touch arr = 1 till 5`, `touch nums = edging 5`)으로 평가하면 `List`를 생성하며, 기본 원소 수 상한(`100,000`개)을 초과하면 **`RangeLimitError`**가 발생합니다. 반면 `caress`에 직접 연결하면 메모리 리스트를 만들지 않고 $O(1)$ 지연 순회합니다.
 
 ```lustyx
 foreplay {
-    touch evens = 2 all_the_way 8 pace 2
-    moan("짝수 리스트:", evens)
+    touch evens = 2 till 8 pace 2
+    touch zero_to_four = edging 5
+    moan("짝수 리스트:", evens, "0..4:", zero_to_four)
 } aftercare
 ```
 

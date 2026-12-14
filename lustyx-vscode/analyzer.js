@@ -489,15 +489,17 @@ function analyzeDocument(text, options = {}) {
     resolveVar,
   };
 
-  const addLocalDiag = (start, end, message, code, severity = 'error', quickFix = null) => {
-    diagnostics.push({
+  const addLocalDiag = (start, end, message, code, severity = 'error', quickFix = null, tags = null) => {
+    const entry = {
       start,
       end: Math.max(start + 1, end),
       message,
       code,
       severity,
       quickFix,
-    });
+    };
+    if (Array.isArray(tags) && tags.length > 0) entry.tags = tags;
+    diagnostics.push(entry);
   };
 
   // Pre-seed globals so checkUndefined accepts builtins and reserved types
@@ -535,6 +537,22 @@ function analyzeDocument(text, options = {}) {
         checkExpr(expr.falseExpr);
         return;
       case 'RangeExpr':
+        if (expr.opKind === 'ALL_THE_WAY' && typeof expr.opStart === 'number') {
+          addLocalDiag(
+            expr.opStart,
+            expr.opEnd,
+            "'all_the_way'는 향후 메이저 버전에서 지원이 중단될 수 있는 구 문법입니다. 대신 'till'을 사용하세요.",
+            'deprecated-keyword',
+            'warning',
+            {
+              title: "'all_the_way'를 'till'로 치환",
+              replaceStart: expr.opStart,
+              replaceEnd: expr.opEnd,
+              replaceText: 'till',
+            },
+            ['deprecated']
+          );
+        }
         checkExpr(expr.startExpr);
         checkExpr(expr.endExpr);
         if (expr.stepExpr) checkExpr(expr.stepExpr);

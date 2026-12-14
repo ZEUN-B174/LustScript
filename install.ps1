@@ -4,8 +4,8 @@
 
 .DESCRIPTION
     Downloads the standalone lustyx-windows-x64.exe from GitHub Releases
-    (with SHA-256 verification), installs lustyx.exe and its short alias
-    lx.exe into %LOCALAPPDATA%\Lustyx\bin, and registers the directory in
+    (with SHA-256 verification), installs lustyx.exe into
+    %LOCALAPPDATA%\Lustyx\bin, and registers the directory in
     the current user's PATH.
 
 .EXAMPLE
@@ -98,12 +98,9 @@ function Remove-FromUserPath {
 
 if ($Uninstall) {
     $exePath = Join-Path $InstallDir 'lustyx.exe'
-    $aliasPath = Join-Path $InstallDir 'lx.exe'
-    foreach ($target in @($aliasPath, $exePath)) {
-        if (Test-Path -LiteralPath $target) {
-            Remove-Item -LiteralPath $target -Force
-            Write-Host "[Lustyx] Removed: $target"
-        }
+    if (Test-Path -LiteralPath $exePath) {
+        Remove-Item -LiteralPath $exePath -Force
+        Write-Host "[Lustyx] Removed: $exePath"
     }
     if (-not $NoPath) {
         Remove-FromUserPath -Dir $InstallDir
@@ -187,22 +184,12 @@ try {
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 
     $destExe = Join-Path $InstallDir 'lustyx.exe'
-    $destAlias = Join-Path $InstallDir 'lx.exe'
 
-    if (Test-Path -LiteralPath $destAlias) {
-        Remove-Item -LiteralPath $destAlias -Force
-    }
     if (Test-Path -LiteralPath $destExe) {
         Remove-Item -LiteralPath $destExe -Force
     }
 
     Move-Item -LiteralPath $stagedExe -Destination $destExe -Force
-
-    try {
-        New-Item -ItemType HardLink -Path $destAlias -Target $destExe | Out-Null
-    } catch {
-        Copy-Item -LiteralPath $destExe -Destination $destAlias -Force
-    }
 
     if (-not $NoPath) {
         Add-ToUserPath -Dir $InstallDir
@@ -211,13 +198,12 @@ try {
     Write-Host ''
     Write-Host '[Lustyx] Installation complete!'
     Write-Host "  Binary : $destExe"
-    Write-Host "  Alias  : $destAlias"
     Write-Host ''
     Write-Host 'Try running (open a new terminal if another window does not see it yet):'
     Write-Host '  lustyx --version'
     Write-Host '  lustyx --help'
-    Write-Host '  lx'
-    Write-Host '  lx hello.lx'
+    Write-Host '  lustyx'
+    Write-Host '  lustyx hello.lx'
 } finally {
     if (Test-Path -LiteralPath $tempRoot) {
         Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue

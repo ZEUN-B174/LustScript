@@ -74,9 +74,9 @@ BaseException
 
 ---
 
-## 2. CLI 실행 옵션 (`python -m lustyx` / `lustyx` / `lx`)
+## 2. CLI 실행 옵션 (`python -m lustyx` / `lustyx`)
 
-전역 설치가 되어 있다면 `lx` 또는 `lustyx`로, 저장소 로컬에서는 `python -m lustyx`로 실행할 수 있습니다.
+전역 설치가 되어 있다면 `lustyx`로, 저장소 로컬에서는 `python -m lustyx`로 실행할 수 있습니다.
 
 | 옵션 | 설명 |
 | --- | --- |

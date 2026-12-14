@@ -174,8 +174,8 @@
             "python"
           ],
           "enumDescriptions": [
-            "자동 감지 (워크스페이스에 lustyx 패키지가 있으면 Python, 아니면 전역 lustyx/lx 실행 파일 우선)",
-            "전역 단일 실행 파일 (lustyx / lx)로 실행",
+            "자동 감지 (워크스페이스에 lustyx 패키지가 있으면 Python, 아니면 전역 lustyx 실행 파일 우선)",
+            "전역 단일 실행 파일 (lustyx)로 실행",
             "Python + lustyx 패키지(-m lustyx)로 실행"
           ],
           "default": "auto",
@@ -184,7 +184,7 @@
         "lustyx.runner.executablePath": {
           "type": "string",
           "default": "",
-          "description": "Optional path to the standalone 'lustyx' or 'lx' executable. Leave empty to auto-detect from PATH or default install directories."
+          "description": "Optional path to the standalone 'lustyx' executable. Leave empty to auto-detect from PATH or default install directories."
         },
         "lustyx.runner.pythonPath": {
           "type": "string",

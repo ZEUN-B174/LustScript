@@ -65,7 +65,7 @@ function findOnPath(candidates, envPath, platform = process.platform) {
 }
 
 /**
- * Resolves the standalone `lustyx` / `lx` executable.
+ * Resolves the standalone `lustyx` executable.
  */
 function resolveExecutableRuntime(options = {}) {
   const platform = options.platform || process.platform;
@@ -113,10 +113,10 @@ function resolveExecutableRuntime(options = {}) {
     };
   }
 
-  const binNames = platform === 'win32' ? ['lustyx.exe', 'lx.exe'] : ['lustyx', 'lx'];
+  const binNames = platform === 'win32' ? ['lustyx.exe'] : ['lustyx'];
 
   // 1. PATH lookup (matches what the user runs directly in terminal)
-  const onPath = findOnPath(['lustyx', 'lx'], env.PATH || env.Path, platform);
+  const onPath = findOnPath(['lustyx'], env.PATH || env.Path, platform);
   if (onPath) {
     return {
       ok: true,
@@ -171,7 +171,7 @@ function resolveExecutableRuntime(options = {}) {
     mode: 'executable',
     missing: 'executable',
     reason:
-      "설치된 'lustyx' / 'lx' 실행 파일을 찾지 못했습니다. install.ps1(또는 install.sh)로 설치하거나 설정 'lustyx.runner.executablePath'를 지정하세요.",
+      "설치된 'lustyx' 실행 파일을 찾지 못했습니다. install.ps1(또는 install.sh)로 설치하거나 설정 'lustyx.runner.executablePath'를 지정하세요.",
   };
 }
 
@@ -372,7 +372,7 @@ function resolveRuntime(requestedMode, options = {}) {
     if (py.ok) return py;
   }
 
-  // 3. Otherwise prefer installed standalone executable (`lustyx` / `lx`), falling back to Python
+  // 3. Otherwise prefer installed standalone executable (`lustyx`), falling back to Python
   const exe = resolveExecutableRuntime(options);
   if (exe.ok) return exe;
 
@@ -384,7 +384,7 @@ function resolveRuntime(requestedMode, options = {}) {
     mode: 'auto',
     missing: 'both',
     reason:
-      "Lustyx 실행기(lustyx/lx 실행 파일 또는 Python + lustyx 패키지)를 찾지 못했습니다. 설정에서 경로를 지정하거나 실행 파일을 설치하세요.",
+      "Lustyx 실행기(lustyx 실행 파일 또는 Python + lustyx 패키지)를 찾지 못했습니다. 설정에서 경로를 지정하거나 실행 파일을 설치하세요.",
   };
 }
 

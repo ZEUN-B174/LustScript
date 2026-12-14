@@ -13,7 +13,6 @@ dependencies = []
 
 [project.scripts]
 lustyx = "lustyx.cli:main"
-lx = "lustyx.cli:main"
 
 [tool.setuptools.dynamic]
 version = {attr = "lustyx.__version__"}

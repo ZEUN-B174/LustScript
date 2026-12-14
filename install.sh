@@ -26,7 +26,7 @@ Options:
   --from-local <path>   Install from a locally built binary
   --repo <owner/name>   GitHub repository (default: ZEUN-B174/Lustyx)
   --no-path             Do not modify shell profile PATH configuration
-  --uninstall           Remove lustyx and lx from install directory
+  --uninstall           Remove lustyx from install directory
   -h, --help            Show this help message
 EOF
 }
@@ -74,13 +74,11 @@ while [ $# -gt 0 ]; do
 done
 
 if [ "$UNINSTALL" = "1" ] || [ "$UNINSTALL" = "true" ] || [ "$UNINSTALL" = "yes" ]; then
-    for bin_name in lx lustyx; do
-        target="$INSTALL_DIR/$bin_name"
-        if [ -e "$target" ] || [ -L "$target" ]; then
-            rm -f "$target"
-            echo "[Lustyx] Removed: $target"
-        fi
-    done
+    target="$INSTALL_DIR/lustyx"
+    if [ -e "$target" ] || [ -L "$target" ]; then
+        rm -f "$target"
+        echo "[Lustyx] Removed: $target"
+    fi
 
     if [ "$(uname -s)" = "Darwin" ]; then
         CACHE_PARENT="$HOME/Library/Caches/Lustyx"
@@ -205,11 +203,9 @@ fi
 
 mkdir -p "$INSTALL_DIR"
 DEST_BIN="$INSTALL_DIR/lustyx"
-DEST_ALIAS="$INSTALL_DIR/lx"
 
 chmod 755 "$STAGED_BIN"
 mv -f "$STAGED_BIN" "$DEST_BIN"
-ln -sf "$DEST_BIN" "$DEST_ALIAS"
 
 if [ "$(uname -s)" = "Darwin" ] && command -v xattr >/dev/null 2>&1; then
     xattr -d com.apple.quarantine "$DEST_BIN" 2>/dev/null || true
@@ -263,7 +259,6 @@ fi
 echo ""
 echo "[Lustyx] Installation complete!"
 echo "  Binary : $DEST_BIN"
-echo "  Alias  : $DEST_ALIAS"
 if [ -n "$PROFILE_UPDATED" ]; then
     echo "  PATH   : Added to $PROFILE_UPDATED"
     echo ""
@@ -274,5 +269,5 @@ echo ""
 echo "Try running:"
 echo "  lustyx --version"
 echo "  lustyx --help"
-echo "  lx"
-echo "  lx hello.lx"
+echo "  lustyx"
+echo "  lustyx hello.lx"

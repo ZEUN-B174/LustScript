@@ -6,7 +6,7 @@ Lustyx **v1.0.0** 전용 VS Code 확장 패키지입니다. 외부 의존성(`no
 
 - **문법 하이라이팅 & 괄호/주석 지원**: 48개 키워드, 11개 전역 내장 함수(`moan`, `whimper`, `whisper`, `swallow`, `refractory`, `taste`, `harem`, `cuffs`, `partner`, `orgy`, `swear`), 68개 전용 메서드(`List`/`Dict`/`Harem`/`String`), 동시성·`Scar` 멤버, `~/`·비트 연산자, `r"..."` Raw 문자열·`m"..."` Moan-string 보간 하이라이팅, `@gag`/`@blindfold`, 2종 주석(`//`, `/* */`)
 - **원클릭 파일 실행 (exe / Python) & 문법 검사 (`--check`)**:
-  - 탐색기(`.lx` 파일 우클릭), 에디터 본문 우클릭, 탭 우클릭 메뉴에서 **exe (`lustyx`/`lx`) 기반 실행** 및 **Python (`python -m lustyx`) 기반 실행**, **`--check` 문법 검사**를 바로 실행
+  - 탐색기(`.lx` 파일 우클릭), 에디터 본문 우클릭, 탭 우클릭 메뉴에서 **exe (`lustyx`) 기반 실행** 및 **Python (`python -m lustyx`) 기반 실행**, **`--check` 문법 검사**를 바로 실행
   - 에디터 우측 상단 재생(▶) 버튼(`Lustyx: 파일 실행`)은 기본 모드(`auto` / `executable` / `python`)에 따라 통합 터미널에서 실행하며, `swallow()` 표준 입력과 UTF-8 출력을 완벽 지원
   - 실행기 미탐지 시 파일/패키지 선택, 다른 런타임 전환, 설정 열기 안내 제공
 - **스마트 자동완성 (IntelliSense)**:
@@ -44,7 +44,7 @@ code --install-extension lustyx-lang-1.0.0.vsix
 - `lustyx.diagnostics.enable` (기본값 `true`): `.lx` 파일 실시간 정적 진단 및 Quick Fix 활성화 여부
 - `lustyx.diagnostics.checkUndefined` (기본값 `true`): 선언되지 않은 식별자 및 `touch` 없는 변수 대입 검사 활성화 여부
 - `lustyx.runner.mode` (기본값 `"auto"`): 상단 재생 버튼(`Lustyx: 파일 실행`) 기본 런타임 (`"auto"` / `"executable"` / `"python"`)
-- `lustyx.runner.executablePath` (기본값 `""`): `lustyx` / `lx` 실행 파일 경로 (비워 두면 PATH 및 기본 설치 경로에서 자동 탐색)
+- `lustyx.runner.executablePath` (기본값 `""`): `lustyx` 실행 파일 경로 (비워 두면 PATH 및 기본 설치 경로에서 자동 탐색)
 - `lustyx.runner.pythonPath` (기본값 `""`): Python 실행 파일 경로 (비워 두면 자동 탐색)
 - `lustyx.runner.interpreterPath` (기본값 `""`): `lustyx` 패키지 루트(또는 `lustyx/__main__.py`) 경로 (`${workspaceFolder}` 지원, 비워 두면 파일 상위 폴더/워크스페이스에서 자동 탐색)
 - `lustyx.runner.quiet` (기본값 `false`): 실행 시 `-q` (`--quiet`) 옵션을 전달해 `whisper()` 출력 숨김

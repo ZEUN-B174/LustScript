@@ -14,7 +14,7 @@
 
 ### 방법 1) 전역 CLI 설치 (Python 불필요 — GitHub Releases)
 
-Windows(x64), Linux(x64 / ARM64), macOS(Apple Silicon / Intel) 단일 실행 파일을 SHA-256 검증 후 전역 설치합니다. 설치 후 어느 폴더에서나 `lustyx` 또는 짧은 별칭 `lx`로 실행할 수 있습니다.
+Windows(x64), Linux(x64 / ARM64), macOS(Apple Silicon / Intel) 단일 실행 파일을 SHA-256 검증 후 전역 설치합니다. 설치 후 어느 폴더에서나 `lustyx` 명령으로 실행할 수 있습니다.
 
 ```powershell
 # Windows (PowerShell)
@@ -28,13 +28,13 @@ curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/Lustyx/main/install.sh | 
 
 ```bash
 # 전역 설치 후 실행 예시
-lx                          # 대화형 REPL 실행 (또는 lustyx / lx --repl)
-lustyx hello.lx             # 또는 lx hello.lx
-lx app.lx arg1 arg2         # 스크립트에 CLI 인자(chamber.whispers()) 전달
-lx --no-limits heavy.lx     # thrust/range 무제한(0), 호출 깊이 500으로 완화
-lx -c 'moan(1 + 2)'         # 한 줄 코드 즉시 실행 (--eval)
-lx -q hello_world.lx        # whisper() 디버그 로그 끄기 (--quiet)
-lx --check demo.lx          # 실행 없이 문법(렉싱·파싱)만 검사
+lustyx                      # 대화형 REPL 실행 (또는 lustyx --repl)
+lustyx hello.lx             # .lx 스크립트 실행
+lustyx app.lx arg1 arg2     # 스크립트에 CLI 인자(chamber.whispers()) 전달
+lustyx --no-limits heavy.lx # thrust/range 무제한(0), 호출 깊이 500으로 완화
+lustyx -c 'moan(1 + 2)'     # 한 줄 코드 즉시 실행 (--eval)
+lustyx -q hello_world.lx    # whisper() 디버그 로그 끄기 (--quiet)
+lustyx --check demo.lx      # 실행 없이 문법(렉싱·파싱)만 검사
 ```
 
 ### 방법 2) 로컬 Python 저장소에서 직접 실행
@@ -121,7 +121,7 @@ foreplay {
 | [05. 동시성 & 런타임 안전장치](docs/05-advanced-runtime.md) | `cuffs`, `partner`, `orgy`, Pyodide 지연 실행 폴백, 실행 상한 및 `chamber.safewords()` |
 | [06. 모듈 시스템 & 표준 모듈](docs/06-modules-and-stdlib.md) | `invite`, `from ... invite`, `locked` 비공개, `std/pleasure`, `std/afterglow`, `std/pillowtalk`, `std/chamber` |
 | [07. 에러 사전 & CLI / REPL](docs/07-errors-and-repl.md) | 26종 예외 계층, `LustExit`, `NoAftercareWarning`, CLI 옵션 및 REPL 가이드 |
-| [AI 에이전트 가이드 (사용자용)](docs/AGENTS-users.md) | 전역 CLI(`lx`/`lustyx`) 기반 `.lx` 스크립트 작성용 AI 규칙서 |
+| [AI 에이전트 가이드 (사용자용)](docs/AGENTS-users.md) | 전역 CLI(`lustyx`) 기반 `.lx` 스크립트 작성용 AI 규칙서 |
 | [AI 에이전트 가이드 (저장소용)](AGENTS.md) | 인터프리터 개발 및 저장소 유지보수용 AI 규칙서 |
 | [VS Code 확장 안내](lustyx-vscode/README.md) | 문법 강조, 스니펫, Velvet Manor 테마, 파일 아이콘 안내 |
 

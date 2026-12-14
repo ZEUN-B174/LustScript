@@ -960,6 +960,7 @@ def render_doc_page(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="google-site-verification" content="SQCMf-94-kRSaZ7CA9lF3iP7HyTflYq62Da4VXypwgw" />
   <title>{html.escape(doc.page_title)}</title>
   <link rel="icon" type="image/svg+xml" href="{root_prefix}assets/lustyx-dark.svg" />
   <meta name="description" content="{esc_desc}" />

@@ -37,6 +37,18 @@ lustyx -q hello_world.lx    # whisper() 디버그 로그 끄기 (--quiet)
 lustyx --check demo.lx      # 실행 없이 문법(렉싱·파싱)만 검사
 ```
 
+```powershell
+# 전역 제거 (Windows PowerShell)
+$env:LUSTYX_UNINSTALL="1"; irm https://raw.githubusercontent.com/ZEUN-B174/Lustyx/main/install.ps1 | iex
+```
+
+```sh
+# 전역 제거 (macOS / Linux)
+curl -fsSL https://raw.githubusercontent.com/ZEUN-B174/Lustyx/main/install.sh | LUSTYX_UNINSTALL=1 sh
+```
+
+> 로컬에 스크립트가 있다면 `.\install.ps1 -Uninstall`(Windows) 또는 `sh install.sh --uninstall`(macOS / Linux)로도 제거할 수 있습니다.
+
 ### 방법 2) 로컬 Python 저장소에서 직접 실행
 
 ```bash

@@ -30,6 +30,7 @@ class IsolatedHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         ".css": "text/css; charset=utf-8",
         ".html": "text/html; charset=utf-8",
         ".svg": "image/svg+xml",
+        ".png": "image/png",
         ".json": "application/json; charset=utf-8",
         ".py": "text/plain; charset=utf-8",
         ".lx": "text/plain; charset=utf-8",

@@ -32,6 +32,7 @@ WEB_ROOT = REPO_ROOT / "web"
 SRC_ROOT = WEB_ROOT / "src"
 DIST_ROOT = WEB_ROOT / "dist"
 GITHUB_REPO_URL = "https://github.com/ZEUN-B174/Lustyx"
+SITE_BASE_URL = "https://zeun-b174.github.io/Lustyx"
 LUSTYX_VERSION = lustyx.__version__
 LUSTYX_SHORT_VERSION = ".".join(LUSTYX_VERSION.split(".")[:2])
 
@@ -44,6 +45,7 @@ class DocSpec:
     nav_num: str
     nav_title: str
     page_title: str
+    description: str = ""
     is_home: bool = False
 
 
@@ -55,6 +57,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="00",
         nav_title="소개 & 치트시트",
         page_title="Lustyx (.lx) v1.1 — 공식 문서 & 웹 인터프리터",
+        description="순수 Python 표준 라이브러리 기반 커스텀 언어 Lustyx (.lx) v1.1 공식 문서 및 브라우저 Pyodide WASM 웹 플레이그라운드.",
         is_home=True,
     ),
     DocSpec(
@@ -64,6 +67,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="01",
         nav_title="기초 문법",
         page_title="01. 기초 문법 — Lustyx",
+        description="Lustyx (.lx) v1.1 기초 문법 가이드: 변수·상수(touch/chastity), 리터럴, Moan-string, 연산자 및 형변환.",
     ),
     DocSpec(
         slug="02-control-and-functions",
@@ -72,6 +76,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="02",
         nav_title="제어문 · 함수 · 예외 처리",
         page_title="02. 제어문 · 함수 · 데코레이터 · 예외 처리 — Lustyx",
+        description="Lustyx (.lx) v1.1 제어문(tease/fantasy/thrust/caress), 함수(position), 람다(one_night), 데코레이터 및 beg/punish/soothe 예외 처리.",
     ),
     DocSpec(
         slug="03-collections-and-strings",
@@ -80,6 +85,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="03",
         nav_title="컬렉션 · 문자열 · collar",
         page_title="03. 컬렉션 · 문자열 메서드 & collar 잠금 — Lustyx",
+        description="Lustyx (.lx) v1.1 List·Dict·Harem·String 전용 메서드 68종과 불변 잠금(collar/uncollar) 가이드.",
     ),
     DocSpec(
         slug="04-oop",
@@ -88,6 +94,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="04",
         nav_title="객체지향 (Role · Contract)",
         page_title="04. 객체지향 (Role · 상속 · Contract · 접근 제어) — Lustyx",
+        description="Lustyx (.lx) v1.1 객체지향 가이드: dom role, sub 상속, contract 규약, exposed/intimate/locked 접근 제어와 freeuse 정적 멤버.",
     ),
     DocSpec(
         slug="05-advanced-runtime",
@@ -96,6 +103,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="05",
         nav_title="동시성 & 런타임 안전장치",
         page_title="05. 동시성 (cuffs · partner · orgy) & 런타임 안전장치 — Lustyx",
+        description="Lustyx (.lx) v1.1 동시성(cuffs 뮤텍스, partner 워커, orgy 스레드 풀)과 실행 상한 안전장치(safewords) 가이드.",
     ),
     DocSpec(
         slug="06-modules-and-stdlib",
@@ -104,6 +112,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="06",
         nav_title="모듈 시스템 & 표준 모듈",
         page_title="06. 모듈 시스템(invite)과 표준 모듈 — Lustyx",
+        description="Lustyx (.lx) v1.1 모듈 시스템(invite / from ... invite)과 4개 내장 표준 모듈(std/pleasure, afterglow, pillowtalk, chamber) 레퍼런스.",
     ),
     DocSpec(
         slug="07-errors-and-repl",
@@ -112,6 +121,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="07",
         nav_title="에러 사전 & CLI / REPL",
         page_title="07. 에러 · 경고 사전 & CLI/REPL 가이드 — Lustyx",
+        description="Lustyx (.lx) v1.1 26종 커스텀 에러 계층, NoAftercareWarning 경고, CLI 옵션 및 대화형 REPL 사용 가이드.",
     ),
     DocSpec(
         slug="vscode-extension",
@@ -120,6 +130,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="VS",
         nav_title="VS Code 확장 안내",
         page_title="VS Code 확장 안내 — Lustyx",
+        description="Lustyx (.lx) v1.1 전용 VS Code 확장 기능(문법 강조, IntelliSense, 실시간 파서 진단, Quick Fix, 원클릭 실행) 안내.",
     ),
 ]
 
@@ -935,6 +946,15 @@ def render_doc_page(
             f'<span class="pager-title">Lustyx 웹 플레이그라운드</span></a>'
         )
 
+    canonical_url = f"{SITE_BASE_URL}/" if doc.is_home else f"{SITE_BASE_URL}/{doc.out_rel}"
+    og_image_url = f"{SITE_BASE_URL}/assets/og-docs.png"
+    meta_desc = doc.description or doc.page_title
+    esc_title = html.escape(doc.page_title, quote=True)
+    esc_desc = html.escape(meta_desc, quote=True)
+    esc_url = html.escape(canonical_url, quote=True)
+    esc_img = html.escape(og_image_url, quote=True)
+    esc_alt = html.escape(f"{doc.page_title} 미리보기 이미지", quote=True)
+
     return f"""<!DOCTYPE html>
 <html lang="ko" data-root="{root_prefix}">
 <head>
@@ -942,6 +962,25 @@ def render_doc_page(
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{html.escape(doc.page_title)}</title>
   <link rel="icon" type="image/svg+xml" href="{root_prefix}assets/lustyx-dark.svg" />
+  <meta name="description" content="{esc_desc}" />
+  <meta name="theme-color" content="#ff4d8d" />
+  <link rel="canonical" href="{esc_url}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Lustyx (.lx)" />
+  <meta property="og:locale" content="ko_KR" />
+  <meta property="og:url" content="{esc_url}" />
+  <meta property="og:title" content="{esc_title}" />
+  <meta property="og:description" content="{esc_desc}" />
+  <meta property="og:image" content="{esc_img}" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="{esc_alt}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="{esc_title}" />
+  <meta name="twitter:description" content="{esc_desc}" />
+  <meta name="twitter:image" content="{esc_img}" />
+  <meta name="twitter:image:alt" content="{esc_alt}" />
   <link rel="stylesheet" href="{root_prefix}assets/velvet.css" />
 </head>
 <body>
@@ -1349,6 +1388,11 @@ def build_site(out_dir: Optional[Path] = None, *, quiet: bool = False) -> Path:
         REPO_ROOT / "lustyx-vscode" / "icons" / "lustyx-dark.svg",
         dist_root / "assets" / "lustyx-dark.svg",
     )
+    src_assets_dir = SRC_ROOT / "assets"
+    if src_assets_dir.is_dir():
+        for asset_file in src_assets_dir.iterdir():
+            if asset_file.is_file():
+                shutil.copy2(asset_file, dist_root / "assets" / asset_file.name)
 
     # Copy playground frontend + runtime Python files
     for src_file in (SRC_ROOT / "playground").iterdir():

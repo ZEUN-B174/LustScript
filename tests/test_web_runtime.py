@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import struct
 import sys
 import tempfile
 import unittest
@@ -269,6 +270,65 @@ class TestWebRuntime(unittest.TestCase):
                 for fname, src in preset["files"].items():
                     lustyx.check_syntax(src)
                     self.assertTrue(fname.endswith(".lx"), (key, fname))
+
+    def test_social_preview_metadata_and_og_images(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = web_build.build_site(Path(tmp) / "dist", quiet=True)
+            for name in ("og-playground.png", "og-docs.png"):
+                img_path = dist / "assets" / name
+                self.assertTrue(img_path.is_file(), name)
+                raw = img_path.read_bytes()
+                self.assertTrue(raw.startswith(b"\x89PNG\r\n\x1a\n"), name)
+                self.assertEqual(raw[12:16], b"IHDR", name)
+                width, height = struct.unpack(">II", raw[16:24])
+                self.assertEqual((width, height), (1200, 630), name)
+
+            pg_html = (dist / "playground" / "index.html").read_text(encoding="utf-8")
+            self.assertIn('<link rel="canonical" href="https://zeun-b174.github.io/Lustyx/playground/" />', pg_html)
+            self.assertIn('<meta property="og:url" content="https://zeun-b174.github.io/Lustyx/playground/" />', pg_html)
+            self.assertIn(
+                '<meta property="og:image" content="https://zeun-b174.github.io/Lustyx/assets/og-playground.png" />',
+                pg_html,
+            )
+            self.assertIn('<meta property="og:image:width" content="1200" />', pg_html)
+            self.assertIn('<meta property="og:image:height" content="630" />', pg_html)
+            self.assertIn('<meta name="twitter:card" content="summary_large_image" />', pg_html)
+            self.assertIn(
+                '<meta name="twitter:image" content="https://zeun-b174.github.io/Lustyx/assets/og-playground.png" />',
+                pg_html,
+            )
+
+            home_html = (dist / "index.html").read_text(encoding="utf-8")
+            self.assertIn('<link rel="canonical" href="https://zeun-b174.github.io/Lustyx/" />', home_html)
+            self.assertIn('<meta property="og:url" content="https://zeun-b174.github.io/Lustyx/" />', home_html)
+            self.assertIn(
+                '<meta property="og:image" content="https://zeun-b174.github.io/Lustyx/assets/og-docs.png" />',
+                home_html,
+            )
+            self.assertIn('<meta name="twitter:card" content="summary_large_image" />', home_html)
+            self.assertIn(
+                '<meta name="twitter:image" content="https://zeun-b174.github.io/Lustyx/assets/og-docs.png" />',
+                home_html,
+            )
+
+            basics_html = (dist / "docs" / "01-basics.html").read_text(encoding="utf-8")
+            self.assertIn(
+                '<link rel="canonical" href="https://zeun-b174.github.io/Lustyx/docs/01-basics.html" />',
+                basics_html,
+            )
+            self.assertIn(
+                '<meta property="og:url" content="https://zeun-b174.github.io/Lustyx/docs/01-basics.html" />',
+                basics_html,
+            )
+            self.assertIn(
+                '<meta property="og:image" content="https://zeun-b174.github.io/Lustyx/assets/og-docs.png" />',
+                basics_html,
+            )
+            self.assertIn('<meta name="twitter:card" content="summary_large_image" />', basics_html)
+            self.assertIn(
+                '<meta name="twitter:image" content="https://zeun-b174.github.io/Lustyx/assets/og-docs.png" />',
+                basics_html,
+            )
 
 
 if __name__ == "__main__":

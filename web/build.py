@@ -57,8 +57,8 @@ DOC_SPECS: List[DocSpec] = [
         out_rel="index.html",
         nav_num="00",
         nav_title="소개 & 치트시트",
-        page_title="Lustyx (.lx) v1.1 — 공식 문서 & 웹 인터프리터",
-        description="순수 Python 표준 라이브러리 기반 커스텀 언어 Lustyx (.lx) v1.1 공식 문서 및 브라우저 Pyodide WASM 웹 플레이그라운드.",
+        page_title="Lustyx (.lx) v1.2 — 공식 문서 & 웹 인터프리터",
+        description="순수 Python 표준 라이브러리 기반 커스텀 언어 Lustyx (.lx) v1.2 공식 문서 및 브라우저 Pyodide WASM 웹 플레이그라운드.",
         is_home=True,
     ),
     DocSpec(
@@ -68,7 +68,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="01",
         nav_title="기초 문법 & 용어",
         page_title="01. 기초 문법 & 용어 대조표 — Lustyx",
-        description="Lustyx (.lx) v1.1 기초 문법 가이드: 용어 대조표(Glossary), 변수·상수(touch/chastity), 리터럴, Moan-string, 연산자 및 형변환(as).",
+        description="Lustyx (.lx) v1.2 기초 문법 가이드: 용어 대조표(Glossary), 변수·상수(touch/chastity), 리터럴, Moan-string, 연산자 및 형변환(as).",
     ),
     DocSpec(
         slug="02-control-and-functions",
@@ -77,7 +77,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="02",
         nav_title="제어문 · 함수 · 예외",
         page_title="02. 제어문 · 포지션(함수) · 예외 처리 — Lustyx",
-        description="Lustyx (.lx) v1.1 제어문(tease/fantasy/thrust/caress), 함수(pose), 화살표 람다(->), 데코레이터 및 beg/punish/soothe 예외 처리.",
+        description="Lustyx (.lx) v1.2 제어문(tease/fantasy/thrust/caress), 함수(pose), 화살표 람다(->), 데코레이터 및 beg/punish/soothe 예외 처리.",
     ),
     DocSpec(
         slug="03-data-structures-and-strings",
@@ -86,7 +86,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="03",
         nav_title="자료구조 & 문자열",
         page_title="03. 자료구조 (List · Dict · Harem) & 문자열 — Lustyx",
-        description="Lustyx (.lx) v1.1 List·Dict·Harem·String 기본 문법(인덱싱/수정/순회), 전용 메서드 68종과 불변 잠금(collar/uncollar) 가이드.",
+        description="Lustyx (.lx) v1.2 List·Dict·Harem·String 기본 문법(인덱싱/수정/순회), 전용 메서드 68종과 불변 잠금(collar/uncollar) 가이드.",
     ),
     DocSpec(
         slug="04-oop",
@@ -95,7 +95,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="04",
         nav_title="객체지향 (Role · Contract)",
         page_title="04. 객체지향 (Role · 상속 · Contract) — Lustyx",
-        description="Lustyx (.lx) v1.1 객체지향 가이드: dom role, sub 상속, contract 규약, exposed/intimate/locked 접근 제어와 freeuse 정적 멤버.",
+        description="Lustyx (.lx) v1.2 객체지향 가이드: dom role, sub 상속, contract 규약, exposed/intimate/locked 접근 제어와 freeuse 정적 멤버.",
     ),
     DocSpec(
         slug="05-concurrency-and-safety",
@@ -104,7 +104,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="05",
         nav_title="동시성 & 안전장치",
         page_title="05. 동시성 (Cuffs · Partner · Orgy) & 안전장치 — Lustyx",
-        description="Lustyx (.lx) v1.1 동시성(cuffs 뮤텍스, partner 워커, orgy 스레드 풀)과 실행 상한 안전장치(safewords) 가이드.",
+        description="Lustyx (.lx) v1.2 동시성(cuffs 뮤텍스, partner 워커, orgy 스레드 풀)과 실행 상한 안전장치(safewords) 가이드.",
     ),
     DocSpec(
         slug="06-modules-and-stdlib",
@@ -113,7 +113,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="06",
         nav_title="모듈 & 표준 라이브러리",
         page_title="06. 모듈 (invite) & 표준 라이브러리 — Lustyx",
-        description="Lustyx (.lx) v1.1 모듈 시스템(invite / from ... invite)과 4개 내장 표준 모듈(std/pleasure, afterglow, pillowtalk, chamber) 레퍼런스.",
+        description="Lustyx (.lx) v1.2 모듈 시스템(invite / from ... invite)과 4개 내장 표준 모듈(std/pleasure, afterglow, pillowtalk, chamber) 레퍼런스.",
     ),
     DocSpec(
         slug="07-errors-and-repl",
@@ -122,7 +122,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="07",
         nav_title="예외 사전 & CLI / REPL",
         page_title="07. 예외(흉터) 사전 & CLI / REPL — Lustyx",
-        description="Lustyx (.lx) v1.1 26종 커스텀 예외 계층, NoAftercareWarning 경고, CLI 옵션 및 대화형 REPL 사용 가이드.",
+        description="Lustyx (.lx) v1.2 26종 커스텀 예외 계층, NoAftercareWarning 경고, CLI 옵션 및 대화형 REPL 사용 가이드.",
     ),
     DocSpec(
         slug="vscode-extension",
@@ -131,7 +131,7 @@ DOC_SPECS: List[DocSpec] = [
         nav_num="VS",
         nav_title="VS Code 확장 안내",
         page_title="VS Code 확장 안내 — Lustyx",
-        description="Lustyx (.lx) v1.1 전용 VS Code 확장 기능(문법 강조, IntelliSense, 실시간 파서 진단, Quick Fix, 원클릭 실행) 안내.",
+        description="Lustyx (.lx) v1.2 전용 VS Code 확장 기능(문법 강조, IntelliSense, 실시간 파서 진단, Quick Fix, 원클릭 실행) 안내.",
     ),
 ]
 
@@ -907,7 +907,7 @@ def render_doc_page(
         hero_html = f"""
         <section class="hero-banner">
           <div class="hero-eyebrow">Velvet Manor Edition · Python 무의존성 + 브라우저 Pyodide WASM</div>
-          <h1 class="hero-title">Lustyx (.lx) v1.1</h1>
+          <h1 class="hero-title">Lustyx (.lx) v1.2</h1>
           <p class="hero-desc">
             순수 Python 표준 라이브러리 기반 인터프리터와 브라우저 내장 웹 IDE를 한곳에서 만나보세요.
             문서의 모든 예제 코드 블록에서 <strong>▶ 실행</strong> 버튼을 누르면 즉시 웹 플레이그라운드에서 실행됩니다.
@@ -994,7 +994,7 @@ def render_doc_page(
           <img src="{root_prefix}assets/lustyx-dark.svg" width="18" height="18" alt="" />
         </span>
         <span>Lustyx</span>
-        <span class="brand-badge">v1.1</span>
+        <span class="brand-badge">v1.2</span>
       </a>
       <nav class="nav-links" aria-label="주요 메뉴">
         <a class="nav-link{" active" if doc.is_home else ""}" href="{root_prefix}index.html">홈</a>
@@ -1205,7 +1205,7 @@ foreplay {
         "demo": {
             "entry": "demo.lx",
             "files": {"demo.lx": demo_code},
-            "note": "demo.lx v1.1 종합 데모를 불러왔습니다.",
+            "note": "demo.lx v1.2 종합 데모를 불러왔습니다.",
         },
         "multifile": {
             "entry": "main.lx",

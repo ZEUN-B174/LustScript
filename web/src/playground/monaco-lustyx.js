@@ -344,6 +344,28 @@
         };
         const linePrefix = model.getLineContent(position.lineNumber).slice(0, position.column - 1);
 
+        // Suppress completions inside comments
+        if (Lang.isOffsetInComment(info.commentRanges, offset)) {
+          return { suggestions: [] };
+        }
+
+        // Inside string literal (outside moan-string interpolation): only allow module paths for invite/from
+        if (Lang.isOffsetInString(info.stringRanges, offset)) {
+          if (/\b(?:invite|from)\s+["'][^"']*$/.test(linePrefix)) {
+            return {
+              suggestions: Object.entries(Lang.STDLIB).map(([modPath, spec]) => ({
+                label: modPath,
+                kind: monaco.languages.CompletionItemKind.Module,
+                detail: `표준 모듈 (기본 별칭: ${spec.defaultAlias})`,
+                documentation: { value: spec.doc },
+                insertText: modPath,
+                range,
+              })),
+            };
+          }
+          return { suggestions: [] };
+        }
+
         // Decorator completion after '@'
         if (/@[A-Za-z_]*$/.test(linePrefix)) {
           return {
@@ -513,6 +535,11 @@
             }
           }
           return { suggestions };
+        }
+
+        // General completion: suppress when naming a new declaration
+        if (Lang.isDeclarationNamePosition(linePrefix)) {
+          return { suggestions: [] };
         }
 
         // General completion: keywords, builtins, local symbols

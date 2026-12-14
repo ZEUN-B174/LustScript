@@ -6,7 +6,7 @@
       "    $0",
       "} aftercare"
     ],
-    "description": "Lustyx v1.1 메인 의식(foreplay ... aftercare) 블록"
+    "description": "Lustyx v1.2 메인 의식(foreplay ... aftercare) 블록"
   },
   "Tease Condition": {
     "prefix": "tease",
@@ -54,7 +54,7 @@
   "Caress Loop": {
     "prefix": "caress",
     "body": [
-      "caress ${1:item} in ${2:1 till 5} {",
+      "caress ${1:i} in ${2:edging 5} {",
       "    $0",
       "}"
     ],

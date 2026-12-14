@@ -13,7 +13,7 @@ const parser = require(path.join(VSCODE_DIR, 'parser.js'));
 const analyzer = require(path.join(VSCODE_DIR, 'analyzer.js'));
 const runner = require(path.join(VSCODE_DIR, 'runner.js'));
 
-// 1. Language spec counts & metadata sync (v1.1.0)
+// 1. Language spec counts & metadata sync (v1.2.0)
 assert.strictEqual(Object.keys(lang.KEYWORDS).length, 50, 'Expected 50 keywords');
 assert.strictEqual(Object.keys(lang.BUILTINS).length, 11, 'Expected 11 global builtins');
 assert.strictEqual(Object.keys(lang.CAST_TYPES).length, 5, 'Expected 5 roleplay_as types');
@@ -277,7 +277,7 @@ for (const lxFile of ['hello.lx', 'hello_world.lx', 'demo.lx', 'velvet_trial.lx'
   try {
     const pkgDir = path.join(tmpDir, 'lustyx');
     fs.mkdirSync(pkgDir);
-    fs.writeFileSync(path.join(pkgDir, '__init__.py'), '__version__ = "1.1.0"\n', 'utf8');
+    fs.writeFileSync(path.join(pkgDir, '__init__.py'), '__version__ = "1.2.0"\n', 'utf8');
     fs.writeFileSync(path.join(pkgDir, '__main__.py'), 'from lustyx.cli import main\n', 'utf8');
     const scriptFile = path.join(tmpDir, 'test.lx');
     fs.writeFileSync(scriptFile, 'moan(1)\n', 'utf8');
@@ -475,6 +475,35 @@ for (const lxFile of ['hello.lx', 'hello_world.lx', 'demo.lx', 'velvet_trial.lx'
   assert.ok(tillAsVar.diagnostics.some((d) => d.code === 'syntax-error'), 'till is a reserved keyword');
   const poseAsVar = analyzer.analyzeDocument('foreplay { touch pose = 1 } aftercare\n');
   assert.ok(poseAsVar.diagnostics.some((d) => d.code === 'syntax-error'), 'pose is a reserved keyword');
+
+  // Completion guard helpers: comments (EOL & unclosed), strings (including m"..." interpolation), decl positions
+  const commentSrc = 'touch x = 1 // comment';
+  const cMasked = analyzer.maskCode(commentSrc);
+  assert.strictEqual(analyzer.isOffsetInComment(cMasked.commentRanges, commentSrc.length), true, 'EOL of // comment must be inside comment');
+  assert.strictEqual(analyzer.isOffsetInComment(cMasked.commentRanges, commentSrc.indexOf('//') + 2), true, 'Right after // must be inside comment');
+  assert.strictEqual(analyzer.isOffsetInComment(cMasked.commentRanges, commentSrc.indexOf('//')), false, 'Before // must be outside comment');
+
+  const closedBlockSrc = '/* hi */ touch a = 1';
+  const cbMasked = analyzer.maskCode(closedBlockSrc);
+  assert.strictEqual(analyzer.isOffsetInComment(cbMasked.commentRanges, closedBlockSrc.indexOf('*/') + 2), false, 'Right after closed */ must be outside comment');
+  assert.strictEqual(analyzer.isOffsetInComment(cbMasked.commentRanges, closedBlockSrc.indexOf('hi')), true, 'Inside /* hi */ must be inside comment');
+
+  const unclosedBlockSrc = '/* typing';
+  const ubMasked = analyzer.maskCode(unclosedBlockSrc);
+  assert.strictEqual(analyzer.isOffsetInComment(ubMasked.commentRanges, unclosedBlockSrc.length), true, 'EOL of unclosed /* must be inside comment');
+
+  const moanSrc = 'touch s = m"val={x.depth()} end"';
+  const mMasked = analyzer.maskCode(moanSrc);
+  assert.strictEqual(analyzer.isOffsetInString(mMasked.stringRanges, moanSrc.indexOf('val')), true, 'Text part of moan-string is inside string');
+  assert.strictEqual(analyzer.isOffsetInString(mMasked.stringRanges, moanSrc.indexOf('x.depth')), false, 'Interpolation {expr} of moan-string must allow completion');
+  assert.strictEqual(analyzer.isOffsetInString(mMasked.stringRanges, moanSrc.indexOf('end')), true, 'Trailing text part of moan-string is inside string');
+
+  assert.strictEqual(analyzer.isDeclarationNamePosition('    touch '), true);
+  assert.strictEqual(analyzer.isDeclarationNamePosition('    touch my_v'), true);
+  assert.strictEqual(analyzer.isDeclarationNamePosition('    pose '), true);
+  assert.strictEqual(analyzer.isDeclarationNamePosition('    caress i, '), true);
+  assert.strictEqual(analyzer.isDeclarationNamePosition('    touch x = '), false);
+  assert.strictEqual(analyzer.isDeclarationNamePosition('    moan('), false);
 }
 
 // 7. Browser bundle (web/dist/playground/vendor/lustyx-lang.js) load check if built
@@ -489,4 +518,4 @@ if (fs.existsSync(bundlePath)) {
   assert.strictEqual(bRes.diagnostics.length, 0);
 }
 
-console.log('test_js_analyzer.js: ALL v1.1.0 CHECKS PASSED');
+console.log('test_js_analyzer.js: ALL v1.2.0 CHECKS PASSED');

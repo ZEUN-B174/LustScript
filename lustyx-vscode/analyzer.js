@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Lustyx (.lx) v1.1.0 Static Analyzer, Type Inferencer & Quick Fix Provider
+ * Lustyx (.lx) v1.2.0 Static Analyzer, Type Inferencer & Quick Fix Provider
  */
 
 const {
@@ -104,6 +104,44 @@ function isInRanges(ranges, offset, inclusiveEnd = false) {
   return false;
 }
 
+function isOffsetInComment(commentRanges, offset) {
+  for (const r of commentRanges) {
+    if (r.kind === 'line' || r.closed === false) {
+      if (offset > r.start && offset <= r.end) return true;
+    } else if (offset > r.start && offset < r.end) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isOffsetInString(stringRanges, offset) {
+  for (const r of stringRanges) {
+    if (r.closed === false) {
+      if (offset > r.start && offset <= r.end) return true;
+    } else if (offset > r.start && offset < r.end) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isDeclarationNamePosition(beforeCursor) {
+  if (/\b(?:touch|chastity|pose|position|role|contract|caress)\s+[A-Za-z0-9_]*$/.test(beforeCursor)) {
+    return true;
+  }
+  if (/\bcaress\s+[A-Za-z_][A-Za-z0-9_]*\s*,\s*[A-Za-z0-9_]*$/.test(beforeCursor)) {
+    return true;
+  }
+  if (/\b(?:invite|from)\b.*\bas\s+[A-Za-z0-9_]*$/.test(beforeCursor)) {
+    return true;
+  }
+  if (/\bpunish\s*\([^)]*\bas\s+[A-Za-z0-9_]*$/.test(beforeCursor)) {
+    return true;
+  }
+  return false;
+}
+
 function defaultModuleAlias(modulePath) {
   if (!modulePath || typeof modulePath !== 'string') return 'mod';
   const cleaned = modulePath.replace(/\\/g, '/').replace(/\/+$/, '');
@@ -130,11 +168,12 @@ function maskCode(text) {
       if (ch === '/' && nxt === '/') {
         const cStart = p;
         while (p < n && text[p] !== '\n') out[p++] = ' ';
-        commentRanges.push({ start: cStart, end: p });
+        commentRanges.push({ start: cStart, end: p, kind: 'line', closed: false });
         continue;
       }
       if (ch === '/' && nxt === '*') {
         const cStart = p;
+        let closed = false;
         out[p++] = ' ';
         out[p++] = ' ';
         while (p < n && !(text[p] === '*' && p + 1 < n && text[p + 1] === '/')) {
@@ -144,14 +183,16 @@ function maskCode(text) {
         if (p + 1 < n) {
           out[p++] = ' ';
           out[p++] = ' ';
+          closed = true;
         }
-        commentRanges.push({ start: cStart, end: p });
+        commentRanges.push({ start: cStart, end: p, kind: 'block', closed });
         continue;
       }
       if (ch === '"' || ch === "'" || (prevOk && (ch === 'r' || ch === 'R') && (nxt === '"' || nxt === "'"))) {
         const isRaw = ch === 'r' || ch === 'R';
         const quote = isRaw ? nxt : ch;
         const sStart = p;
+        let closed = false;
         out[p++] = ' ';
         if (isRaw) out[p++] = ' ';
         while (p < n) {
@@ -162,12 +203,13 @@ function maskCode(text) {
           }
           if (text[p] === quote) {
             out[p++] = ' ';
+            closed = true;
             break;
           }
           out[p] = blankChar(text[p]);
           p++;
         }
-        stringRanges.push({ start: sStart, end: p });
+        stringRanges.push({ start: sStart, end: p, closed });
         continue;
       }
       if (ch === '{') depth++;
@@ -186,11 +228,12 @@ function maskCode(text) {
     if (ch === '/' && nxt === '/') {
       const start = i;
       while (i < n && text[i] !== '\n') out[i++] = ' ';
-      commentRanges.push({ start, end: i });
+      commentRanges.push({ start, end: i, kind: 'line', closed: false });
       continue;
     }
     if (ch === '/' && nxt === '*') {
       const start = i;
+      let closed = false;
       out[i++] = ' ';
       out[i++] = ' ';
       while (i < n && !(text[i] === '*' && i + 1 < n && text[i + 1] === '/')) {
@@ -200,12 +243,14 @@ function maskCode(text) {
       if (i + 1 < n) {
         out[i++] = ' ';
         out[i++] = ' ';
+        closed = true;
       }
-      commentRanges.push({ start, end: i });
+      commentRanges.push({ start, end: i, kind: 'block', closed });
       continue;
     }
     if (prevOk && ch === 'm' && (nxt === '"' || nxt === "'")) {
-      const sStart = i;
+      let segStart = i;
+      let closed = false;
       const quote = nxt;
       out[i++] = ' ';
       out[i++] = ' ';
@@ -218,6 +263,7 @@ function maskCode(text) {
         }
         if (c === quote) {
           out[i++] = ' ';
+          closed = true;
           break;
         }
         if (c === '{') {
@@ -227,19 +273,24 @@ function maskCode(text) {
             continue;
           }
           out[i++] = '{';
+          stringRanges.push({ start: segStart, end: i, closed: true });
           i = maskMoanInterpolation(i);
+          segStart = i;
           continue;
         }
         out[i] = blankChar(c);
         i++;
       }
-      stringRanges.push({ start: sStart, end: i });
+      if (i > segStart) {
+        stringRanges.push({ start: segStart, end: i, closed });
+      }
       continue;
     }
     if (ch === '"' || ch === "'" || (prevOk && (ch === 'r' || ch === 'R') && (nxt === '"' || nxt === "'"))) {
       const isRaw = ch === 'r' || ch === 'R';
       const quote = isRaw ? nxt : ch;
       const sStart = i;
+      let closed = false;
       out[i++] = ' ';
       if (isRaw) out[i++] = ' ';
       while (i < n) {
@@ -250,12 +301,13 @@ function maskCode(text) {
         }
         if (text[i] === quote) {
           out[i++] = ' ';
+          closed = true;
           break;
         }
         out[i] = blankChar(text[i]);
         i++;
       }
-      stringRanges.push({ start: sStart, end: i });
+      stringRanges.push({ start: sStart, end: i, closed });
       continue;
     }
     out[i] = ch;
@@ -1669,5 +1721,8 @@ module.exports = {
   getAutoConstructorParams,
   getCallContext,
   isInRanges,
+  isOffsetInComment,
+  isOffsetInString,
+  isDeclarationNamePosition,
   defaultModuleAlias,
 };

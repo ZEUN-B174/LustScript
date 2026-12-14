@@ -28,6 +28,9 @@ const {
   getAutoConstructorParams,
   getCallContext,
   isInRanges,
+  isOffsetInComment,
+  isOffsetInString,
+  isDeclarationNamePosition,
 } = require('./analyzer');
 const {
   resolveRuntime,
@@ -226,13 +229,13 @@ function createCompletionProvider() {
   return vscode.languages.registerCompletionItemProvider(
     LANGUAGE_ID,
     {
-      provideCompletionItems(document, position) {
+      provideCompletionItems(document, position, _token, context) {
         const docInfo = getAnalysis(document);
         const text = docInfo.text;
         const offset = docInfo.lineIndex.offsetAt(position.line, position.character);
 
-        // Ignore inside comments
-        if (isInRanges(docInfo.commentRanges, offset, false)) {
+        // Ignore inside comments (including end-of-line in `// ...` and unclosed `/* ...`)
+        if (isOffsetInComment(docInfo.commentRanges, offset)) {
           return undefined;
         }
 
@@ -240,9 +243,8 @@ function createCompletionProvider() {
         const beforeCursor = lineText.slice(0, position.character);
         const afterCursor = lineText.slice(position.character);
 
-        // 1. Inside string literal: offer module paths for `invite "..."` or `from "..."`
-        const strRange = isInRanges(docInfo.stringRanges, offset, true);
-        if (strRange) {
+        // 1. Inside string literal (outside m"..." interpolation): offer module paths for `invite "..."` or `from "..."`
+        if (isOffsetInString(docInfo.stringRanges, offset)) {
           if (/\b(?:invite|from)\s+["'][^"']*$/.test(beforeCursor)) {
             const items = [];
             for (const modName of Object.keys(STDLIB)) {
@@ -412,8 +414,8 @@ function createCompletionProvider() {
           !!enclosingRole &&
           enclosingRole.methods.some((mt) => mt.bodyStart !== null && offset > mt.bodyStart && offset < mt.bodyEnd);
 
-        // 5.0 Inside role declaration right after `position `: offer special methods (`init`, `moan_as`)
-        if (enclosingRole && !insideRoleMethodBody && /\bposition\s+[A-Za-z_0-9]*$/.test(beforeCursor)) {
+        // 5.0 Inside role declaration right after `pose ` / `position `: offer special methods (`init`, `moan_as`)
+        if (enclosingRole && !insideRoleMethodBody && /\b(?:pose|position)\s+[A-Za-z_0-9]*$/.test(beforeCursor)) {
           const specialItems = [];
           for (const sm of Object.values(SPECIAL_METHODS)) {
             const kind =
@@ -431,6 +433,38 @@ function createCompletionProvider() {
             specialItems.push(item);
           }
           return specialItems;
+        }
+
+        // 5.0b Inheritance & contract targets (`role Sub sub |`, `submits_to |`)
+        if (/\brole\s+[A-Za-z_][A-Za-z0-9_]*\s+sub\s+[A-Za-z0-9_]*$/.test(beforeCursor)) {
+          return docInfo.roles
+            .filter((r) => r.isDom)
+            .map((r) => {
+              const item = new vscode.CompletionItem(r.name, vscode.CompletionItemKind.Class);
+              item.detail = `dom role ${r.name}`;
+              item.sortText = `0_0_${r.name}`;
+              return item;
+            });
+        }
+        if (/\bsubmits_to\s+(?:[A-Za-z_][A-Za-z0-9_.]*\s*,\s*)*[A-Za-z0-9_]*$/.test(beforeCursor)) {
+          return docInfo.contracts.map((c) => {
+            const item = new vscode.CompletionItem(c.name, vscode.CompletionItemKind.Interface);
+            item.detail = `contract ${c.name}`;
+            item.sortText = `0_0_${c.name}`;
+            return item;
+          });
+        }
+
+        // 5.0c Suppress keyword/symbol noise when naming a new declaration or pressing spacebar outside context triggers
+        if (isDeclarationNamePosition(beforeCursor)) {
+          return undefined;
+        }
+        if (
+          context &&
+          context.triggerKind === vscode.CompletionTriggerKind.TriggerCharacter &&
+          context.triggerCharacter === ' '
+        ) {
+          return undefined;
         }
 
         const items = [];

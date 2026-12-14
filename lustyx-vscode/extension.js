@@ -34,6 +34,7 @@ const {
   resolveExecutableRuntime,
   resolvePythonRuntime,
   buildRunCommandParts,
+  buildCodeRunnerExecutorCommand,
   detectShellKind,
   formatTerminalCommand,
 } = require('./runner');
@@ -42,6 +43,8 @@ const LANGUAGE_ID = 'lustyx';
 const DIAGNOSTIC_SOURCE = 'Lustyx';
 const TERMINAL_NAME = 'Lustyx';
 const MAX_EXTERNAL_MODULE_BYTES = 256 * 1024;
+const CODE_RUNNER_EXTENSION_ID = 'formulahendry.code-runner';
+const CODE_RUNNER_SYNC_STATE_KEY = 'lustyx.lastSyncedCodeRunnerCmd';
 
 // Cache analyzed documents by URI + version + options
 const docCache = new Map();
@@ -1559,6 +1562,76 @@ async function runLustyxFile(context, resourceUri, forcedMode) {
   terminal.sendText(cmdLine, true);
 }
 
+async function syncCodeRunnerIntegration(context, { manual = false } = {}) {
+  const config = vscode.workspace.getConfiguration('lustyx');
+  if (!manual && !config.get('runner.integrateCodeRunner', true)) {
+    return;
+  }
+
+  const codeRunnerExt = vscode.extensions.getExtension(CODE_RUNNER_EXTENSION_ID);
+  if (!codeRunnerExt) {
+    if (manual) {
+      vscode.window.showInformationMessage(
+        'Code Runner 확장(formulahendry.code-runner)이 설치되어 있지 않습니다.'
+      );
+    }
+    return;
+  }
+
+  const activeDoc = vscode.window.activeTextEditor && vscode.window.activeTextEditor.document;
+  const targetFile =
+    activeDoc && activeDoc.languageId === LANGUAGE_ID && activeDoc.uri.scheme === 'file'
+      ? activeDoc.uri.fsPath
+      : '';
+  const mode = config.get('runner.mode', 'auto');
+  const runnerOpts = getRunnerOptions(context.extensionPath, targetFile);
+  const resolved = resolveRuntime(mode, runnerOpts);
+
+  if (!resolved.ok) {
+    if (manual) {
+      vscode.window.showWarningMessage(`Code Runner 동기화 실패: ${resolved.reason}`);
+    }
+    return;
+  }
+
+  const quiet = config.get('runner.quiet', false);
+  const extraArgs = config.get('runner.extraArgs', []);
+  const launcherPath = path.join(context.extensionPath, 'py_launcher.py');
+  const desiredCmd = buildCodeRunnerExecutorCommand(resolved, {
+    quiet,
+    extraArgs,
+    launcherPath,
+    executablePath: runnerOpts.executablePath,
+    pythonPath: runnerOpts.pythonPath,
+  });
+  if (!desiredCmd) return;
+
+  const codeRunnerSettings = vscode.workspace.getConfiguration('code-runner');
+  const inspected = codeRunnerSettings.inspect('executorMapByFileExtension');
+  const currentMap = { ...((inspected && inspected.globalValue) || {}) };
+  const existing = currentMap['.lx'];
+  const lastSynced = context.globalState.get(CODE_RUNNER_SYNC_STATE_KEY);
+
+  if (!manual && existing !== undefined && existing !== lastSynced) {
+    return;
+  }
+
+  if (existing !== desiredCmd) {
+    await codeRunnerSettings.update(
+      'executorMapByFileExtension',
+      { ...currentMap, '.lx': desiredCmd },
+      vscode.ConfigurationTarget.Global
+    );
+  }
+  await context.globalState.update(CODE_RUNNER_SYNC_STATE_KEY, desiredCmd);
+
+  if (manual) {
+    vscode.window.showInformationMessage(
+      `Code Runner의 .lx 실행기를 동기화했습니다: ${desiredCmd}`
+    );
+  }
+}
+
 async function checkLustyxFile(context, resourceUri) {
   const targetUri = await resolveTargetFileUri(resourceUri);
   if (!targetUri) return;
@@ -1676,6 +1749,9 @@ function activate(context) {
     vscode.commands.registerCommand('lustyx.checkFile', (uri) =>
       checkLustyxFile(context, uri)
     ),
+    vscode.commands.registerCommand('lustyx.syncCodeRunner', () =>
+      syncCodeRunnerIntegration(context, { manual: true })
+    ),
     vscode.window.onDidCloseTerminal((closed) => {
       if (closed === lustTerminal) {
         lustTerminal = null;
@@ -1702,6 +1778,17 @@ function activate(context) {
           updateDiagnostics(doc, diagnosticCollection);
         }
       }
+      if (
+        ev.affectsConfiguration('lustyx.runner.mode') ||
+        ev.affectsConfiguration('lustyx.runner.executablePath') ||
+        ev.affectsConfiguration('lustyx.runner.pythonPath') ||
+        ev.affectsConfiguration('lustyx.runner.interpreterPath') ||
+        ev.affectsConfiguration('lustyx.runner.quiet') ||
+        ev.affectsConfiguration('lustyx.runner.extraArgs') ||
+        ev.affectsConfiguration('lustyx.runner.integrateCodeRunner')
+      ) {
+        syncCodeRunnerIntegration(context, { manual: false }).catch(() => {});
+      }
     })
   );
 
@@ -1709,6 +1796,8 @@ function activate(context) {
   for (const doc of vscode.workspace.textDocuments) {
     updateDiagnostics(doc, diagnosticCollection);
   }
+
+  syncCodeRunnerIntegration(context, { manual: false }).catch(() => {});
 }
 
 function deactivate() {

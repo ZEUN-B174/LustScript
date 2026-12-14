@@ -191,9 +191,15 @@ class TestProjectSync(unittest.TestCase):
         reg_cmds = set(re.findall(r"registerCommand\(\s*['\"]([^'\"]+)['\"]", ext_src))
         self.assertEqual(pkg_cmds, reg_cmds)
 
+        pkg_submenus = {s["id"] for s in pkg["contributes"].get("submenus", [])}
         for items in pkg["contributes"]["menus"].values():
             for it in items:
-                self.assertIn(it["command"], pkg_cmds)
+                if "command" in it:
+                    self.assertIn(it["command"], pkg_cmds)
+                else:
+                    self.assertIn("submenu", it)
+                    self.assertIn(it["submenu"], pkg_submenus)
+                    self.assertIn(it["submenu"], pkg["contributes"]["menus"])
         for ev in pkg.get("activationEvents", []):
             if ev.startswith("onCommand:"):
                 self.assertIn(ev.split(":", 1)[1], pkg_cmds)
@@ -255,6 +261,7 @@ class TestProjectSync(unittest.TestCase):
                     "extension/analyzer.js",
                     "extension/languageData.js",
                     "extension/runner.js",
+                    "extension/py_launcher.py",
                     "extension/language-configuration.json",
                     "extension/syntaxes/lustyx.tmLanguage.json",
                     "extension/snippets/lustyx.code-snippets",

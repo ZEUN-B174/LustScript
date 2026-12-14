@@ -308,6 +308,33 @@ for (const lxFile of ['hello.lx', 'hello_world.lx', 'demo.lx', 'velvet_trial.lx'
     const fishCmd = runner.formatTerminalCommand(parts, 'fish', { pythonPath: resolved.packageRoot });
     assert.ok(!fishCmd.includes('${PYTHONPATH:+'), 'fish command must not use bash parameter expansion');
     assert.ok(fishCmd.includes('env PYTHONPATH='), 'fish command must set PYTHONPATH safely');
+
+    const launcherPath = path.join(VSCODE_DIR, 'py_launcher.py');
+    const crPyCmd = runner.buildCodeRunnerExecutorCommand(resolved, {
+      launcherPath,
+      pythonPath: fakePy,
+      quiet: true,
+      extraArgs: ['--no-limits'],
+    });
+    assert.ok(crPyCmd.includes('-X utf8 -u'), 'Code Runner Python cmd must enforce UTF-8 unbuffered');
+    assert.ok(crPyCmd.includes('py_launcher.py'), 'Code Runner Python cmd must invoke py_launcher.py');
+    assert.ok(crPyCmd.includes(' -q --no-limits'), 'Code Runner cmd must forward quiet and extraArgs');
+
+    const crExePathCmd = runner.buildCodeRunnerExecutorCommand({
+      ok: true,
+      mode: 'executable',
+      executable: 'C:\\Lustyx\\bin\\lustyx.exe',
+      source: 'path',
+    });
+    assert.strictEqual(crExePathCmd, 'lustyx');
+
+    const crExeSpacedCmd = runner.buildCodeRunnerExecutorCommand({
+      ok: true,
+      mode: 'executable',
+      executable: 'C:\\Program Files\\Lustyx\\lustyx.exe',
+      source: 'setting',
+    });
+    assert.strictEqual(crExeSpacedCmd, '"C:\\Program Files\\Lustyx\\lustyx.exe"');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

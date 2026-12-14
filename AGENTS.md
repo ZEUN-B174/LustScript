@@ -147,11 +147,11 @@ python -m unittest discover -s tests -v    # 전체 회귀 테스트 스위트 �
 ## 5. OOP · 동시성 · 모듈
 
 ### OOP (`dom role`, `role`, `contract`, `freeuse`, `moan_as`)
-- 선언: `dom role Base { ... }`, `role Child sub Base submits_to C1, C2 { ... }` (`sub`·`submits_to`에 `mod.Name` 점 표기 허용; 일반 `role` 상속 시 `LustTypeError`)
-- 생성자/자동 생성자/문자열화: `position init(...) { ... }` 정의 시 인스턴스 생성 시 호출. **`init`을 생략하면 상위 `dom role`부터 선언된 `exposed` 가변(`touch`) 인스턴스 필드 순서대로 값을 채우는 자동 생성자**가 동작합니다(`intimate`/`locked`/`chastity`/`freeuse` 필드 제외, 키워드 인자 지원). `exposed position moan_as() { climax "..." }` 정의 시 `moan`/`m"..."`/`roleplay_as String`에서 자동 호출됩니다(문자열 반환 필수).
+- 선언: `dom role DomRole { ... }` (dominant role, 주인 클래스), `role SubRole sub DomRole submits_to C1, C2 { ... }` (`sub` = submissive, 하인 클래스; `sub`·`submits_to`에 `mod.Name` 점 표기 허용; 일반 `role` 상속 시 `LustTypeError`)
+- 생성자/자동 생성자/문자열화: `position init(...) { ... }` 정의 시 인스턴스 생성 시 호출. **`init`을 생략하면 가장 위 주인 `dom role`부터 선언된 `exposed` 가변(`touch`) 인스턴스 필드 순서대로 값을 채우는 자동 생성자**가 동작합니다(`intimate`/`locked`/`chastity`/`freeuse` 필드 제외, 키워드 인자 지원). `exposed position moan_as() { climax "..." }` 정의 시 `moan`/`m"..."`/`roleplay_as String`에서 자동 호출됩니다(문자열 반환 필수).
 - 정적 멤버(`freeuse`): `freeuse touch/chastity`, `freeuse position`으로 클래스 레벨 필드·메서드 선언(`Role.attr` 및 인스턴스 폴백 접근 가능, `obey`·`init`·`moan_as`와 병용 불가, 인스턴스 메서드와 동명 혼용 불가).
-- 접근 제어(기본 `exposed`, 멤버당 최대 1개): `exposed`(공개), `intimate`(상속 내부), `locked`(본 클래스 전용, 인스턴스·`freeuse` 멤버 모두 **상속 간 완전 격리**). 위반 시 `BoundaryViolationError`.
-- `obey`: 상위 `dom`에 오버라이드 가능한(비-`locked`) 메서드가 없으면 `DisobedienceError`. 부모 호출은 `master.method(...)`.
+- 접근 제어(기본 `exposed`, 멤버당 최대 1개): `exposed`(공개), `intimate`(상속 내부), `locked`(본 클래스 전용, 인스턴스·`freeuse` 멤버 모두 **주인·하인 클래스 간 완전 격리**). 위반 시 `BoundaryViolationError`.
+- `obey`: 주인 `dom role`에 오버라이드 가능한(비-`locked`) 메서드가 없으면 `DisobedienceError`. 주인 메서드 호출은 `master.method(...)`.
 - `contract Name { [exposed] position m(a, b = 1) }`: `role` 선언 시 즉시 검증(존재, `exposed`, 인자 수 호환) → 위반 시 `ContractBreachError`.
 
 ### 동시성 (`cuffs`, `partner`, `orgy`)

@@ -5,9 +5,10 @@ Lustyx **v1.0.0** 전용 VS Code 확장 패키지입니다. 외부 의존성(`no
 ## 제공 기능
 
 - **문법 하이라이팅 & 괄호/주석 지원**: 48개 키워드, 11개 전역 내장 함수(`moan`, `whimper`, `whisper`, `swallow`, `refractory`, `taste`, `harem`, `cuffs`, `partner`, `orgy`, `swear`), 68개 전용 메서드(`List`/`Dict`/`Harem`/`String`), 동시성·`Scar` 멤버, `~/`·비트 연산자, `r"..."` Raw 문자열·`m"..."` Moan-string 보간 하이라이팅, `@gag`/`@blindfold`, 2종 주석(`//`, `/* */`)
-- **원클릭 파일 실행 (exe / Python) & 문법 검사 (`--check`)**:
-  - 탐색기(`.lx` 파일 우클릭), 에디터 본문 우클릭, 탭 우클릭 메뉴에서 **exe (`lustyx`) 기반 실행** 및 **Python (`python -m lustyx`) 기반 실행**, **`--check` 문법 검사**를 바로 실행
-  - 에디터 우측 상단 재생(▶) 버튼(`Lustyx: 파일 실행`)은 기본 모드(`auto` / `executable` / `python`)에 따라 통합 터미널에서 실행하며, `swallow()` 표준 입력과 UTF-8 출력을 완벽 지원
+- **원클릭 파일 실행 (exe / Python) · Run Code 통합 · 문법 검사 (`--check`)**:
+  - 탐색기(`.lx` 파일 우클릭), 에디터 본문 우클릭, 탭 우클릭의 **`Lustyx ▶` 서브메뉴**에서 **기본 실행**, **exe (`lustyx`) 실행**, **Python (`python -m lustyx`) 실행**, **`--check` 문법 검사**를 깔끔하게 선택
+  - 에디터 우측 상단의 VS Code 표준 실행 드롭다운(`▶ ▾`, `editor/title/run`)에 통합되어 별도 재생 버튼 중복 없이 실행하며, `swallow()` 표준 입력과 UTF-8 출력을 완벽 지원
+  - **Code Runner 확장 연동**: `formulahendry.code-runner`가 설치되어 있으면 `code-runner.executorMapByFileExtension`에 `.lx` 실행기를 자동 등록해 `Run Code`(`Ctrl+Alt+N`)로도 바로 실행 가능 (`Lustyx: Code Runner에 .lx 실행기 동기화` 명령 지원)
   - 실행기 미탐지 시 파일/패키지 선택, 다른 런타임 전환, 설정 열기 안내 제공
 - **스마트 자동완성 (IntelliSense)**:
   - 48개 키워드, 11개 전역 함수, `@gag`/`@blindfold`, `roleplay_as` / `fits` 타입, `invite "..."` 및 `from "..." invite ...` 표준·로컬 모듈 경로 자동완성
@@ -82,6 +83,7 @@ code --install-extension lustyx-vscode/lustyx-lang-1.0.0.vsix --force
 - `lustyx.runner.saveBeforeRun` (기본값 `true`): 실행·검사 전 변경된 `.lx` 파일 자동 저장
 - `lustyx.runner.clearTerminal` (기본값 `false`): 매 실행 전 Lustyx 통합 터미널 화면 지우기
 - `lustyx.runner.extraArgs` (기본값 `[]`): 실행 시 파일 경로 앞에 추가로 전달할 CLI 인자 (예: `["-i"]`)
+- `lustyx.runner.integrateCodeRunner` (기본값 `true`): Code Runner 확장이 설치된 경우 `code-runner.executorMapByFileExtension`에 `.lx` 실행기를 자동 등록할지 여부
 
 ## 라이선스
 

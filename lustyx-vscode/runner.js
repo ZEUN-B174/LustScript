@@ -485,6 +485,75 @@ function formatTerminalCommand(commandParts, shellKind, options = {}) {
   return segments.join(' && ');
 }
 
+function quoteCodeRunnerArg(arg) {
+  const s = String(arg);
+  if (/[\s"&|<>^()]/.test(s) || s.length === 0) {
+    return `"${s.replace(/"/g, '\\"')}"`;
+  }
+  return s;
+}
+
+/**
+ * Builds a Code Runner `executorMapByFileExtension[".lx"]` command string.
+ * Leaves out the trailing file placeholder so Code Runner appends the target file safely.
+ */
+function buildCodeRunnerExecutorCommand(resolved, options = {}) {
+  if (!resolved || !resolved.ok) return '';
+  const platform = options.platform || process.platform;
+  const env = options.env || process.env;
+  const pathVal = env.PATH || env.Path;
+  const parts = [];
+
+  if (resolved.mode === 'executable') {
+    const exeCmd =
+      resolved.source === 'path' ? 'lustyx' : quoteCodeRunnerArg(resolved.executable);
+    parts.push(exeCmd);
+  } else {
+    const base = path.basename(resolved.executable);
+    const shortName = platform === 'win32' ? base.replace(/\.exe$/i, '') : base;
+    const isExplicitPath =
+      options.pythonPath &&
+      (path.isAbsolute(options.pythonPath) ||
+        options.pythonPath.includes('/') ||
+        options.pythonPath.includes('\\'));
+    const onPath = !isExplicitPath && findOnPath([shortName], pathVal, platform);
+    const pyCmd =
+      onPath && path.resolve(onPath) === path.resolve(resolved.executable)
+        ? shortName
+        : quoteCodeRunnerArg(resolved.executable);
+    parts.push(pyCmd);
+
+    const argsPrefix = resolved.argsPrefix || [];
+    if (argsPrefix[0] === '-3') {
+      parts.push('-3');
+    }
+    parts.push('-X', 'utf8', '-u');
+
+    if (resolved.packageRoot) {
+      if (options.launcherPath) {
+        parts.push(quoteCodeRunnerArg(options.launcherPath), quoteCodeRunnerArg(resolved.packageRoot));
+      } else {
+        parts.push('-m', 'lustyx');
+      }
+    } else if (resolved.scriptPath) {
+      parts.push(quoteCodeRunnerArg(resolved.scriptPath));
+    }
+  }
+
+  if (options.quiet) {
+    parts.push('-q');
+  }
+  if (Array.isArray(options.extraArgs)) {
+    for (const arg of options.extraArgs) {
+      if (typeof arg === 'string' && arg.length > 0) {
+        parts.push(quoteCodeRunnerArg(arg));
+      }
+    }
+  }
+
+  return parts.join(' ');
+}
+
 module.exports = {
   isPackageRoot,
   findOnPath,
@@ -493,6 +562,7 @@ module.exports = {
   resolvePythonRuntime,
   resolveRuntime,
   buildRunCommandParts,
+  buildCodeRunnerExecutorCommand,
   detectShellKind,
   formatTerminalCommand,
 };

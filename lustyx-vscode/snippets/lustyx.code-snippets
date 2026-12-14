@@ -113,7 +113,7 @@
   "Dom Role": {
     "prefix": "dom-role",
     "body": [
-      "dom role ${1:BaseName} {",
+      "dom role ${1:DomRole} {",
       "    exposed touch ${2:name}",
       "",
       "    position init(${2:name}) {",
@@ -125,12 +125,12 @@
       "    }",
       "}"
     ],
-    "description": "상속 가능한 상위 dom role 선언"
+    "description": "상속 가능한 주인 클래스(dominant role) 선언"
   },
   "Role Subclass": {
     "prefix": "role-sub",
     "body": [
-      "role ${1:ChildName} sub ${2:BaseName} {",
+      "role ${1:SubRole} sub ${2:DomRole} {",
       "    exposed touch ${3:extra} = ${4:dry}",
       "",
       "    obey exposed position ${5:act}() {",
@@ -138,7 +138,7 @@
       "    }",
       "}"
     ],
-    "description": "dom role을 상속받는 role 선언"
+    "description": "주인 dom role을 상속받는 하인 role 선언"
   },
   "Contract Interface": {
     "prefix": "contract",

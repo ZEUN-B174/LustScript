@@ -4,12 +4,22 @@ Lustyx는 클래스 기반 객체지향 모델인 **`role` / `dom role`**과 인
 
 ---
 
-## 1. `role` vs `dom role` 및 단일 상속 (`sub`)
+## 1. `role` vs `dom role`, 핵심 용어 및 단일 상속 (`sub`)
 
-- **`role Name { ... }`**: 단독 인스턴스화를 위한 일반 역할입니다. 다른 `role`의 부모가 될 수 없습니다.
-- **`dom role Base { ... }`**: 상속을 허용하는 상위 역할입니다.
-- **`role Child sub Base { ... }`**: `sub` 키워드로 하나의 `dom role`을 상속받습니다(모듈을 거친 `mod.Base` 표기도 가능). 일반 `role`을 `sub`로 상속하려 하면 **`LustTypeError`**가 발생합니다.
-- 다단계 상속 시 중간 클래스도 `dom role Mid sub Base { ... }`로 선언해야 합니다.
+Lustyx의 객체지향은 주종(Dom/Sub) 관계에 빗댄 용어를 사용합니다.
+
+| 키워드 / 용어 | 어원 · 의미 | 설명 |
+| --- | --- | --- |
+| **`dom role`** | **dominant role** (지배/상위 역할) | 상속을 허용하는 **주인 클래스**(기존 OOP의 부모 클래스에 해당) |
+| **`sub`** | **submissive** (복종/하위 역할) | 주인 `dom role`을 상속받는 **하인 클래스**(기존 OOP의 자식 클래스에 해당) |
+| **`obey`** | 복종하다 (오버라이드) | 하인 클래스에서 주인 클래스의 메서드를 재정의할 때 붙이는 수식어 |
+| **`master`** | 주인 호출 프록시 | 하인 클래스 내부에서 주인 클래스의 메서드를 호출할 때 사용 (`master.메서드(...)`) |
+| **`contract` / `submits_to`** | 규약 / 복종 서약 | `role`이 반드시 공개 구현해야 할 메서드 규약 및 이행 선언 |
+
+- **`role Name { ... }`**: 단독 인스턴스화를 위한 일반 역할입니다. 다른 `role`의 주인 클래스가 될 수 없습니다.
+- **`dom role DomRole { ... }`**: 상속을 허용하는 주인 클래스입니다.
+- **`role SubRole sub DomRole { ... }`**: `sub` 키워드로 하나의 `dom role`을 상속받습니다(모듈을 거친 `mod.DomRole` 표기도 가능). 일반 `role`을 `sub`로 상속하려 하면 **`LustTypeError`**가 발생합니다.
+- 다단계 상속 시 중간 하인 클래스도 `dom role MidRole sub DomRole { ... }`로 선언해야 합니다.
 
 ---
 
@@ -19,24 +29,24 @@ Lustyx는 클래스 기반 객체지향 모델인 **`role` / `dom role`**과 인
 
 - **미선언 필드 대입 금지**: 모든 인스턴스·정적 필드는 반드시 `role` 본문에서 미리 선언해야 합니다. `init` 내부나 외부에서 선언되지 않은 필드에 `self.x = 1` 형태로 대입하면 **`LustRuntimeError`**가 발생합니다.
 - **명시적 생성자 (`init`)**: `position init(...) { ... }`를 정의하면 `RoleName(...)` 호출 시 실행됩니다(위치·키워드 인자·기본값 모두 지원).
-- **자동 생성자**: `init`을 생략하면 상위 `dom role`부터 선언된 **`exposed` 가변(`touch`) 인스턴스 필드** 순서대로 인자를 받아 자동 초기화합니다.
+- **자동 생성자**: `init`을 생략하면 가장 위 주인 `dom role`부터 선언된 **`exposed` 가변(`touch`) 인스턴스 필드** 순서대로 인자를 받아 자동 초기화합니다.
   - `intimate`, `locked`, `chastity`, `freeuse` 필드는 자동 생성자 매개변수에서 제외됩니다.
-  - 생략한 필드는 선언 시 지정한 기본값(미지정 시 `dry`)을 유지하며, 키워드 인자(`Host(level=5, name="Aria")`)도 지원합니다.
+  - 생략한 필드는 선언 시 지정한 기본값(미지정 시 `dry`)을 유지하며, 키워드 인자(`Servant(devotion=80, name="Aria")`)도 지원합니다.
 
 ```lustyx
 foreplay {
-    dom role Entity {
+    dom role Servant {
         exposed touch name
-        exposed touch hp = 100
+        exposed touch devotion = 100
         locked touch internal_id = 1
     }
 
-    role Hero sub Entity {
-        exposed touch title = "Knight"
+    role Maid sub Servant {
+        exposed touch title = "Velvet Maid"
     }
 
-    touch h = Hero("Aria", title="Velvet Knight")
-    moan(h.name, h.hp, h.title)   // Aria 100 Velvet Knight
+    touch m = Maid("Aria", title="Head Maid")
+    moan(m.name, m.devotion, m.title)   // Aria 100 Head Maid
 } aftercare
 ```
 
@@ -74,30 +84,30 @@ foreplay {
 | 접근 제어자 | 접근 가능 범위 | 비고 |
 | --- | --- | --- |
 | `exposed` | 어디서나 접근 가능 (기본값) | 인스턴스·`role` 외부 공개 |
-| `intimate` | 선언한 `role`과 이를 상속한 하위 `role` 내부 | 외부 직접 접근 불가 |
-| `locked` | 선언한 그 `role` 본인의 메서드 내부만 | **상속 계층 간에도 완전 격리** (부모·자식이 동명의 `locked` 필드를 각자 독립 보관 가능) |
+| `intimate` | 선언한 `role`과 이를 상속한 하인 `role` 내부 | 외부 직접 접근 불가 |
+| `locked` | 선언한 그 `role` 본인의 메서드 내부만 | **상속 계층 간에도 완전 격리** (주인·하인 클래스가 동명의 `locked` 필드를 각자 독립 보관 가능) |
 
 ```lustyx
 foreplay {
-    dom role Base {
-        locked touch pin = 1111
-        intimate touch shared = "ok"
+    dom role Servant {
+        locked touch collar_code = 1111
+        intimate touch manor = "Velvet Manor"
 
-        exposed position check_base() {
-            climax self.pin
+        exposed position check_master_code() {
+            climax self.collar_code
         }
     }
 
-    role Child sub Base {
-        locked touch pin = 9999
+    role Maid sub Servant {
+        locked touch collar_code = 9999
 
         exposed position check_both() {
-            climax m"{self.shared}: child={self.pin}, base={self.check_base()}"
+            climax m"{self.manor}: maid={self.collar_code}, servant={self.check_master_code()}"
         }
     }
 
-    touch c = Child()
-    moan(c.check_both())   // ok: child=9999, base=1111
+    touch m = Maid()
+    moan(m.check_both())   // Velvet Manor: maid=9999, servant=1111
 } aftercare
 ```
 
@@ -111,10 +121,10 @@ foreplay {
 - `freeuse` 메서드 내부에는 `self`와 `master`가 바인딩되지 않으며, 같은 `role`의 다른 정적 멤버는 이름만으로 바로 참조할 수 있습니다.
 - 제약: `freeuse`는 `obey`, `init`, `moan_as`와 함께 쓸 수 없으며(`LustSyntaxError`), 상속 계층을 포함해 인스턴스 메서드와 정적 메서드의 이름을 겹쳐 선언할 수 없습니다(`DisobedienceError`).
 
-### 오버라이드 (`obey`)와 부모 호출 (`master`)
-- 하위 `role`에서 상위 `dom role`의 비-`locked` 메서드를 재정의할 때 `obey` 수식어를 명시할 수 있습니다.
-- 상위 `dom`에 오버라이드 가능한 메서드가 없거나 `locked` 메서드에 `obey`를 붙이면 **`DisobedienceError`**가 발생합니다.
-- 메서드 내부에서 **`master.메서드(...)`**로 부모의 오버라이드된 메서드를 호출할 수 있습니다. (`master`는 반드시 `.메서드`와 함께 써야 하며, 상위 클래스의 `locked` 메서드는 호출할 수 없습니다.)
+### 오버라이드 (`obey`)와 주인 호출 (`master`)
+- 하인 `role`에서 주인 `dom role`의 비-`locked` 메서드를 재정의할 때 `obey` 수식어를 명시할 수 있습니다.
+- 주인 `dom role`에 오버라이드 가능한 메서드가 없거나 `locked` 메서드에 `obey`를 붙이면 **`DisobedienceError`**가 발생합니다.
+- 메서드 내부에서 **`master.메서드(...)`**로 주인 클래스의 오버라이드된 메서드를 호출할 수 있습니다. (`master`는 반드시 `.메서드`와 함께 써야 하며, 주인 클래스의 `locked` 메서드는 호출할 수 없습니다.)
 
 ```lustyx
 foreplay {
@@ -157,7 +167,7 @@ foreplay {
 `contract`는 `role`이 반드시 구현해야 하는 공개(`exposed`) 메서드 시그니처를 정의합니다.
 
 - `contract Name { [exposed] position method(a, b = 1) }` 형식으로 메서드 규약만 선언할 수 있습니다.
-- `role Child submits_to C1, C2 { ... }` 선언 시점에 즉시 규약 준수 여부를 검증합니다(상속받은 `contract`도 누적 검증).
+- `role SubRole submits_to C1, C2 { ... }` 선언 시점에 즉시 규약 준수 여부를 검증합니다(상속받은 `contract`도 누적 검증).
   - 미구현, 비공개(`intimate`/`locked`), 매개변수 수 비호환 시 **`ContractBreachError`**가 발생합니다.
   - 구현 메서드는 규약보다 더 많은 선택 매개변수를 가지거나 필수 매개변수가 더 적은 것은 허용됩니다(`impl_min <= sig_min` 및 `impl_max >= sig_max`).
 - `inst fits ContractName`으로 특정 인스턴스가 해당 `contract`를 이행하는지 판별할 수 있습니다.

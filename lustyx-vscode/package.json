@@ -13,7 +13,8 @@
     "onCommand:lustyx.runFile",
     "onCommand:lustyx.runFileExecutable",
     "onCommand:lustyx.runFilePython",
-    "onCommand:lustyx.checkFile"
+    "onCommand:lustyx.checkFile",
+    "onCommand:lustyx.syncCodeRunner"
   ],
   "main": "./extension.js",
   "categories": [
@@ -65,91 +66,100 @@
       {
         "command": "lustyx.runFile",
         "title": "Lustyx: 파일 실행",
+        "shortTitle": "Lustyx 파일 실행",
         "icon": "$(play)"
       },
       {
         "command": "lustyx.runFileExecutable",
         "title": "Lustyx: 파일 실행 (exe / lustyx)",
+        "shortTitle": "Lustyx 파일 실행 (exe)",
         "icon": "$(terminal)"
       },
       {
         "command": "lustyx.runFilePython",
         "title": "Lustyx: 파일 실행 (Python / python -m lustyx)",
+        "shortTitle": "Lustyx 파일 실행 (Python)",
         "icon": "$(play-circle)"
       },
       {
         "command": "lustyx.checkFile",
         "title": "Lustyx: 문법 검사 (--check)",
+        "shortTitle": "Lustyx 문법 검사 (--check)",
         "icon": "$(check)"
+      },
+      {
+        "command": "lustyx.syncCodeRunner",
+        "title": "Lustyx: Code Runner에 .lx 실행기 동기화",
+        "icon": "$(sync)"
+      }
+    ],
+    "submenus": [
+      {
+        "id": "lustyx.contextMenu",
+        "label": "Lustyx",
+        "icon": "$(play)"
       }
     ],
     "menus": {
       "explorer/context": [
         {
-          "command": "lustyx.runFileExecutable",
+          "submenu": "lustyx.contextMenu",
           "when": "resourceExtname == .lx",
           "group": "lustyx@1"
-        },
-        {
-          "command": "lustyx.runFilePython",
-          "when": "resourceExtname == .lx",
-          "group": "lustyx@2"
-        },
-        {
-          "command": "lustyx.checkFile",
-          "when": "resourceExtname == .lx",
-          "group": "lustyx@3"
         }
       ],
       "editor/context": [
         {
-          "command": "lustyx.runFileExecutable",
+          "submenu": "lustyx.contextMenu",
           "when": "editorLangId == lustyx",
           "group": "lustyx@1"
-        },
-        {
-          "command": "lustyx.runFilePython",
-          "when": "editorLangId == lustyx",
-          "group": "lustyx@2"
-        },
-        {
-          "command": "lustyx.checkFile",
-          "when": "editorLangId == lustyx",
-          "group": "lustyx@3"
         }
       ],
       "editor/title/context": [
         {
-          "command": "lustyx.runFileExecutable",
+          "submenu": "lustyx.contextMenu",
           "when": "resourceExtname == .lx",
           "group": "lustyx@1"
+        }
+      ],
+      "lustyx.contextMenu": [
+        {
+          "command": "lustyx.runFile",
+          "group": "1_run@1"
+        },
+        {
+          "command": "lustyx.runFileExecutable",
+          "group": "1_run@2"
         },
         {
           "command": "lustyx.runFilePython",
-          "when": "resourceExtname == .lx",
-          "group": "lustyx@2"
+          "group": "1_run@3"
+        },
+        {
+          "command": "lustyx.checkFile",
+          "group": "2_check@1"
         }
       ],
-      "editor/title": [
+      "editor/title/run": [
         {
           "command": "lustyx.runFile",
           "when": "editorLangId == lustyx",
-          "group": "navigation@1"
+          "group": "1_lustyx@1"
         },
         {
           "command": "lustyx.runFileExecutable",
           "when": "editorLangId == lustyx",
-          "group": "lustyx@1"
+          "group": "1_lustyx@2"
         },
         {
           "command": "lustyx.runFilePython",
           "when": "editorLangId == lustyx",
-          "group": "lustyx@2"
+          "group": "1_lustyx@3"
         },
         {
           "command": "lustyx.checkFile",
           "when": "editorLangId == lustyx",
-          "group": "lustyx@3"
+          "group": "2_lustyx_check@1"
         }
       ]
     },
@@ -218,6 +228,11 @@
           },
           "default": [],
           "description": "Additional CLI flags passed before the .lx file path when running (e.g. [\"-i\"] to enter REPL after execution)."
+        },
+        "lustyx.runner.integrateCodeRunner": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically register the .lx executor in Code Runner (code-runner.executorMapByFileExtension) when the Code Runner extension is installed."
         }
       }
     }

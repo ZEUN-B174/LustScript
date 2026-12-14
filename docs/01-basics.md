@@ -165,7 +165,7 @@ foreplay {
   - 딕셔너리 키는 `String`, `Number`(NaN 제외), `Bool`, `dry`만 허용되며, 리스트·딕셔너리·하렘·인스턴스 등을 키로 쓰면 **`TabooKeyError`**가 발생합니다.
   - `hard`와 `1`, `soft`와 `0`은 서로 다른 키로 엄격히 구분됩니다.
 - **하렘 (`Harem`)**: `harem([1, 2, 2, hard])`로 생성하는 삽입 순서 보존 집합입니다.
-- 리스트·딕셔너리·하렘·문자열의 인덱싱, 수정, 전용 메서드(68종), `collar` 잠금은 [03. 자료구조 (List · Dict · Harem) & 문자열](03-collections-and-strings.md)에서 자세히 다룹니다.
+- 리스트·딕셔너리·하렘·문자열의 인덱싱, 수정, 전용 메서드(68종), `collar` 잠금은 [03. 자료구조 (List · Dict · Harem) & 문자열](03-data-structures-and-strings.md)에서 자세히 다룹니다.
 
 ### 참/거짓 (Truthy / Falsy) 판별 규칙
 조건식(`tease`, `thrust`, `and`, `or`, `not`, `? :`, `swear`)에서 **Falsy**로 취급되는 값은 아래 8가지만 해당하며, 나머지 모든 값은 Truthy입니다.

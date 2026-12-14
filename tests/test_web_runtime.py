@@ -242,9 +242,9 @@ class TestWebRuntime(unittest.TestCase):
             for slug in (
                 "01-basics",
                 "02-control-and-functions",
-                "03-collections-and-strings",
+                "03-data-structures-and-strings",
                 "04-oop",
-                "05-advanced-runtime",
+                "05-concurrency-and-safety",
                 "06-modules-and-stdlib",
                 "07-errors-and-repl",
                 "vscode-extension",
@@ -253,7 +253,7 @@ class TestWebRuntime(unittest.TestCase):
 
             for math_slug in (
                 "02-control-and-functions",
-                "03-collections-and-strings",
+                "03-data-structures-and-strings",
                 "06-modules-and-stdlib",
             ):
                 doc_html = (dist / "docs" / f"{math_slug}.html").read_text(encoding="utf-8")
@@ -361,9 +361,9 @@ class TestWebRuntime(unittest.TestCase):
                 "https://zeun-b174.github.io/Lustyx/",
                 "https://zeun-b174.github.io/Lustyx/docs/01-basics.html",
                 "https://zeun-b174.github.io/Lustyx/docs/02-control-and-functions.html",
-                "https://zeun-b174.github.io/Lustyx/docs/03-collections-and-strings.html",
+                "https://zeun-b174.github.io/Lustyx/docs/03-data-structures-and-strings.html",
                 "https://zeun-b174.github.io/Lustyx/docs/04-oop.html",
-                "https://zeun-b174.github.io/Lustyx/docs/05-advanced-runtime.html",
+                "https://zeun-b174.github.io/Lustyx/docs/05-concurrency-and-safety.html",
                 "https://zeun-b174.github.io/Lustyx/docs/06-modules-and-stdlib.html",
                 "https://zeun-b174.github.io/Lustyx/docs/07-errors-and-repl.html",
                 "https://zeun-b174.github.io/Lustyx/docs/vscode-extension.html",

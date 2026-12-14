@@ -185,4 +185,4 @@ python -m unittest discover -s tests -v    # 전체 회귀 테스트 스위트 �
 ## 7. 상세 문서 레퍼런스
 
 세부 규칙·예제·전체 에러 사전은 [README.md](README.md)와 [docs/](docs/01-basics.md)를 참고하세요:
-- [01-basics.md](docs/01-basics.md) · [02-control-and-functions.md](docs/02-control-and-functions.md) · [03-collections-and-strings.md](docs/03-collections-and-strings.md) · [04-oop.md](docs/04-oop.md) · [05-advanced-runtime.md](docs/05-advanced-runtime.md) · [06-modules-and-stdlib.md](docs/06-modules-and-stdlib.md) · [07-errors-and-repl.md](docs/07-errors-and-repl.md) · [AGENTS-users.md](docs/AGENTS-users.md)
+- [01-basics.md](docs/01-basics.md) · [02-control-and-functions.md](docs/02-control-and-functions.md) · [03-data-structures-and-strings.md](docs/03-data-structures-and-strings.md) · [04-oop.md](docs/04-oop.md) · [05-concurrency-and-safety.md](docs/05-concurrency-and-safety.md) · [06-modules-and-stdlib.md](docs/06-modules-and-stdlib.md) · [07-errors-and-repl.md](docs/07-errors-and-repl.md) · [AGENTS-users.md](docs/AGENTS-users.md)

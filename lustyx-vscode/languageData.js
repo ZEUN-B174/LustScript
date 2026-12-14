@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Lustyx (.lx) v1.0.0 Language Metadata
+ * Lustyx (.lx) v1.1.0 Language Metadata
  * Aligned with lustyx/ (errors.py, lexer.py, values.py, interpreter.py).
  */
 
@@ -14,8 +14,8 @@ const kw = (label, category, detail, doc, example = '') => ({
 });
 
 const KEYWORDS = {
-  foreplay: kw('foreplay', '구조', '의식 시작 블록 (foreplay { ... } aftercare)', '스크립트의 메인 실행 블록을 엽니다. 끝에 `aftercare`를 생략하면 `NoAftercareWarning`이 발생합니다.', 'foreplay {\n    moan("hello")\n} aftercare'),
-  aftercare: kw('aftercare', '구조', 'foreplay 블록 종료 뒤처리 키워드', '`foreplay { ... }` 블록을 정중히 닫습니다.', 'foreplay {\n    moan("done")\n} aftercare'),
+  foreplay: kw('foreplay', '구조', '메인 진입점 블록 (foreplay { ... } aftercare)', '스크립트의 유일한 메인 실행 진입점을 엽니다(파일 최상위에 최대 1개). `invite`로 불러온 모듈의 `foreplay`는 건너뛰며, 끝에 `aftercare`를 생략하면 `NoAftercareWarning`이 발생합니다.', 'foreplay {\n    moan("hello")\n} aftercare'),
+  aftercare: kw('aftercare', '구조', 'foreplay 블록 종료 뒤처리 키워드', '`foreplay { ... }` 메인 블록을 정중히 닫습니다.', 'foreplay {\n    moan("done")\n} aftercare'),
   touch: kw('touch', '선언', '가변 변수 또는 role 필드 선언', '렉시컬 스코프에 가변 변수를 선언합니다. 초기값을 생략하면 `dry`로 초기화됩니다.', 'touch x = 10\ntouch empty'),
   chastity: kw('chastity', '선언', '불변 상수 또는 role 상수 필드 선언', '초기값(`= expr`)이 필수이며 재선언·재대입 시 `ChastityViolationError`가 발생합니다.', 'chastity PI = 3.14159'),
   hard: kw('hard', '상수', '참 (Boolean true)', '논리 참 리터럴입니다. 숫자 `1`과는 엄격히 구분됩니다.', 'touch ok = hard'),
@@ -40,7 +40,7 @@ const KEYWORDS = {
   safeword: kw('safeword', '제어문', '반복문 즉시 탈출 (break)', '가장 가까운 `thrust`/`caress` 루프를 즉시 종료합니다.', 'tease i >= 10 { safeword }'),
   position: kw('position', '선언', '함수 또는 role/contract 메서드 선언', '매개변수 기본값과 키워드 인자 호출을 지원하며, 기본 반환값은 `dry`입니다.', 'position add(a, b = 1) {\n    climax a + b\n}'),
   one_night: kw('one_night', '선언', '익명 함수 (람다 표현식/블록)', '렉시컬 클로저를 캡처하는 익명 함수를 생성합니다.', 'touch dbl = one_night(x) -> x * 2'),
-  climax: kw('climax', '제어문', '함수 값 반환 (return)', '함수에서 값을 반환합니다. 같은 줄에 식이 없으면 `dry`를 반환합니다. 뒤따르는 문장이 있으면 `PrematureClimaxError`.', 'climax total'),
+  climax: kw('climax', '제어문', '함수 값 반환 또는 foreplay 종료 코드 반환 (return)', '함수(`position`/`one_night`)에서 값을 반환하거나, `foreplay` 블록에서 종료 코드(`0..255`, 생략 시 `0`)로 종료합니다. 뒤따르는 문장이 있으면 `PrematureClimaxError`.', 'climax total'),
   beg: kw('beg', '예외', '예외 처리 시작 블록 (try)', '예외가 발생할 수 있는 코드를 감쌉니다. `punish` 또는 `soothe`가 필수입니다.', 'beg {\n    risky()\n} punish (err) {\n    whimper(err)\n}'),
   punish: kw('punish', '예외', '예외 포착 블록 (catch / except)', '특정 예외 타입(`punish (Err1, Err2 as e)`) 또는 전체(`punish (e)`)를 `Scar` 객체로 포착합니다.', 'punish (HardLimitError as err) {\n    moan(err.kind)\n}'),
   soothe: kw('soothe', '예외', '항상 실행되는 정리 블록 (finally)', '예외 여부와 무관하게 실행됩니다. 내부에서 바깥으로 탈출하는 `climax`/`safeword`/`deeper`는 금지됩니다.', 'soothe {\n    lock.untie()\n}'),
@@ -55,7 +55,7 @@ const KEYWORDS = {
   contract: kw('contract', 'OOP', '인터페이스 규약 선언 (`contract`)', '`role`이 반드시 `exposed`로 구현해야 할 메서드 시그니처를 정의합니다.', 'contract Greeter {\n    exposed position greet(who)\n}'),
   exposed: kw('exposed', '접근제어', '공개 접근 제어자 (기본값)', '외부, 하인 클래스, 내부 어디서나 접근할 수 있습니다.', 'exposed touch name = "Aria"'),
   intimate: kw('intimate', '접근제어', '상속 내부 접근 제어자 (protected)', '선언한 `role`과 이를 상속한 하인 `role` 내부에서만 접근할 수 있습니다.', 'intimate touch manor = "Velvet Manor"'),
-  locked: kw('locked', '접근제어', '비공개 접근 제어자 (private / 모듈 비공개)', '`role`에서는 본인 클래스 전용(주인·하인 클래스 간 완전 격리), 모듈 최상위에서는 외부 `invite` 비공개를 의미합니다.', 'locked touch collar_code = 1234'),
+  locked: kw('locked', '접근제어', '비공개 접근 제어자 (private / 모듈 비공개)', '`role`에서는 본인 클래스 전용(주인·하인 클래스 간 완전 격리), 모듈 최상위(`foreplay` 바깥)에서는 외부 `invite` 비공개를 의미합니다.', 'locked touch collar_code = 1234'),
   obey: kw('obey', 'OOP', '주인 dom role 메서드 오버라이드 수식어', '주인 `dom role`에 오버라이드 가능한(비-`locked`) 메서드가 없으면 `DisobedienceError`가 발생합니다.', 'obey exposed position serve() { }'),
   freeuse: kw('freeuse', 'OOP', '정적(클래스 레벨) 멤버 수식어', '`RoleName.member` 형태로 접근하는 클래스 정적 필드·메서드를 선언합니다.', 'freeuse touch count = 0'),
   self: kw('self', 'OOP', '현재 인스턴스 참조', '`role` 인스턴스 메서드 및 `init` 내부에서 현재 인스턴스를 가리킵니다.', 'self.name = name'),
@@ -375,7 +375,7 @@ const STDLIB = {
       mth('infuse_scent', 'infuse_scent(name, value)', ['name', 'value'], '환경 변수 설정', '환경 변수 `name`을 `value`로 설정합니다.', 'chamber.infuse_scent("APP_ENV", "dev")', 'String'),
       mth('clear_scent', 'clear_scent(name)', ['name'], '환경 변수 삭제', '환경 변수 `name`을 삭제하고 존재했으면 `hard`를 반환합니다.', 'chamber.clear_scent("APP_ENV")', 'Bool'),
       mth('bed', 'bed()', [], '실행 플랫폼 문자열', '`"windows"`, `"linux"`, `"macos"`, 웹에서는 `"web"`을 반환합니다.', 'chamber.bed()', 'String'),
-      mth('edition', 'edition()', [], '인터프리터 버전 문자열', '현재 Lustyx 버전(`"1.0.0"`)을 반환합니다.', 'chamber.edition()', 'String'),
+      mth('edition', 'edition()', [], '인터프리터 버전 문자열', '현재 Lustyx 버전(`"1.1.0"`)을 반환합니다.', 'chamber.edition()', 'String'),
       mth('is_host', 'is_host()', [], '메인 실행 여부 확인', '직접 실행된 스크립트면 `hard`, `invite`된 모듈이면 `soft`를 반환합니다.', 'tease chamber.is_host() { ... }', 'Bool'),
       mth('retreat', 'retreat(code = 0)', ['code = 0'], '종료 코드로 즉시 종료', '0~255 종료 코드로 `LustExit`를 발생시킵니다(`punish`로 포착 불가).', 'chamber.retreat(0)', 'Dry'),
       mth('safewords', 'safewords()', [], '현재 실행 상한 조회', '`{"max_thrust", "max_depth", "max_range"}` 딕셔너리를 반환합니다.', 'chamber.safewords()', 'Dict'),

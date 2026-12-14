@@ -1,4 +1,4 @@
-"""Regression tests for web/runtime/web_runner.py and web/build.py (v1.0.0)."""
+"""Regression tests for web/runtime/web_runner.py and web/build.py (v1.1.0)."""
 
 from __future__ import annotations
 
@@ -78,6 +78,7 @@ class TestWebRuntime(unittest.TestCase):
                 "chastity TAG = 'Velvet'\n"
                 "locked touch secret = 'hidden'\n"
                 "position greet(name) { climax m'[{TAG}] {name}' }\n"
+                "foreplay { spank 'skip_on_invite' }\n"
             ),
             "main.lx": (
                 "invite './helper.lx' as h\n"
@@ -104,6 +105,8 @@ class TestWebRuntime(unittest.TestCase):
         moans = [e["text"] for e in events if e["kind"] == "moan"]
         self.assertEqual(moans, ["web [Velvet] Aria [10, 20, 30] 6 Velvet"])
 
+        self.assertFalse(any(e["kind"] == "warning" for e in events))
+
         ins = res["inspector"]
         self.assertEqual(ins["safewords"]["version"], lustyx.__version__)
         self.assertEqual(ins["safewords"]["platform"], "web")
@@ -115,7 +118,7 @@ class TestWebRuntime(unittest.TestCase):
 
         bad_files = {
             "helper.lx": files["helper.lx"],
-            "main.lx": "invite './helper.lx' as h\nmoan(h.secret)\n",
+            "main.lx": "invite './helper.lx' as h\nforeplay { moan(h.secret) } aftercare\n",
         }
         res_bad, events_bad = self._run_code(bad_files, entry="main.lx")
         self.assertFalse(res_bad["ok"])
@@ -126,7 +129,7 @@ class TestWebRuntime(unittest.TestCase):
 
         helper_err_files = {
             "helper.lx": "position boom() {\n    spank 'boom'\n}\n",
-            "main.lx": "invite './helper.lx' as h\nh.boom()\n",
+            "main.lx": "invite './helper.lx' as h\nforeplay {\n    h.boom()\n} aftercare\n",
         }
         res_helper_err, events_helper_err = self._run_code(helper_err_files, entry="main.lx")
         self.assertFalse(res_helper_err["ok"])
@@ -136,7 +139,7 @@ class TestWebRuntime(unittest.TestCase):
         self.assertTrue(any(e["kind"] == "error" and e.get("file") == "helper.lx" for e in events_helper_err))
 
         blind_files = {
-            "main.lx": "@blindfold\nposition hidden() {\n    spank 'secret'\n}\nhidden()\n",
+            "main.lx": "@blindfold\nposition hidden() {\n    spank 'secret'\n}\nforeplay {\n    hidden()\n} aftercare\n",
         }
         res_blind, events_blind = self._run_code(blind_files, entry="main.lx")
         self.assertFalse(res_blind["ok"])
@@ -150,14 +153,22 @@ class TestWebRuntime(unittest.TestCase):
         self.assertTrue(res_w["ok"])
         self.assertTrue(any(e["kind"] == "warning" and e["name"] == "NoAftercareWarning" for e in events_w))
 
-        res_e, _ = self._run_code({"main.lx": "touch x = 1\ntouch y = x + 'a'\n"})
+        res_no_fp, _ = self._run_code({"main.lx": "touch x = 1\nposition f() { climax x }\n"})
+        self.assertFalse(res_no_fp["ok"])
+        self.assertEqual(res_no_fp["errorType"], "LustRuntimeError")
+
+        res_e, _ = self._run_code({"main.lx": "foreplay {\n    touch x = 1\n    touch y = x + 'a'\n} aftercare\n"})
         self.assertFalse(res_e["ok"])
         self.assertEqual(res_e["errorType"], "LustTypeError")
-        self.assertEqual(res_e["line"], 2)
+        self.assertEqual(res_e["line"], 3)
 
-        res_exit, _ = self._run_code({"main.lx": "invite 'std/chamber' as ch\nch.retreat(5)\n"})
+        res_exit, _ = self._run_code({"main.lx": "invite 'std/chamber' as ch\nforeplay { ch.retreat(5) } aftercare\n"})
         self.assertTrue(res_exit["ok"])
         self.assertEqual(res_exit["exitCode"], 5)
+
+        res_climax_exit, _ = self._run_code({"main.lx": "foreplay { climax 5 } aftercare\n"})
+        self.assertTrue(res_climax_exit["ok"])
+        self.assertEqual(res_climax_exit["exitCode"], 5)
 
     def test_repl_multiline_eval_and_reset(self) -> None:
         events: list[dict] = []

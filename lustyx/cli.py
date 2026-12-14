@@ -17,7 +17,7 @@ from .parser import check_syntax
 
 
 REPL_HELP_TEXT = """\
-Lustyx (.lx) v1.0 REPL 도움말
+Lustyx (.lx) v1.1 REPL 도움말
 ----------------------------------
 REPL 명령어:
   help            이 도움말 표시
@@ -92,7 +92,7 @@ def run_repl(debug: bool = True, interp: Optional[Interpreter] = None) -> int:
             if not code.strip():
                 continue
             try:
-                interp.run_source(code, filename="<repl>")
+                interp.run_source(code, filename="<repl>", interactive=True)
             except KeyboardInterrupt:
                 print("\n[중단] 실행이 취소되었습니다.", file=sys.stderr)
             except LustExit as exc:
@@ -127,8 +127,6 @@ def build_arg_parser() -> argparse.ArgumentParser:
             "  %(prog)s                              대화형 REPL 시작 (기본 동작)\n"
             "  %(prog)s hello.lx                     .lx 스크립트 파일 실행\n"
             "  %(prog)s script.lx arg1 arg2          스크립트에 CLI 인자(chamber.whispers()) 전달\n"
-            '  %(prog)s -c "moan(1 + 2)"             한 줄 코드 즉시 실행\n'
-            '  %(prog)s -c "moan(1)" -- arg1 arg2    -c 코드에 script_args 전달\n'
             "  %(prog)s -                            표준 입력(stdin)에서 코드 실행\n"
             "  %(prog)s -i hello.lx                  파일 실행 후 상태를 유지한 채 REPL 진입\n"
             "  %(prog)s -q hello.lx                  whisper() 디버그 로그 비활성화\n"
@@ -141,8 +139,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("script_args", nargs=argparse.REMAINDER, help="스크립트에 전달할 CLI 인자 (chamber.whispers())")
     parser.add_argument("-h", "--help", action="help", default=argparse.SUPPRESS, help="도움말 표시 후 종료")
     parser.add_argument("-V", "--version", action="version", version=f"Lustyx {__version__}", help="버전 정보 출력 후 종료")
-    parser.add_argument("-c", "--eval", dest="command", metavar="CODE", help="문자열 코드를 즉시 실행")
-    parser.add_argument("-i", "--inspect", action="store_true", help="스크립트/-c 실행 후 상태를 유지한 채 REPL 진입")
+    parser.add_argument("-i", "--inspect", action="store_true", help="스크립트 실행 후 상태를 유지한 채 REPL 진입")
     parser.add_argument("--check", action="store_true", help="실행 없이 문법(렉싱·파싱)만 검사")
     parser.add_argument("-q", "--quiet", action="store_true", help="whisper() 디버그 로그 비활성화")
     parser.add_argument("--repl", action="store_true", help="대화형 REPL 모드 명시 시작")
@@ -154,7 +151,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 
 def _split_cli_double_dash(raw_argv: list[str]) -> tuple[list[str], Optional[list[str]]]:
-    opts_with_value = {"-c", "--eval", "--max-thrust", "--max-depth", "--max-range"}
+    opts_with_value = {"--max-thrust", "--max-depth", "--max-range"}
     i = 0
     while i < len(raw_argv):
         tok = raw_argv[i]
@@ -162,13 +159,6 @@ def _split_cli_double_dash(raw_argv: list[str]) -> tuple[list[str], Optional[lis
             return raw_argv[:i], raw_argv[i + 1 :]
         if tok in opts_with_value:
             i += 2
-            continue
-        if tok.startswith("-") and not tok.startswith("--") and len(tok) > 1:
-            idx_c = tok.find("c", 1)
-            if idx_c != -1 and all(ch in "hiVq" for ch in tok[1:idx_c]):
-                i += 2 if idx_c == len(tok) - 1 else 1
-                continue
-            i += 1
             continue
         if tok.startswith("-") and tok != "-":
             i += 1
@@ -186,14 +176,11 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     script_args: list[str] = list(args.script_args or [])
     if post_dash_args is not None:
-        if args.command is None and args.file is None and not args.repl and post_dash_args:
+        if args.file is None and not args.repl and post_dash_args:
             args.file = post_dash_args[0]
             script_args = post_dash_args[1:]
         else:
             script_args = post_dash_args
-    else:
-        if args.command is not None and args.file is not None:
-            parser.error("-c/--eval 옵션과 파일 경로는 함께 지정할 수 없습니다.")
 
     if args.max_thrust is not None and args.max_thrust < 0:
         parser.error("--max-thrust는 0 이상의 정수여야 합니다.")
@@ -206,15 +193,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     max_range = args.max_range if args.max_range is not None else (0 if args.no_limits else Interpreter.MAX_RANGE_SIZE)
     max_depth = args.max_depth if args.max_depth is not None else (Interpreter.MAX_ALLOWED_CALL_DEPTH if args.no_limits else Interpreter.MAX_CALL_DEPTH)
 
-    if args.repl and (args.command is not None or args.file is not None):
-        parser.error("--repl 옵션은 파일 경로 또는 -c/--eval과 함께 사용할 수 없습니다. -i/--inspect를 사용하세요.")
+    if args.repl and args.file is not None:
+        parser.error("--repl 옵션은 파일 경로와 함께 사용할 수 없습니다. -i/--inspect를 사용하세요.")
     if args.check:
         if args.repl or args.inspect:
             parser.error("--check 옵션은 --repl 또는 -i/--inspect 옵션과 함께 사용할 수 없습니다.")
-        if args.command is None and args.file is None:
-            parser.error("--check 옵션에는 검사할 파일 경로, -c/--eval 코드, 또는 '-' (stdin)가 필요합니다.")
+        if args.file is None:
+            parser.error("--check 옵션에는 검사할 파일 경로 또는 '-' (stdin)가 필요합니다.")
 
-    if args.command is None and args.file is None:
+    if args.file is None:
         interp_repl = Interpreter(
             debug=not args.quiet, script_args=script_args,
             max_thrust=max_thrust, max_depth=max_depth, max_range=max_range,
@@ -222,9 +209,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         return run_repl(debug=not args.quiet, interp=interp_repl)
 
     if args.check:
-        if args.command is not None:
-            source = args.command
-        elif args.file == "-":
+        if args.file == "-":
             try:
                 source = _read_source_from_stdin()
             except (OSError, UnicodeDecodeError) as err:
@@ -251,9 +236,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         max_range=max_range,
     )
     try:
-        if args.command is not None:
-            interp.run_source(args.command, filename="<eval>")
-        elif args.file == "-":
+        if args.file == "-":
             try:
                 source = _read_source_from_stdin()
             except (OSError, UnicodeDecodeError) as err:

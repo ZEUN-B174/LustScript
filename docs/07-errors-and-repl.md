@@ -1,6 +1,6 @@
 # 07. 에러 · 경고 사전 & CLI / REPL 가이드
 
-이 문서는 Lustyx v1.0.0의 26종 예외 클래스 계층, 경고, 그리고 CLI 및 대화형 REPL 사용법을 정리합니다.
+이 문서는 Lustyx v1.1.0의 26종 예외 클래스 계층, 경고, 그리고 CLI 및 대화형 REPL 사용법을 정리합니다.
 
 ---
 
@@ -36,15 +36,15 @@ Exception
         └── SwearError
 
 BaseException
-└── LustExit                          <-- chamber.retreat(code) 전용 (punish로 포착 불가)
+└── LustExit                          <-- chamber.retreat(code) 및 foreplay climax 1..255 전용 (punish로 포착 불가)
 ```
 
 ### 예외별 발생 조건 전체 사전
 
 | 예외 이름 | 부모 | 주요 발생 조건 |
 | --- | --- | --- |
-| `LustSyntaxError` | `LustError` | 렉싱·파싱 문법 오류(잘못된 토큰, 닫히지 않은 블록/문자열, `soothe` 내 탈출문 등). 실행 전 발생 |
-| `LustRuntimeError` | `LustError` | 일반 런타임 오류(0 나눗셈, 음수 제곱근, 미선언 `role` 필드 대입, 허용되지 않은 메서드 호출 등) |
+| `LustSyntaxError` | `LustError` | 렉싱·파싱 문법 오류(잘못된 토큰, 닫히지 않은 블록/문자열, `foreplay` 밖 최상위 실행문, 중첩·중복 `foreplay`, `soothe` 내 탈출문 등). 실행 전 발생 |
+| `LustRuntimeError` | `LustError` | 일반 런타임 오류(직접 실행 시 `foreplay` 누락, 0 나눗셈, 음수 제곱근, 미선언 `role` 필드 대입, 허용되지 않은 메서드 호출 등) |
 | `LustNameError` | `LustRuntimeError` | 정의되지 않은 변수/함수/모듈 멤버/상위 메서드(`master.missing`) 참조 |
 | `LustTypeError` | `LustRuntimeError` | 연산자/내장 함수/메서드/`fits`/`roleplay_as`/인자 개수·키워드 불일치 등 타입·호출 규약 오류 |
 | `TabooKeyError` | `LustTypeError` | `Dict` 키나 `Harem` 원소에 `String`/`Number`/`Bool`/`dry` 외의 값 또는 `NaN` 사용 |
@@ -82,22 +82,19 @@ BaseException
 | --- | --- |
 | `(인자 없음)` / `--repl` | 대화형 REPL 시작 |
 | `<file> [args...]` | `.lx` 파일 실행 (`file`이 `-`면 표준 입력 실행). 뒤따르는 인자는 `chamber.whispers()`로 전달 |
-| `-c CODE` / `--eval CODE` | 한 줄 또는 문자열 코드 즉시 실행 (`-- a b`로 `script_args` 전달 가능) |
-| `-i` / `--inspect` | 파일 또는 `-c` 실행 후 전역 상태를 유지한 채 REPL로 진입 |
+| `-i` / `--inspect` | 파일 실행 후 전역 상태를 유지한 채 REPL로 진입 |
 | `--check` | 실행하지 않고 렉싱·파싱만 수행해 문법 오류 검증 (정상 종료 코드 `0`, 오류 `1`) |
 | `-q` / `--quiet` | `whisper()` 디버그 출력 비활성화 |
 | `--max-thrust N` | `thrust` 루프 최대 반복 횟수 (`0`은 무제한, 기본 `100,000`) |
 | `--max-depth N` | 최대 호출 깊이 (`1~500`, 기본 `150`) |
 | `--max-range N` | 범위 리스트 최대 원소 수 (`0`은 무제한, 기본 `100,000`) |
 | `--no-limits` | `max_thrust=0`, `max_range=0`, `max_depth=500`으로 실행 상한 완화 |
-| `-V` / `--version` | 버전 문자열(`Lustyx 1.0.0`) 출력 후 종료 |
+| `-V` / `--version` | 버전 문자열(`Lustyx 1.1.0`) 출력 후 종료 |
 | `-h` / `--help` | 도움말 출력 후 종료 |
 
 ```bash
 # 예시
 python -m lustyx --check hello.lx
-python -m lustyx -c "moan(1 + 2)"
-python -m lustyx -c "invite 'std/chamber' as c; moan(c.whispers())" -- foo bar
 python -m lustyx -q --no-limits heavy.lx
 ```
 
@@ -105,10 +102,10 @@ python -m lustyx -q --no-limits heavy.lx
 
 ## 3. 대화형 REPL 사용법
 
-파일이나 `-c`를 주지 않고 실행하면 대화형 REPL(`lx> `)이 시작됩니다.
+파일 경로를 주지 않고 실행하면 대화형 REPL(`lx> `)이 시작됩니다. REPL에서는 실험 편의를 위해 `foreplay` 없이도 최상위 문장·표현식을 바로 실행할 수 있습니다.
 
 - **자동 멀티라인 입력**: 괄호(`{}` `()` `[]`), 문자열(`"..."`, `r"..."`, `m"..."`), 블록 주석(`/* ... */`)이 닫히지 않은 상태에서 엔터를 누르면 자동으로 `... ` 프롬프트로 이어집니다.
 - **내장 REPL 명령**:
-  - `help`: v1.0.0 문법 요약 도움말 표시
+  - `help`: v1.1.0 문법 요약 도움말 표시
   - `exit` 또는 `quit`: REPL 종료 (`Ctrl+C` / `Ctrl+D` 지원)
 - **인스펙트 모드 (`-i`)**: 스크립트에서 발생한 `LustError`나 종료 후 변수·함수 상태를 그대로 유지한 채 `lx>` 프롬프트로 진입해 디버깅할 수 있습니다.

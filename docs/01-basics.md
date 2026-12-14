@@ -1,22 +1,33 @@
 # 01. 기초 문법 (Basics)
 
-이 문서는 Lustyx (`.lx`) v1.0.0의 실행 모델, 주석·줄바꿈 규칙, 변수와 상수, 리터럴, 연산자, 형변환, 기본 내장 입출력 함수를 설명합니다.
+이 문서는 Lustyx (`.lx`) v1.1.0의 실행 모델, 주석·줄바꿈 규칙, 변수와 상수, 리터럴, 연산자, 형변환, 기본 내장 입출력 함수를 설명합니다.
 
 ---
 
 ## 1. 실행 모델 (`foreplay` / `aftercare`)
 
-Lustyx 코드는 최상위 문장을 바로 실행할 수도 있고, 의식 블록인 `foreplay { ... } aftercare`로 감싸 실행할 수도 있습니다.
+Lustyx는 C언어의 `main()`처럼 **최상위 선언부**와 **유일한 메인 진입점 `foreplay { ... } aftercare`**로 구조를 엄격히 분리합니다.
 
 ```lustyx
+chastity MANOR = "Velvet Manor"
+
+position greet(target) {
+    climax m"Welcome to {MANOR}, {target}"
+}
+
 foreplay {
-    touch greeting = "Welcome to Velvet Manor"
-    moan(greeting)
+    touch msg = greet("Guest")
+    moan(msg)
+    climax 0
 } aftercare
 ```
 
+- **최상위 선언부 전용 규칙**: 파일 최상위(`foreplay` 바깥)에는 선언문(`invite`, `from ... invite`, `touch`, `chastity`, `position`, `dom role`/`role`, `contract`, `locked ...`)과 최대 1개의 `foreplay { ... } aftercare`만 작성할 수 있습니다. `moan(...)`, 대입문, 조건문(`tease`), 반복문(`thrust`/`caress`) 같은 실행문을 `foreplay` 밖에 쓰거나, `foreplay`를 중첩·중복 작성하면 **`LustSyntaxError`**가 발생합니다. (단, 대화형 REPL에서는 실험 편의를 위해 최상위 실행문을 바로 입력할 수 있습니다.)
+- **직접 실행 시 `foreplay` 필수**: `.lx` 스크립트나 표준 입력(`-`)을 직접 실행할 때는 `foreplay` 블록이 반드시 1개 있어야 합니다(없으면 최상위 선언을 실행하기 전에 **`LustRuntimeError`** 발생). 먼저 최상위 선언문을 순서대로 평가한 뒤 `foreplay` 본문을 실행하므로, `foreplay` 아래에 정의한 `position`이나 `role`도 참조할 수 있습니다.
+- **모듈(`invite`) 로딩 시 동작**: 라이브러리 모듈 파일에는 `foreplay`를 생략할 수 있고, 모듈 파일 안에 테스트/데모용 `foreplay`가 있더라도 `invite`로 불러올 때는 **실행 및 경고 없이 자동으로 건너뜁니다**.
+- **종료 코드 반환 (`climax`)**: `foreplay` 내부에서 `climax`(종료 코드 `0`) 또는 `climax 0..255`를 실행하면 즉시 프로그램을 종료합니다(`1..255`는 `LustExit` 발생, 정수 범위 밖이면 `LustTypeError`).
 - **뒤처리 경고 (`NoAftercareWarning`)**: `foreplay { ... }` 블록 끝에 `aftercare`를 생략하면 실행 자체는 성공하더라도 표준 에러(`stderr`)로 `[WARNING] NoAftercareWarning`이 출력됩니다.
-- **최상위 `foreplay`의 스코프**: 최상위 레벨에서 열린 `foreplay { ... }`는 루트 스코프(`global_env` 또는 모듈 루트)를 공유하므로 내부에서 선언한 최상위 변수·함수·`role`을 바깥에서도 참조할 수 있습니다. 반면 함수나 제어문 안의 중첩 `foreplay { ... }`는 일반 블록처럼 별도 하위 스코프를 가집니다.
+- **최상위 `foreplay`의 스코프**: 최상위 `foreplay { ... }`는 루트 스코프(`global_env`)를 공유하므로 `-i`(`--inspect`) 모드나 웹 인스펙터에서 실행 후 변수를 확인할 수 있습니다. (단, 모듈 `locked` 비공개 선언은 반드시 `foreplay` 바깥 최상위에만 둘 수 있습니다.)
 
 ---
 

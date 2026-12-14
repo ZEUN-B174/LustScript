@@ -1,6 +1,6 @@
 # 02. 제어문 · 함수 · 데코레이터 · 예외 처리
 
-이 문서는 Lustyx v1.0.0의 흐름 제어(`tease`, `fantasy`, `thrust`, `caress`), 범위 표현식, 함수(`position`)·람다(`one_night`), 데코레이터(`@gag`, `@blindfold`), 그리고 구조화 예외 처리(`beg` / `punish` / `soothe` / `spank`)를 다룹니다.
+이 문서는 Lustyx v1.1.0의 흐름 제어(`tease`, `fantasy`, `thrust`, `caress`), 범위 표현식, 함수(`position`)·람다(`one_night`), 데코레이터(`@gag`, `@blindfold`), 그리고 구조화 예외 처리(`beg` / `punish` / `soothe` / `spank`)를 다룹니다.
 
 ---
 
@@ -107,12 +107,13 @@ foreplay {
 
 ## 4. 함수(`position`)와 람다(`one_night`)
 
-### 함수 선언 (`position`)과 반환 (`climax`)
+### 함수 선언 (`position`)과 반환/종료 (`climax`)
 - 기본값(`b = 10`)은 **함수가 호출될 때마다 호출 환경에서 새로 평가**됩니다. (가변 기본값 공유 함정이 없습니다.)
 - 호출 시 위치 인자와 키워드 인자(`fn(b=20, a=5)`)를 모두 지원합니다.
 - `climax`를 만나지 않고 함수 끝에 도달하면 자동으로 `dry`를 반환합니다.
+- **`foreplay` 내부 `climax` (종료 코드 반환)**: `foreplay { ... } aftercare` 안에서 `climax`를 사용하면 C의 `main()` `return`처럼 프로그램을 종료할 수 있습니다. 식을 생략하거나 `climax 0`이면 종료 코드 `0`으로 정상 종료하고, `1..255` 정수를 넘기면 해당 종료 코드(`LustExit`)로 종료합니다(범위 밖 값이나 비정수는 `LustTypeError`).
 - **조기 반환과 `PrematureClimaxError`**: 같은 블록 안에서 `climax` 바로 뒤에 다른 문장이 남아 있으면 실행 시 `PrematureClimaxError`가 발생합니다. 조기 반환은 반드시 `tease cond { climax val }`처럼 하위 블록의 마지막 문장으로 작성하세요.
-- `climax expr`는 **같은 줄**에 써야 합니다. `climax` 뒤에서 줄을 바꾸면 `dry`를 반환합니다.
+- `climax expr`는 **같은 줄**에 써야 합니다. `climax` 뒤에서 줄을 바꾸면 `dry`를 반환합니다(`foreplay`에서는 종료 코드 `0`).
 - 기본 최대 호출 깊이(`150`)를 초과하면 **`OverstimulatedError`**가 발생합니다.
 
 ```lustyx
@@ -150,7 +151,7 @@ foreplay {
 
 ## 5. 내장 데코레이터 (`@gag`, `@blindfold`)
 
-Lustyx v1.0.0에서는 `position` 선언과 `role` 메서드 선언 위에 `@gag` 및 `@blindfold` 데코레이터를 붙일 수 있습니다(중복 적용이나 다른 이름 사용 시 `LustSyntaxError`).
+Lustyx v1.1.0에서는 `position` 선언과 `role` 메서드 선언 위에 `@gag` 및 `@blindfold` 데코레이터를 붙일 수 있습니다(중복 적용이나 다른 이름 사용 시 `LustSyntaxError`).
 
 - **`@gag`**: 함수/메서드 실행 동안 모든 `moan()` 출력을 음소거합니다. 내부에서 호출한 하위 함수와 생성한 `partner`/`orgy` 워커에도 전파되지만, 에러 출력(`whimper`)과 디버그 로그(`whisper`)는 유지됩니다.
 - **`@blindfold`**: 함수/메서드에서 바깥으로 탈출하는 모든 `LustRuntimeError`를 위치(`line`/`file`)와 스택 트레이스가 없는 **`BlindfoldedError`**로 감싸 은폐합니다.

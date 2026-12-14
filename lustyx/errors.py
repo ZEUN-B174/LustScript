@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 
 # =============================================================================
@@ -119,9 +119,10 @@ RESERVED_GLOBAL_TYPE_NAMES: frozenset[str] = frozenset(BUILTIN_TYPE_NAMES) | fro
 
 
 class _ClimaxSignal(Exception):
-    def __init__(self, value: Any) -> None:
+    def __init__(self, value: Any, line: Optional[int] = None) -> None:
         super().__init__()
         self.value = value
+        self.line = line
 
 
 class _SafewordSignal(Exception):
@@ -133,7 +134,7 @@ class _DeeperSignal(Exception):
 
 
 class LustExit(BaseException):
-    """std/chamber.retreat(code) 종료 신호 (punish로 포착되지 않음)."""
+    """std/chamber.retreat(code) 또는 foreplay climax code 종료 신호 (punish로 포착되지 않음)."""
 
     def __init__(self, code: int = 0) -> None:
         super().__init__(code)

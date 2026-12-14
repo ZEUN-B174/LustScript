@@ -60,7 +60,7 @@ class _TlsState(threading.local):
 
 
 class Interpreter:
-    """Lustyx v1.0 AST 인터프리터."""
+    """Lustyx v1.1 AST 인터프리터."""
 
     MAX_THRUST_ITERATIONS = 100_000
     MAX_RANGE_SIZE = 100_000
@@ -678,16 +678,27 @@ class Interpreter:
             err.trace = trace
         return err
 
-    def run_source(self, source: str, filename: str | Path = "<main>") -> Any:
-        stmts = check_syntax(source)
+    def run_source(self, source: str, filename: str | Path = "<main>", *, interactive: bool = False) -> Any:
+        stmts = check_syntax(source, interactive=interactive)
         self._tls.file_stack.append(filename)
         cur_line: Optional[int] = None
         try:
-            last_val: Any = None
+            if interactive:
+                last_val: Any = None
+                for stmt in stmts:
+                    cur_line = getattr(stmt, "line", None)
+                    last_val = self.exec_stmt(stmt, self.global_env)
+                return last_val
+            foreplay_stmt = next((s for s in stmts if isinstance(s, ForeplayStmt)), None)
+            if foreplay_stmt is None:
+                raise LustRuntimeError("실행할 메인 블록(foreplay { ... } aftercare)이 없습니다.")
             for stmt in stmts:
+                if isinstance(stmt, ForeplayStmt):
+                    continue
                 cur_line = getattr(stmt, "line", None)
-                last_val = self.exec_stmt(stmt, self.global_env)
-            return last_val
+                self.exec_stmt(stmt, self.global_env)
+            cur_line = foreplay_stmt.line
+            return self.exec_stmt(foreplay_stmt, self.global_env)
         except LustRuntimeError as err:
             raise self._attach_error_context(err, err.line if err.line is not None else cur_line)
         except RecursionError:
@@ -749,7 +760,19 @@ class Interpreter:
     def exec_stmt(self, stmt: Any, env: Environment) -> Any:
         if isinstance(stmt, ForeplayStmt):
             try:
-                return self.exec_block(stmt.body, env, reuse_env=env.is_root_scope)
+                self.exec_block(stmt.body, env, reuse_env=env.is_root_scope)
+                return 0
+            except _ClimaxSignal as sig:
+                code = 0 if sig.value is None else sig.value
+                if not _is_int(code) or not (0 <= code <= 255):
+                    err_line = sig.line if sig.line is not None else stmt.line
+                    raise self._attach_error_context(
+                        LustTypeError("foreplay의 climax 종료 코드는 0~255 사이의 정수여야 합니다.", err_line),
+                        err_line,
+                    ) from None
+                if code != 0:
+                    raise LustExit(code)
+                return 0
             finally:
                 self._warn_if_no_aftercare(stmt)
         if isinstance(stmt, VarDeclStmt):
@@ -840,7 +863,7 @@ class Interpreter:
                     raise ModuleInviteError(f"모듈 '{mod.name}'에 '{orig}' 멤버가 없어 invite할 수 없습니다.", stmt.line)
                 env.define(bind, mod.get_attr(orig, stmt.line), line=stmt.line)
         elif isinstance(stmt, ClimaxStmt):
-            raise _ClimaxSignal(self.eval_expr(stmt.value, env) if stmt.value is not None else None)
+            raise _ClimaxSignal(self.eval_expr(stmt.value, env) if stmt.value is not None else None, stmt.line)
         elif isinstance(stmt, BegPunishStmt):
             self._exec_beg_punish(stmt, env)
         elif isinstance(stmt, SpankStmt):
@@ -864,10 +887,6 @@ class Interpreter:
     def _exec_module_stmts(self, stmts: list[Any], mod_env: Environment, private_names: set[str]) -> None:
         for stmt in stmts:
             if isinstance(stmt, ForeplayStmt):
-                try:
-                    self._exec_module_stmts(stmt.body, mod_env, private_names)
-                finally:
-                    self._warn_if_no_aftercare(stmt)
                 continue
             before = set(mod_env.cells)
             self.exec_stmt(stmt, mod_env)

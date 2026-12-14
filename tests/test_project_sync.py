@@ -160,7 +160,7 @@ class TestProjectSync(unittest.TestCase):
                     ld_callable.add(mm.group(1))
             for mem in sorted(members):
                 it = ls_interp.Interpreter()
-                it.run_source(setup_code[owner] + f"\ntouch _m = x.{mem}\n")
+                it.run_source(setup_code[owner] + f"\ntouch _m = x.{mem}\n", interactive=True)
 
         self.assertEqual(ld_callable, set(web_build._METHODS))
 

@@ -1,4 +1,4 @@
-"""Lustyx v1.0 package."""
+"""Lustyx v1.1 package."""
 
 from __future__ import annotations
 

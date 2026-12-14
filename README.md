@@ -1,4 +1,4 @@
-# Lustyx (`.lx`) v1.0.0
+# Lustyx (`.lx`) v1.1.0
 
 공식 홈페이지: https://zeun-b174.github.io/Lustyx/
 
@@ -32,7 +32,7 @@ lustyx                      # 대화형 REPL 실행 (또는 lustyx --repl)
 lustyx hello.lx             # .lx 스크립트 실행
 lustyx app.lx arg1 arg2     # 스크립트에 CLI 인자(chamber.whispers()) 전달
 lustyx --no-limits heavy.lx # thrust/range 무제한(0), 호출 깊이 500으로 완화
-lustyx -c 'moan(1 + 2)'     # 한 줄 코드 즉시 실행 (--eval)
+lustyx -                    # 표준 입력(stdin)에서 .lx 프로그램 실행
 lustyx -q hello_world.lx    # whisper() 디버그 로그 끄기 (--quiet)
 lustyx --check demo.lx      # 실행 없이 문법(렉싱·파싱)만 검사
 ```
@@ -56,14 +56,14 @@ git clone https://github.com/ZEUN-B174/Lustyx.git
 cd Lustyx
 python -m lustyx                           # 대화형 REPL 실행
 python -m lustyx hello.lx                  # .lx 스크립트 실행
-python -m lustyx -c "moan(40 + 2)"         # 한 줄 코드 즉시 실행
+python -m lustyx -                         # 표준 입력(stdin)에서 코드 실행
 python -m lustyx --check demo.lx           # 문법 검사 전용
 python -m lustyx -i hello.lx               # 실행 후 상태 유지한 채 REPL 진입
 ```
 
 ---
 
-## 한눈에 보는 Lustyx v1.0.0 맛보기
+## 한눈에 보는 Lustyx v1.1.0 맛보기
 
 ```lustyx
 foreplay {
@@ -102,7 +102,7 @@ foreplay {
 
 | 영역 | Lustyx 문법 | 비고 |
 | --- | --- | --- |
-| 블록 구조 | `foreplay { ... } aftercare` | `aftercare` 생략 시 `NoAftercareWarning` |
+| 블록 구조 | `foreplay { ... } aftercare` | 파일 최상위 유일한 메인 진입점(`climax [0..255]` 종료 코드 반환, `aftercare` 생략 시 `NoAftercareWarning`) |
 | 변수 / 상수 | `touch x = 1`, `chastity PI = 3.14` | `chastity`는 초기화 필수, 재대입 시 `ChastityViolationError` |
 | 기본 타입 | `Number`, `String`, `Bool`(`hard`/`soft`), `Dry`(`dry`) | Falsy: `dry`, `soft`, `0`, `0.0`, `""`, `[]`, `{}`, 빈 `harem()` |
 | 문자열 | `"일반"`, `r"raw\n"`, `m"보간 {x}"` | `m"..."` 안 리터럴 중괄호는 `{{` / `}}` |

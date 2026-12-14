@@ -1,4 +1,4 @@
-"""Comprehensive regression test suite for Lustyx (.lx) v1.0.0."""
+"""Comprehensive regression test suite for Lustyx (.lx) v1.1.0."""
 
 from __future__ import annotations
 
@@ -53,19 +53,19 @@ from lustyx import (  # noqa: E402
 )
 
 
-def run_code(code: str, **interp_kwargs) -> tuple[Interpreter, str, str]:
+def run_code(code: str, *, interactive: bool = True, **interp_kwargs) -> tuple[Interpreter, str, str]:
     """Run Lustyx source and return (interpreter, stdout, stderr)."""
     interp = Interpreter(**interp_kwargs)
     out_buf = io.StringIO()
     err_buf = io.StringIO()
     with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
-        interp.run_source(code)
+        interp.run_source(code, interactive=interactive)
     return interp, out_buf.getvalue(), err_buf.getvalue()
 
 
 class TestMetadataAndSyntax(unittest.TestCase):
     def test_package_constants(self) -> None:
-        self.assertEqual(__version__, "1.0.0")
+        self.assertEqual(__version__, "1.1.0")
         self.assertEqual(len(KEYWORDS), 48)
         self.assertEqual(len(BUILTIN_TYPE_NAMES), 17)
         self.assertEqual(len(RUNTIME_ERROR_TYPES), 24)
@@ -162,7 +162,7 @@ class TestMetadataAndSyntax(unittest.TestCase):
         self.assertEqual(out2.strip(), "Position")
 
         with self.assertRaises(LustSyntaxError):
-            check_syntax("touch x = 1\nx\nharder")
+            check_syntax("foreplay { touch x = 1\nx\nharder } aftercare")
 
     def test_keyword_attr_exceptions_and_syntax_guards(self) -> None:
         code = """
@@ -183,16 +183,16 @@ class TestMetadataAndSyntax(unittest.TestCase):
         with self.assertRaises(LustSyntaxError):
             check_syntax("safeword")
         with self.assertRaises(LustSyntaxError):
-            check_syntax("thrust hard { position f() { safeword } }")
+            check_syntax("foreplay { thrust hard { position f() { safeword } } } aftercare")
         with self.assertRaises(LustSyntaxError):
             check_syntax("climax 1")
         with self.assertRaises(LustSyntaxError):
-            check_syntax("beg { moan(1) }")
+            check_syntax("foreplay { beg { moan(1) } } aftercare")
         with self.assertRaises(LustSyntaxError):
             check_syntax("position f() { beg { moan(1) } soothe { climax 1 } }")
         with self.assertRaises(LustSyntaxError):
-            check_syntax("thrust hard { beg { moan(1) } soothe { safeword } }")
-        check_syntax("beg { moan(1) } soothe { thrust hard { safeword } }")
+            check_syntax("foreplay { thrust hard { beg { moan(1) } soothe { safeword } } } aftercare")
+        check_syntax("foreplay { beg { moan(1) } soothe { thrust hard { safeword } } } aftercare")
 
 
 class TestVariablesOperatorsAndTypes(unittest.TestCase):
@@ -310,12 +310,118 @@ class TestVariablesOperatorsAndTypes(unittest.TestCase):
 
 class TestControlFlowFunctionsAndDecorators(unittest.TestCase):
     def test_foreplay_aftercare_warning_and_scope(self) -> None:
-        interp, _, err = run_code("foreplay { touch a = 1 } aftercare")
+        interp, _, err = run_code("foreplay { touch a = 1 } aftercare", interactive=False)
         self.assertEqual(interp.global_env.get("a"), 1)
         self.assertEqual(err, "")
 
-        _, _, err2 = run_code("foreplay { touch a = 1 }")
+        _, _, err2 = run_code("foreplay { touch a = 1 }", interactive=False)
         self.assertIn("[WARNING] NoAftercareWarning", err2)
+
+    def test_foreplay_entry_point_rules_and_climax_exit(self) -> None:
+        # 1. Missing foreplay in program mode raises LustRuntimeError before executing top-level decls
+        interp_no_main = Interpreter()
+        with self.assertRaises(LustRuntimeError):
+            interp_no_main.run_source("chastity SHOULD_NOT_RUN = 1 / 0\n", interactive=False)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            no_main = Path(tmp) / "lib_only.lx"
+            no_main.write_text("touch x = 1\nposition f() { climax x }\n", encoding="utf-8")
+            with self.assertRaises(LustRuntimeError):
+                Interpreter().run_file(no_main)
+
+        # 2. Top-level executable statements outside foreplay are rejected by check_syntax
+        for bad_top in (
+            "moan(1)",
+            "touch x = 1\nx = 2",
+            "touch x = 1\nx += 2",
+            "touch x = 1\nx harder",
+            "tease hard { moan(1) }",
+            "fantasy 1 { scene 1 { moan(1) } }",
+            "thrust soft { moan(1) }",
+            "caress i in 1 all_the_way 3 { moan(i) }",
+            "beg { touch a = 1 } punish (e) { moan(e) }",
+            'spank "err"',
+        ):
+            with self.assertRaises(LustSyntaxError, msg=bad_top):
+                check_syntax(bad_top)
+
+        # 3. Nested foreplay, duplicate foreplay, and locked inside foreplay are rejected
+        for bad_fp in (
+            "foreplay { foreplay { moan(1) } aftercare } aftercare",
+            "position f() { foreplay { moan(1) } aftercare }",
+            "foreplay { tease hard { foreplay { moan(1) } aftercare } } aftercare",
+            "foreplay { moan(1) } aftercare\nforeplay { moan(2) } aftercare",
+            "foreplay { locked touch secret = 1 } aftercare",
+        ):
+            with self.assertRaises(LustSyntaxError, msg=bad_fp):
+                check_syntax(bad_fp)
+
+        # 4. Top-level declarations written after foreplay are visible inside foreplay
+        _, out_decl, err_decl = run_code(
+            """
+            foreplay {
+                moan(GREET, helper(21))
+            } aftercare
+
+            chastity GREET = "hi"
+            position helper(n) { climax n * 2 }
+            """,
+            interactive=False,
+        )
+        self.assertEqual(out_decl.strip(), "hi 42")
+        self.assertEqual(err_decl, "")
+
+        # 5. climax inside foreplay: bare climax / climax 0 return 0 normally; 1..255 raise LustExit
+        _, out_c0, err_c0 = run_code(
+            """
+            position inner() { climax "ok" }
+            foreplay {
+                moan(inner())
+                tease hard { climax }
+                moan("unreachable")
+            } aftercare
+            """,
+            interactive=False,
+        )
+        self.assertEqual(out_c0.strip(), "ok")
+        self.assertEqual(err_c0, "")
+
+        _, out_c_zero, err_c_zero = run_code(
+            "foreplay { moan(123)\nclimax 0 } aftercare",
+            interactive=False,
+        )
+        self.assertEqual(out_c_zero.strip(), "123")
+        self.assertEqual(err_c_zero, "")
+
+        interp_exit = Interpreter()
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+            with self.assertRaises(LustExit) as ctx_exit:
+                interp_exit.run_source(
+                    """
+                    foreplay {
+                        beg {
+                            climax 7
+                        } soothe {
+                            moan("cleanup")
+                        }
+                    }
+                    """,
+                    interactive=False,
+                )
+        self.assertEqual(ctx_exit.exception.code, 7)
+        self.assertEqual(out_buf.getvalue().strip(), "cleanup")
+        self.assertIn("[WARNING] NoAftercareWarning", err_buf.getvalue())
+
+        # 6. Invalid foreplay climax codes, premature climax, and soothe escape
+        with self.assertRaises(PrematureClimaxError):
+            run_code("foreplay { climax 0\nmoan(1) } aftercare", interactive=False)
+        for bad_code in ('"bad"', "hard", "-1", "256", "1.5"):
+            with self.assertRaises(LustTypeError, msg=bad_code):
+                run_code(f"foreplay {{ climax {bad_code} }} aftercare", interactive=False)
+        with self.assertRaises(LustSyntaxError):
+            check_syntax("foreplay { beg { moan(1) } soothe { climax 0 } } aftercare")
 
     def test_tease_fantasy_thrust_caress_and_ranges(self) -> None:
         code = """
@@ -763,7 +869,7 @@ class TestConcurrencyAndEmscripten(unittest.TestCase):
 
         # Explicit single_thread=True without mutating sys.platform
         with mock.patch.object(sys, "platform", "win32"):
-            Interpreter(single_thread=True).run_source(code)
+            Interpreter(single_thread=True).run_source(f"foreplay {{\n{code}\n}} aftercare")
 
 
 class TestModulesAndStdlib(unittest.TestCase):
@@ -777,6 +883,9 @@ class TestModulesAndStdlib(unittest.TestCase):
                     "touch exposed_host = ch.is_host()",
                     "position add(a, b) { climax a + b }",
                     "dom role Base { exposed touch x = 1 }",
+                    "foreplay {",
+                    '    spank "helper foreplay must not run on invite"',
+                    "}",
                 ]),
                 encoding="utf-8",
             )
@@ -786,35 +895,45 @@ class TestModulesAndStdlib(unittest.TestCase):
                 invite "helper"
                 from "helper" invite (add, Base as HelperBase,)
                 invite "std/chamber" as ch
-
-                swear(ch.is_host() == hard)
-                swear(helper.exposed_host == soft)
-                swear(add(2, 3) == 5)
                 role Derived sub HelperBase { exposed touch y = 2 }
-                touch d = Derived(10, 20)
-                swear(d.x == 10 and d.y == 20)
+
+                foreplay {
+                    swear(ch.is_host() == hard)
+                    swear(helper.exposed_host == soft)
+                    swear(add(2, 3) == 5)
+                    touch d = Derived(10, 20)
+                    swear(d.x == 10 and d.y == 20)
+                } aftercare
                 """,
                 encoding="utf-8",
             )
-            Interpreter().run_file(main_file)
+            err_mod = io.StringIO()
+            with contextlib.redirect_stderr(err_mod):
+                Interpreter().run_file(main_file)
+            self.assertNotIn("NoAftercareWarning", err_mod.getvalue())
+
+            # Running helper.lx directly DOES execute its foreplay
+            with self.assertRaises(SpankError):
+                with contextlib.redirect_stderr(io.StringIO()):
+                    Interpreter().run_file(tmp_path / "helper.lx")
 
             bad_file = tmp_path / "bad.lx"
-            bad_file.write_text('invite "helper"\nmoan(helper.secret)\n', encoding="utf-8")
+            bad_file.write_text('invite "helper"\nforeplay { moan(helper.secret) } aftercare\n', encoding="utf-8")
             with self.assertRaises(BoundaryViolationError):
                 Interpreter().run_file(bad_file)
 
             bad_from = tmp_path / "bad_from.lx"
-            bad_from.write_text('from "helper" invite secret\n', encoding="utf-8")
+            bad_from.write_text('from "helper" invite secret\nforeplay { moan(1) } aftercare\n', encoding="utf-8")
             with self.assertRaises(BoundaryViolationError):
                 Interpreter().run_file(bad_from)
 
-            (tmp_path / "cyc_a.lx").write_text('invite "cyc_b"\n', encoding="utf-8")
-            (tmp_path / "cyc_b.lx").write_text('invite "cyc_a"\n', encoding="utf-8")
+            (tmp_path / "cyc_a.lx").write_text('invite "cyc_b"\nforeplay {} aftercare\n', encoding="utf-8")
+            (tmp_path / "cyc_b.lx").write_text('invite "cyc_a"\nforeplay {} aftercare\n', encoding="utf-8")
             with self.assertRaises(CircularInviteError):
                 Interpreter().run_file(tmp_path / "cyc_a.lx")
 
             missing = tmp_path / "missing.lx"
-            missing.write_text('invite "no_such_module"\n', encoding="utf-8")
+            missing.write_text('invite "no_such_module"\nforeplay {} aftercare\n', encoding="utf-8")
             with self.assertRaises(ModuleInviteError):
                 Interpreter().run_file(missing)
 
@@ -852,7 +971,7 @@ class TestModulesAndStdlib(unittest.TestCase):
         touch obj = pt.decipher(js)
         swear(obj["a"] == [hard, dry] and obj["b"] == 1)
 
-        swear(ch.edition() == "1.0.0" and ch.is_host() == hard)
+        swear(ch.edition() == "1.1.0" and ch.is_host() == hard)
         swear(ch.whispers() == ["arg1", "arg2"])
         swear(ch.bed() fits String)
         ch.infuse_scent("LUSTYX_TEST_SCENT", "velvet")
@@ -906,26 +1025,63 @@ class TestCLIReplAndExamples(unittest.TestCase):
         self.assertEqual(r_ver.returncode, 0)
         self.assertIn(f"Lustyx {__version__}", r_ver.stdout)
 
-        r_eval = subprocess.run(
-            [sys.executable, "-m", "lustyx", "-c", 'invite "std/chamber" as c; moan(c.whispers())', "--", "x", "y"],
+        r_bad_c = subprocess.run(
+            [sys.executable, "-m", "lustyx", "-c", "moan(1)"],
             cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
         )
-        self.assertEqual(r_eval.returncode, 0, r_eval.stderr)
-        self.assertEqual(r_eval.stdout.strip(), '["x", "y"]')
+        self.assertNotEqual(r_bad_c.returncode, 0)
+
+        r_bad_eval = subprocess.run(
+            [sys.executable, "-m", "lustyx", "--eval", "moan(1)"],
+            cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertNotEqual(r_bad_eval.returncode, 0)
 
         r_stdin = subprocess.run(
+            [sys.executable, "-m", "lustyx", "-", "--", "x", "y"],
+            input='invite "std/chamber" as c\nforeplay { moan(21 * 2, c.whispers()) } aftercare\n',
+            cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertEqual(r_stdin.returncode, 0, r_stdin.stderr)
+        self.assertEqual(r_stdin.stdout.strip(), '42 ["x", "y"]')
+
+        r_stdin_no_fp = subprocess.run(
             [sys.executable, "-m", "lustyx", "-"],
             input="moan(21 * 2)\n",
             cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
         )
-        self.assertEqual(r_stdin.returncode, 0, r_stdin.stderr)
-        self.assertEqual(r_stdin.stdout.strip(), "42")
+        self.assertNotEqual(r_stdin_no_fp.returncode, 0)
 
         r_chk = subprocess.run(
-            [sys.executable, "-m", "lustyx", "--check", "-c", "touch x = 1 + 2"],
+            [sys.executable, "-m", "lustyx", "--check", "-"],
+            input="touch x = 1 + 2\nposition f() { climax x }\n",
             cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
         )
-        self.assertEqual(r_chk.returncode, 0)
+        self.assertEqual(r_chk.returncode, 0, r_chk.stderr)
+
+        r_chk_bad = subprocess.run(
+            [sys.executable, "-m", "lustyx", "--check", "-"],
+            input="moan(1)\n",
+            cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertEqual(r_chk_bad.returncode, 1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            exit5 = Path(tmp) / "exit5.lx"
+            exit5.write_text("foreplay { climax 5 } aftercare\n", encoding="utf-8")
+            r_exit5 = subprocess.run(
+                [sys.executable, "-m", "lustyx", str(exit5)],
+                cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
+            )
+            self.assertEqual(r_exit5.returncode, 5)
+
+            exit0 = Path(tmp) / "exit0.lx"
+            exit0.write_text("foreplay { climax 0 } aftercare\n", encoding="utf-8")
+            r_exit0 = subprocess.run(
+                [sys.executable, "-m", "lustyx", str(exit0)],
+                cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
+            )
+            self.assertEqual(r_exit0.returncode, 0)
 
         r_repl = subprocess.run(
             [sys.executable, "-m", "lustyx"],

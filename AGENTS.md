@@ -1,6 +1,6 @@
 # AGENTS.md — Lustyx (`.lx`) AI 에이전트 작업 가이드
 
-이 저장소는 순수 Python 표준 라이브러리 기반 패키지 `lustyx/`로 실행되는 커스텀 언어 **Lustyx (`.lx`) v1.0.0** 프로젝트입니다.
+이 저장소는 순수 Python 표준 라이브러리 기반 패키지 `lustyx/`로 실행되는 커스텀 언어 **Lustyx (`.lx`) v1.1.0** 프로젝트입니다.
 `.lx` 스크립트를 작성하거나 `lustyx/` 인터프리터를 수정할 때, **파이썬/JS 문법을 섞어 쓰지 말고 반드시 아래 규칙을 준수**하세요.
 
 ---
@@ -8,10 +8,10 @@
 ## 1. 저장소 구조 및 실행·검증 명령
 
 ```text
-lustyx/                # Lustyx v1.0.0 패키지 (외부 의존성 0개, 표준 라이브러리 전용)
+lustyx/                # Lustyx v1.1.0 패키지 (외부 의존성 0개, 표준 라이브러리 전용)
   __init__.py          # 공개 심볼 익스포트
   __main__.py          # `python -m lustyx` CLI 진입점
-  errors.py            # __version__("1.0.0"), 26종 LustError 계층, LustExit, 예약 타입/예외명
+  errors.py            # __version__("1.1.0"), 26종 LustError 계층, LustExit, 예약 타입/예외명
   values.py            # 런타임 값(LustList/Dict/Harem/Role/Instance/Scar/Cuffs/Partner/Orgy 등)
   lexer.py             # 토크나이저, 48개 키워드, r"..." raw string 및 m"..." moan-string 스캔
   ast_nodes.py         # AST 노드 정의
@@ -33,8 +33,6 @@ install.ps1 / .sh      # 전역 실행 파일(lustyx) 설치·제거 스크립�
 python -m lustyx                       # 대화형 REPL (파일 미지정 시 기본 동작)
 python -m lustyx <script.lx> [args..]  # .lx 파일 실행 및 CLI 인자 전달 (chamber.whispers())
 python -m lustyx --no-limits <file.lx> # thrust/range 무제한(0), 호출 깊이 500으로 완화
-python -m lustyx -c "moan(1 + 2)"      # 한 줄 코드 즉시 실행 (--eval)
-python -m lustyx -c "moan(1)" -- a b   # -c 코드에 script_args 전달
 python -m lustyx -                     # 표준 입력(stdin)에서 코드 실행
 python -m lustyx -i <script.lx>        # 실행 후 상태 유지한 채 REPL 진입 (--inspect)
 python -m lustyx --check <script.lx>   # 실행 없이 문법(렉싱·파싱)만 검사
@@ -67,7 +65,10 @@ python -m unittest discover -s tests -v    # 전체 회귀 테스트 스위트 �
 5. **줄바꿈 규칙 준수**:
    - 함수 호출 `fn(a)`, 인덱싱 `arr[0]`, 증감 `x harder`/`x gentler`, 반환값 있는 `climax expr` 및 `spank expr`는 **반드시 같은 줄**에 이어 써야 합니다. (`climax` 뒤 줄바꿈 시 `dry` 반환, `spank` 뒤 줄바꿈 시 재발생)
    - `.` 메서드 체이닝은 여러 줄에 걸쳐 쓸 수 있습니다.
-6. **`aftercare` 및 `soothe` 규칙**: `foreplay { ... } aftercare`는 끝의 `aftercare`를 생략하지 마세요(`NoAftercareWarning`). 예외 정리용 `beg { ... } [punish (...) { ... }...] [soothe { ... }]`에서는 `punish`와 `soothe` 중 하나 이상이 필수이며, `soothe { ... }` 내부에서 바깥으로 탈출하는 `climax`/`safeword`/`deeper`는 금지됩니다(`LustSyntaxError`).
+6. **`foreplay` 진입점 · `aftercare` · `soothe` 규칙**:
+   - 일반 `.lx` 프로그램/표준 입력(`-`)은 C의 `main()`처럼 최상위에 선언문(`invite`, `from ... invite`, `touch`, `chastity`, `position`, `dom role`/`role`, `contract`, `locked ...`)과 **최대 1개의 `foreplay { ... } aftercare`**만 허용합니다(일반 실행문을 `foreplay` 밖에 쓰거나, 중첩·중복 `foreplay`를 쓰면 `LustSyntaxError`). 직접 실행 시 `foreplay`가 없으면 `LustRuntimeError`가 발생하며, 모듈(`invite`)로 불러올 때는 `foreplay`가 없어도 되고 있어도 실행·경고 없이 자동 건너뜁니다(REPL만 예외적으로 `foreplay` 없이 최상위 실행 허용).
+   - `foreplay { ... } aftercare` 끝의 `aftercare`를 생략하지 마세요(`NoAftercareWarning`). `foreplay` 내부에서 `climax`(종료 코드 `0`) 또는 `climax 0..255`로 종료할 수 있습니다(`1..255`는 `LustExit`).
+   - 예외 정리용 `beg { ... } [punish (...) { ... }...] [soothe { ... }]`에서는 `punish`와 `soothe` 중 하나 이상이 필수이며, `soothe { ... }` 내부에서 바깥으로 탈출하는 `climax`/`safeword`/`deeper`는 금지됩니다(`LustSyntaxError`).
 7. **키워드(48개) 및 전역 예약 타입/예외명(41개) 사용 금지**:
    - **키워드 48개** (`.attr`, `role` 필드/메서드명, `contract` 메서드명, `from ... invite` 원본 멤버명 제외):
      > `foreplay`, `aftercare`, `touch`, `chastity`, `hard`, `soft`, `dry`, `or`, `and`, `not`, `in`, `fits`, `edging`, `all_the_way`, `pace`, `roleplay_as`, `tease`, `rough`, `fantasy`, `scene`, `thrust`, `caress`, `deeper`, `safeword`, `position`, `one_night`, `climax`, `beg`, `punish`, `soothe`, `as`, `spank`, `harder`, `gentler`, `dom`, `role`, `sub`, `submits_to`, `contract`, `exposed`, `intimate`, `locked`, `obey`, `freeuse`, `self`, `master`, `invite`, `from`
@@ -162,7 +163,7 @@ python -m unittest discover -s tests -v    # 전체 회귀 테스트 스위트 �
 ### 모듈 시스템 (`invite` / `from ... invite`) & 표준 모듈 (4개)
 - `invite "path" [as alias]`: `as` 생략 시 파일 스템으로 `chastity` 바인딩.
 - `from "path" invite a, b as alias` (괄호 멀티라인 `from "path" invite (a, b,)` 지원): 지정 멤버만 직접 바인딩(비공개 심볼은 `BoundaryViolationError`, 미존재 멤버 시 `ModuleInviteError`, 예약어 원본 멤버는 `as 별칭` 필수).
-- **모듈 비공개(`locked`) & 호스트 가드**: 최상위 선언(`touch`/`chastity`/`position`/`role`/`contract`) 앞에 `locked`를 붙이면 외부에서 접근/임포트 불가(`BoundaryViolationError`). `chamber.is_host()`는 직접 실행 스크립트면 `hard`, `invite`된 모듈이면 `soft`.
+- **모듈 비공개(`locked`) & 호스트 가드**: `foreplay` 바깥 모듈 최상위 선언(`touch`/`chastity`/`position`/`role`/`contract`) 앞에 `locked`를 붙이면 외부에서 접근/임포트 불가(`BoundaryViolationError`; `foreplay` 내부 `locked`는 `LustSyntaxError`). `chamber.is_host()`는 직접 실행 스크립트면 `hard`, `invite`된 모듈이면 `soft`입니다. 또한 `invite`로 불러온 모듈에 `foreplay`가 있어도 실행하지 않고 건너뜁니다.
 - **표준 모듈 (4개)**:
   - `std/pleasure`: `PI`, `E`, `GOLDEN_RATIO`, `bare(x)`, `root(x)`, `escalate(x, y)`, `floor_me(x)`, `ceiling(x)`, `smooth(x[, digits])`, `bottom(*nums|list)`, `peak(*nums|list)`, `restrain(v, lo, hi)`, `wave(x)`, `rhythm(x)`, `whim()`, `roulette(a, b)`, `pick(list)`
   - `std/afterglow`: `pulse()`, `pulse_ms()`, `stamp()`, `is_after_hours()`, `lingered_ms(start_ms)`, `moment()`, `world_moment()`, `dress_time(t[, fmt])`, `read_time(s[, fmt])`, `drift(t, delta)`, `gap(a, b)`, `mark_date(y, m, d[, h, min, s])`
@@ -175,7 +176,7 @@ python -m unittest discover -s tests -v    # 전체 회귀 테스트 스위트 �
 
 - **계층**: `LustError` → `LustSyntaxError` / `LustRuntimeError` (+ 23종 하위 = 총 24종 `RUNTIME_ERROR_TYPES`)
 - **24종 런타임 예외**: `LustRuntimeError`, `LustNameError`, `LustTypeError`, `TabooKeyError`, `TooDeepError`, `OverstimulatedError`, `RangeLimitError`, `DryCollectionError`, `DryPullOutError`, `HardLimitError`, `ChastityViolationError`, `CollarViolationError`, `PrematureClimaxError`, `IgnoredSafewordError`, `TangledBondageError`, `SpankError`, `BoundaryViolationError`, `ContractBreachError`, `DisobedienceError`, `ModuleInviteError`, `CircularInviteError`, `BlindfoldedError`, `PillowtalkError`, `SwearError`
-- **`LustExit`** (`BaseException`): `chamber.retreat(code)` 종료 신호 — `punish`로 포착되지 않음.
+- **`LustExit`** (`BaseException`): `chamber.retreat(code)` 또는 `foreplay` 내 `climax 1..255` 종료 신호 — `punish`로 포착되지 않음.
 - **경고 (stderr `[WARNING]`)**: `NoAftercareWarning` (`foreplay { ... }` 끝 `aftercare` 누락).
 
 ---

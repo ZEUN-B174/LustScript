@@ -24,16 +24,23 @@ _COMPOUND_OPS: dict[str, str] = {
 }
 
 
+_TOP_LEVEL_DECL_KINDS: frozenset[str] = frozenset(
+    {"AT", "FOREPLAY", "INVITE", "FROM", "LOCKED", "TOUCH", "CHASTITY", "POSITION", "CONTRACT", "DOM", "ROLE"}
+)
+
+
 class Parser:
     """토큰 스트림을 AST로 파싱합니다."""
 
-    def __init__(self, tokens: list[Token]) -> None:
+    def __init__(self, tokens: list[Token], *, interactive: bool = False) -> None:
         self.tokens = tokens
         self.pos = 0
+        self.interactive = interactive
         self._loop_depth = 0
         self._func_depth = 0
         self._block_depth = 0
-        self._top_foreplay_depth = 0
+        self._in_foreplay = False
+        self._seen_foreplay = False
 
     def _current(self) -> Token: return self.tokens[self.pos]
     def _peek(self, offset: int = 1) -> Token:
@@ -75,7 +82,17 @@ class Parser:
         stmts: list[Any] = []
         self._skip_semicolons()
         while not self._check("EOF"):
-            stmts.append(self._parse_statement())
+            if not self.interactive and self._current().kind not in _TOP_LEVEL_DECL_KINDS:
+                tok = self._current()
+                if tok.kind in ("CLIMAX", "DEEPER", "SAFEWORD"):
+                    stmts.append(self._parse_statement())
+                else:
+                    raise LustSyntaxError(
+                        "최상위 레벨에는 선언문(invite, touch, chastity, position, role, contract, locked)과 foreplay 블록만 올 수 있습니다. 실행 코드는 foreplay { ... } aftercare 블록 안에 작성하세요.",
+                        tok.line,
+                    )
+            else:
+                stmts.append(self._parse_statement())
             self._skip_semicolons()
         return stmts
 
@@ -163,14 +180,17 @@ class Parser:
 
     def _parse_foreplay(self) -> ForeplayStmt:
         tok = self._expect("FOREPLAY", "'foreplay'가 필요합니다.")
-        is_top = self._block_depth == 0
-        if is_top:
-            self._top_foreplay_depth += 1
+        if self._block_depth > 0:
+            raise LustSyntaxError("'foreplay' 블록은 파일 최상위 레벨에서만 사용할 수 있습니다.", tok.line)
+        if self._seen_foreplay:
+            raise LustSyntaxError("한 파일에 'foreplay' 블록은 하나만 정의할 수 있습니다.", tok.line)
+        self._seen_foreplay = True
+        prev_in_foreplay = self._in_foreplay
+        self._in_foreplay = True
         try:
             body = self._parse_block()
         finally:
-            if is_top:
-                self._top_foreplay_depth -= 1
+            self._in_foreplay = prev_in_foreplay
         return ForeplayStmt(body, bool(self._match("AFTERCARE")), tok.line)
 
     def _parse_invite(self) -> InviteStmt:
@@ -208,8 +228,8 @@ class Parser:
 
     def _parse_locked_decl(self) -> LockedDeclStmt:
         tok = self._expect("LOCKED", "'locked'가 필요합니다.")
-        if self._block_depth > self._top_foreplay_depth:
-            raise LustSyntaxError("최상위 'locked' 비공개 선언은 모듈 최상위 레벨에서만 사용할 수 있습니다.", tok.line)
+        if self._block_depth > 0:
+            raise LustSyntaxError("최상위 'locked' 비공개 선언은 모듈 최상위 레벨(foreplay 바깥)에서만 사용할 수 있습니다.", tok.line)
         cur = self._current().kind
         if cur in ("TOUCH", "CHASTITY"): decl: Any = self._parse_var_decl()
         elif cur == "POSITION": decl = self._parse_position(gag=False, blindfold=False)
@@ -412,8 +432,8 @@ class Parser:
 
     def _parse_climax(self) -> ClimaxStmt:
         tok = self._expect("CLIMAX", "'climax'가 필요합니다.")
-        if self._func_depth <= 0:
-            raise LustSyntaxError("'climax'는 position 또는 one_night 블록 내부에서만 사용할 수 있습니다.", tok.line)
+        if self._func_depth <= 0 and not self._in_foreplay:
+            raise LustSyntaxError("'climax'는 position, one_night 또는 foreplay 블록 내부에서만 사용할 수 있습니다.", tok.line)
         val = None
         if not self._check("RBRACE") and not self._check("SEMI") and not self._check("EOF") and self._same_line_as_prev():
             val = self._parse_expression()
@@ -422,7 +442,7 @@ class Parser:
     def _validate_soothe_stmts(self, stmts: list[Any], *, in_loop: bool) -> None:
         for s in stmts:
             if isinstance(s, ClimaxStmt):
-                raise LustSyntaxError("'soothe' 블록에서는 'climax'로 바깥 함수로 빠져나갈 수 없습니다.", s.line)
+                raise LustSyntaxError("'soothe' 블록에서는 'climax'로 바깥 함수나 foreplay로 빠져나갈 수 없습니다.", s.line)
             if isinstance(s, (SafewordStmt, DeeperStmt)) and not in_loop:
                 kw = "safeword" if isinstance(s, SafewordStmt) else "deeper"
                 raise LustSyntaxError(f"'soothe' 블록에서는 '{kw}'로 바깥 반복문을 빠져나갈 수 없습니다.", s.line)
@@ -714,9 +734,9 @@ class Parser:
         return DictExpr(entries, tok.line)
 
 
-def check_syntax(source: str) -> list[Any]:
+def check_syntax(source: str, *, interactive: bool = False) -> list[Any]:
     """코드를 실행하지 않고 렉싱과 파싱만 수행해 문법 오류를 검증합니다."""
     try:
-        return Parser(Lexer(source).tokenize()).parse_program()
+        return Parser(Lexer(source).tokenize(), interactive=interactive).parse_program()
     except RecursionError:
         raise OverstimulatedError("호출 또는 표현식 중첩 깊이가 한도를 초과했습니다.") from None

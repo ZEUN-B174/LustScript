@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Lustyx (.lx) v1.0.0 Static Analyzer, Type Inferencer & Quick Fix Provider
+ * Lustyx (.lx) v1.1.0 Static Analyzer, Type Inferencer & Quick Fix Provider
  */
 
 const {
@@ -793,7 +793,6 @@ function analyzeDocument(text, options = {}) {
       return;
     }
     if (stmt.type === 'ForeplayStmt') {
-      if (isRootScope) predeclareBlock(stmt.body, true);
       return;
     }
     if (stmt.type === 'PositionDecl') {
@@ -875,14 +874,9 @@ function analyzeDocument(text, options = {}) {
             { title: 'aftercare 키워드 추가', insertOffset: stmt.blockEnd, insertText: ' aftercare' }
           );
         }
-        const isRootForeplay = scopeStack.length === 1;
-        if (isRootForeplay) {
-          checkBlock(stmt.body, scopeStart, scopeEnd);
-        } else {
-          scopeStack.push(new Map());
-          checkBlock(stmt.body, stmt.start, stmt.end);
-          scopeStack.pop();
-        }
+        scopeStack.push(new Map());
+        checkBlock(stmt.body, stmt.start, stmt.end);
+        scopeStack.pop();
         return;
       }
       case 'InviteStmt': {

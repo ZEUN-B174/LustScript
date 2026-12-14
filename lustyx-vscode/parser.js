@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Lustyx (.lx) v1.0.0 Lexer & Recursive-Descent Parser (Pure JS)
+ * Lustyx (.lx) v1.1.0 Lexer & Recursive-Descent Parser (Pure JS)
  * Matches lustyx/lexer.py and lustyx/parser.py 1:1.
  */
 
@@ -595,7 +595,8 @@ class Parser {
     this.loopDepth = 0;
     this.funcDepth = 0;
     this.blockDepth = 0;
-    this.topForeplayDepth = 0;
+    this.inForeplay = false;
+    this.seenForeplay = false;
   }
 
   current() {
@@ -674,12 +675,23 @@ class Parser {
   }
 
   parse() {
+    const topLevelExecTypes = new Set([
+      'ExprStmt', 'AssignStmt', 'CompoundAssignStmt', 'PostfixMutateStmt',
+      'TeaseStmt', 'FantasyStmt', 'ThrustStmt', 'CaressStmt', 'BegPunishStmt', 'SpankStmt',
+    ]);
     const body = [];
     this.skipSemicolons();
     while (!this.check('EOF')) {
       const beforePos = this.pos;
       try {
-        body.push(this.parseStatement());
+        const stmt = this.parseStatement();
+        if (stmt && topLevelExecTypes.has(stmt.type)) {
+          this.report(
+            stmt,
+            'LustSyntaxError: 최상위 레벨에는 선언문(invite, touch, chastity, position, role, contract, locked)과 foreplay 블록만 올 수 있습니다. 실행 코드는 foreplay { ... } aftercare 블록 안에 작성하세요.'
+          );
+        }
+        body.push(stmt);
       } catch (err) {
         if (!(err instanceof ParseBailout)) throw err;
         this.synchronize(beforePos);
@@ -810,13 +822,20 @@ class Parser {
 
   parseForeplay() {
     const tok = this.expect('FOREPLAY', "'foreplay'가 필요합니다.");
-    const isTop = this.blockDepth === 0;
-    if (isTop) this.topForeplayDepth++;
+    if (this.blockDepth > 0) {
+      this.report(tok, "LustSyntaxError: 'foreplay' 블록은 파일 최상위 레벨에서만 사용할 수 있습니다.");
+    } else if (this.seenForeplay) {
+      this.report(tok, "LustSyntaxError: 한 파일에 'foreplay' 블록은 하나만 정의할 수 있습니다.");
+    } else {
+      this.seenForeplay = true;
+    }
+    const prevInForeplay = this.inForeplay;
+    this.inForeplay = true;
     let block;
     try {
       block = this.parseBlock();
     } finally {
-      if (isTop) this.topForeplayDepth--;
+      this.inForeplay = prevInForeplay;
     }
     const afterTok = this.match('AFTERCARE');
     return {
@@ -887,8 +906,8 @@ class Parser {
 
   parseLockedDecl() {
     const tok = this.expect('LOCKED', "'locked'가 필요합니다.");
-    if (this.blockDepth > this.topForeplayDepth) {
-      this.report(tok, "LustSyntaxError: 최상위 'locked' 비공개 선언은 모듈 최상위 레벨에서만 사용할 수 있습니다.");
+    if (this.blockDepth > 0) {
+      this.report(tok, "LustSyntaxError: 최상위 'locked' 비공개 선언은 모듈 최상위 레벨(foreplay 바깥)에서만 사용할 수 있습니다.");
     }
     const cur = this.current().kind;
     let decl;
@@ -1242,8 +1261,8 @@ class Parser {
 
   parseClimax() {
     const tok = this.expect('CLIMAX', "'climax'가 필요합니다.");
-    if (this.funcDepth <= 0) {
-      this.report(tok, "LustSyntaxError: 'climax'는 position 또는 one_night 블록 내부에서만 사용할 수 있습니다.");
+    if (this.funcDepth <= 0 && !this.inForeplay) {
+      this.report(tok, "LustSyntaxError: 'climax'는 position, one_night 또는 foreplay 블록 내부에서만 사용할 수 있습니다.");
     }
     let val = null;
     if (!this.check('RBRACE') && !this.check('SEMI') && !this.check('EOF') && this.sameLineAsPrev()) {
@@ -1256,7 +1275,7 @@ class Parser {
     for (const s of stmts) {
       if (!s) continue;
       if (s.type === 'ClimaxStmt') {
-        this.report(s, "LustSyntaxError: 'soothe' 블록에서는 'climax'로 바깥 함수로 빠져나갈 수 없습니다.");
+        this.report(s, "LustSyntaxError: 'soothe' 블록에서는 'climax'로 바깥 함수나 foreplay로 빠져나갈 수 없습니다.");
       } else if ((s.type === 'SafewordStmt' || s.type === 'DeeperStmt') && !inLoop) {
         const kw = s.type === 'SafewordStmt' ? 'safeword' : 'deeper';
         this.report(s, `LustSyntaxError: 'soothe' 블록에서는 '${kw}'로 바깥 반복문을 빠져나갈 수 없습니다.`);

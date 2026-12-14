@@ -1,5 +1,5 @@
 """
-Lustyx v1.0.0 Web Runtime Adapter (Pyodide / Browser Web Worker)
+Lustyx v1.1.0 Web Runtime Adapter (Pyodide / Browser Web Worker)
 ====================================================================
 lustyx 패키지 코어를 수정하지 않고 브라우저(Emscripten/Pyodide) 환경 및
 로컬 싱글스레드 테스트 환경에서 100% 호환 실행하기 위한 경량 어댑터 모듈입니다.
@@ -47,7 +47,7 @@ def _safe_preview(val: Any, max_len: int = 120) -> str:
 
 
 class WebInterpreter(lustyx.Interpreter):
-    """브라우저 Web Worker와 구조화 이벤트로 통신하는 Lustyx v1.0 인터프리터."""
+    """브라우저 Web Worker와 구조화 이벤트로 통신하는 Lustyx v1.1 인터프리터."""
 
     def __init__(
         self,
@@ -421,7 +421,7 @@ class WebRuntime:
         entry_anchor = self.workspace_root / "__repl__.lx"
         interp._tls.file_stack.append(entry_anchor)
         try:
-            stmts = lustyx.check_syntax(code)
+            stmts = lustyx.check_syntax(code, interactive=True)
             if len(stmts) == 1 and isinstance(stmts[0], ExprStmt):
                 val = interp.eval_expr(stmts[0].expr, interp.global_env)
                 if val is not None:
@@ -434,7 +434,7 @@ class WebRuntime:
             result["exitCode"] = sig.code
         except _ClimaxSignal:
             result = self._error_payload(
-                LustRuntimeError("'climax'는 position 또는 one_night 블록 내부에서만 사용할 수 있습니다."),
+                LustRuntimeError("'climax'는 position, one_night 또는 foreplay 블록 내부에서만 사용할 수 있습니다."),
                 needs_more=False,
             )
         except (_SafewordSignal, _DeeperSignal):

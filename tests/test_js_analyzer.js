@@ -13,7 +13,7 @@ const parser = require(path.join(VSCODE_DIR, 'parser.js'));
 const analyzer = require(path.join(VSCODE_DIR, 'analyzer.js'));
 const runner = require(path.join(VSCODE_DIR, 'runner.js'));
 
-// 1. Language spec counts & metadata sync (v1.0.0)
+// 1. Language spec counts & metadata sync (v1.1.0)
 assert.strictEqual(Object.keys(lang.KEYWORDS).length, 48, 'Expected 48 keywords');
 assert.strictEqual(Object.keys(lang.BUILTINS).length, 11, 'Expected 11 global builtins');
 assert.strictEqual(Object.keys(lang.CAST_TYPES).length, 5, 'Expected 5 roleplay_as types');
@@ -277,7 +277,7 @@ for (const lxFile of ['hello.lx', 'hello_world.lx', 'demo.lx', 'velvet_trial.lx'
   try {
     const pkgDir = path.join(tmpDir, 'lustyx');
     fs.mkdirSync(pkgDir);
-    fs.writeFileSync(path.join(pkgDir, '__init__.py'), '__version__ = "1.0.0"\n', 'utf8');
+    fs.writeFileSync(path.join(pkgDir, '__init__.py'), '__version__ = "1.1.0"\n', 'utf8');
     fs.writeFileSync(path.join(pkgDir, '__main__.py'), 'from lustyx.cli import main\n', 'utf8');
     const scriptFile = path.join(tmpDir, 'test.lx');
     fs.writeFileSync(scriptFile, 'moan(1)\n', 'utf8');
@@ -350,7 +350,7 @@ for (const lxFile of ['hello.lx', 'hello_world.lx', 'demo.lx', 'velvet_trial.lx'
   const rawEnd = parser.parseLustyx('touch s = r"abc\\');
   assert.strictEqual(rawEnd.diagnostics.length, 1, 'Unterminated raw string ending in backslash must emit 1 diag');
 
-  const invConst = analyzer.analyzeDocument('invite "std/pleasure" as p\np = 1\n');
+  const invConst = analyzer.analyzeDocument('invite "std/pleasure" as p\nforeplay { p = 1 } aftercare\n');
   assert.ok(invConst.diagnostics.some((d) => d.code === 'chastity-violation'), 'invite alias must be chastity');
 
   const userMethods = analyzer.analyzeDocument([
@@ -366,10 +366,25 @@ for (const lxFile of ['hello.lx', 'hello_world.lx', 'demo.lx', 'velvet_trial.lx'
   ].join('\n'));
   assert.ok(!userMethods.diagnostics.some((d) => d.code === 'forbidden-method'), 'User role methods must not trigger forbidden-method');
 
-  const rootForeplay = analyzer.analyzeDocument('foreplay { touch x = 1 } aftercare\nmoan(x)\n');
-  assert.ok(!rootForeplay.diagnostics.some((d) => d.code === 'undefined-identifier'), 'Top-level foreplay shares global scope');
+  const topExec = analyzer.analyzeDocument('moan(1)\n');
+  assert.ok(topExec.diagnostics.some((d) => d.code === 'syntax-error'), 'Top-level executable statement outside foreplay must report syntax error');
 
-  const undefMut = analyzer.analyzeDocument('unknown += 1\nunknown harder\n');
+  const dupForeplay = analyzer.analyzeDocument('foreplay { moan(1) } aftercare\nforeplay { moan(2) } aftercare\n');
+  assert.ok(dupForeplay.diagnostics.some((d) => d.code === 'syntax-error'), 'Duplicate foreplay must report syntax error');
+
+  const nestedForeplay = analyzer.analyzeDocument('foreplay { foreplay { moan(1) } aftercare } aftercare\n');
+  assert.ok(nestedForeplay.diagnostics.some((d) => d.code === 'syntax-error'), 'Nested foreplay must report syntax error');
+
+  const lockedInForeplay = analyzer.analyzeDocument('foreplay { locked touch x = 1 } aftercare\n');
+  assert.ok(lockedInForeplay.diagnostics.some((d) => d.code === 'syntax-error'), 'locked inside foreplay must report syntax error');
+
+  const fpClimaxOk = parser.parseLustyx('foreplay { climax 0 } aftercare\n');
+  assert.strictEqual(fpClimaxOk.diagnostics.length, 0, 'climax inside foreplay must parse cleanly');
+
+  const fpClimaxPremature = analyzer.analyzeDocument('foreplay { climax 0\nmoan(1) } aftercare\n');
+  assert.ok(fpClimaxPremature.diagnostics.some((d) => d.code === 'premature-climax'), 'Code after climax in foreplay must flag premature-climax');
+
+  const undefMut = analyzer.analyzeDocument('foreplay {\n  unknown += 1\n  unknown harder\n} aftercare\n');
   assert.strictEqual(undefMut.diagnostics.filter((d) => d.code === 'undefined-identifier').length, 2);
 
   // 2-pass declaration hoisting: mutual recursion & forward role instantiation
@@ -410,4 +425,4 @@ if (fs.existsSync(bundlePath)) {
   assert.strictEqual(bRes.diagnostics.length, 0);
 }
 
-console.log('test_js_analyzer.js: ALL v1.0.0 CHECKS PASSED');
+console.log('test_js_analyzer.js: ALL v1.1.0 CHECKS PASSED');

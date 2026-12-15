@@ -511,20 +511,20 @@ for (const lxFile of ['hello.lx', 'hello_world.lx', 'demo.lx', 'velvet_trial.lx'
   assert.strictEqual(typeCallInfo.variables.find((v) => v.name === 'n').inferredType, 'Number');
   assert.strictEqual(typeCallInfo.variables.find((v) => v.name === 's').inferredType, 'String');
 
-  const emptyBlkParsed = parser.parseSource('foreplay { touch f = () -> {} } aftercare\n');
+  const emptyBlkParsed = parser.parseLustyx('foreplay { touch f = () -> {} } aftercare\n');
   assert.strictEqual(emptyBlkParsed.diagnostics.length, 0);
-  const emptyBlkExpr = emptyBlkParsed.ast[0].body[0].value;
+  const emptyBlkExpr = emptyBlkParsed.ast.body[0].body[0].value;
   assert.strictEqual(emptyBlkExpr.type, 'OneNightExpr');
   assert.strictEqual(emptyBlkExpr.isBlock, true);
 
-  const emptyDictParsed = parser.parseSource('foreplay { touch f = () -> ({}) } aftercare\n');
+  const emptyDictParsed = parser.parseLustyx('foreplay { touch f = () -> ({}) } aftercare\n');
   assert.strictEqual(emptyDictParsed.diagnostics.length, 0);
-  const emptyDictExpr = emptyDictParsed.ast[0].body[0].value;
+  const emptyDictExpr = emptyDictParsed.ast.body[0].body[0].value;
   assert.strictEqual(emptyDictExpr.type, 'OneNightExpr');
   assert.strictEqual(emptyDictExpr.isBlock, false);
   assert.strictEqual(emptyDictExpr.body.type, 'DictExpr');
 
-  const badLambdaPostfix = parser.parseSource('foreplay { moan(x -> { climax x + 1 }(5)) } aftercare\n');
+  const badLambdaPostfix = parser.parseLustyx('foreplay { moan(x -> { climax x + 1 }(5)) } aftercare\n');
   assert.ok(badLambdaPostfix.diagnostics.some((d) => d.code === 'syntax-error'), 'Unparenthesized lambda block call must be a syntax error');
 }
 

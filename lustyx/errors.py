@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 
 
 # =============================================================================
@@ -119,10 +119,11 @@ RESERVED_GLOBAL_TYPE_NAMES: frozenset[str] = frozenset(BUILTIN_TYPE_NAMES) | fro
 
 
 class _ClimaxSignal(Exception):
-    def __init__(self, value: Any, line: Optional[int] = None) -> None:
+    def __init__(self, value: Any, line: Optional[int] = None, *, has_value: bool = False) -> None:
         super().__init__()
         self.value = value
         self.line = line
+        self.has_value = has_value
 
 
 class _SafewordSignal(Exception):

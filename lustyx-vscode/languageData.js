@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Lustyx (.lx) v1.2.0 Language Metadata
+ * Lustyx (.lx) v1.2.1 Language Metadata
  * Aligned with lustyx/ (errors.py, lexer.py, values.py, interpreter.py).
  */
 
@@ -25,7 +25,7 @@ const KEYWORDS = {
   or: kw('or', '연산자', '단락 논리 OR', '왼쪽이 Truthy면 왼쪽 값을, 아니면 오른쪽 식의 값을 반환합니다.', 'touch name = raw_name or "Guest"'),
   and: kw('and', '연산자', '단락 논리 AND', '왼쪽이 Falsy면 왼쪽 값을, Truthy면 오른쪽 식의 값을 반환합니다.', 'tease ready and count > 0 { moan("ok") }'),
   not: kw('not', '연산자', '논리 부정 NOT', '피연산자의 진릿값을 반전한 `Bool`을 반환합니다.', 'tease not valid { safeword }'),
-  in: kw('in', '연산자', '컬렉션/문자열 포함 검사 및 caress 순회', '`List`, `Dict`(키), `Harem`, `String`에 대한 포함 여부를 검사합니다.', 'tease "a" in ["a", "b"] { moan("found") }'),
+  in: kw('in', '연산자', '컬렉션/문자열/Scar 포함 검사 및 caress 순회', '`List`, `Dict`(키), `Harem`, `String`, `Scar`에 대한 포함 여부를 검사합니다.', 'tease "a" in ["a", "b"] { moan("found") }'),
   fits: kw('fits', '연산자', '타입 / 예외 / role / contract 판별', '`expr fits Type|ErrorType|Role|Contract` 형태로 검사합니다.', 'tease err fits HardLimitError { moan("missing") }'),
   edging: kw('edging', '범위', '반개구간 범위 [start, end) (시작 생략 시 0)', '시작값 이상 끝값 미만의 정수 범위를 만듭니다. 시작값을 생략하면 `0`부터 시작합니다(`edging 5` == `0 edging 5`).', 'caress i in edging 5 { moan(i) }'),
   till: kw('till', '범위', '폐구간 범위 [start, end] (시작 생략 시 0)', '시작값 이상 끝값 이하의 정수 범위를 만듭니다. 시작값을 생략하면 `0`부터 시작합니다(`till 5` == `0 till 5`).', 'caress i in 1 till 5 { moan(i) }'),
@@ -52,7 +52,7 @@ const KEYWORDS = {
   harder: kw('harder', '연산자', '숫자 대상 1 증가 문장 (`x harder`)', '변수, 리스트 요소, `role` 가변 필드를 1 증가시킵니다(같은 줄 필수).', 'count harder'),
   gentler: kw('gentler', '연산자', '숫자 대상 1 감소 문장 (`x gentler`)', '변수, 리스트 요소, `role` 가변 필드를 1 감소시킵니다(같은 줄 필수).', 'count gentler'),
   dom: kw('dom', 'OOP', '상속 가능한 주인 클래스 수식어 (`dom role`, dominant role)', '`dominant role`을 뜻하며, `dom role`로 선언된 주인 클래스만 `sub`로 상속할 수 있습니다.', 'dom role Servant {\n    exposed touch name\n}'),
-  role: kw('role', 'OOP', '클래스 선언 (`role`)', '필드(`touch`/`chastity`)와 메서드(`position`)를 갖는 클래스를 선언합니다.', 'role Maid {\n    exposed touch name\n}'),
+  role: kw('role', 'OOP', '클래스 선언 (`role`)', '필드(`touch`/`chastity`)와 메서드(`pose`)를 갖는 클래스를 선언합니다.', 'role Maid {\n    exposed touch name\n}'),
   sub: kw('sub', 'OOP', '단일 상속 (`role SubRole sub DomRole`, submissive)', '`submissive`를 뜻하며, 주인 클래스(`dom role`)를 상속받는 하인 클래스를 선언합니다.', 'role Maid sub Servant { }'),
   submits_to: kw('submits_to', 'OOP', 'contract 규약 이행 선언', '쉼표로 구분된 하나 이상의 `contract` 메서드를 모두 `exposed`로 구현해야 합니다.', 'role Bot submits_to Greeter { }'),
   contract: kw('contract', 'OOP', '인터페이스 규약 선언 (`contract`)', '`role`이 반드시 `exposed`로 구현해야 할 메서드 시그니처를 정의합니다.', 'contract Greeter {\n    exposed pose greet(who)\n}'),
@@ -100,21 +100,21 @@ const SPECIAL_METHODS = {
 };
 
 const CAST_TYPES = {
-  String: { label: 'String', detail: '문자열로 변환', doc: '모든 값을 Lustyx 문자열 표현으로 변환합니다(`moan_as()` 지원).' },
-  Number: { label: 'Number', detail: '숫자로 변환', doc: '`Bool`(1/0), `Number`, 숫자 형태 문자열을 정/실수로 변환합니다.' },
-  Bool: { label: 'Bool', detail: '불리언으로 변환', doc: 'Falsy 8종(`dry`, `soft`, `0`, `0.0`, `""`, `[]`, `{}`, 빈 `harem()`)은 `soft`, 나머지는 `hard`.' },
-  List: { label: 'List', detail: '리스트로 변환', doc: '`List`, `Harem`, `Dict`(키 리스트), `String`(문자 리스트)을 `List`로 변환합니다.' },
-  Harem: { label: 'Harem', detail: '하렘(집합)으로 변환', doc: '`List`, `Harem`, `Dict`(키 기준), `String`(문자 기준)을 `Harem`으로 변환합니다.' },
+  String: { label: 'String', detail: '문자열로 변환 (`as String` / `String(x)`)', doc: '모든 값을 Lustyx 문자열 표현으로 변환합니다(`moan_as()` 지원). `String(x)` 형태로 직접 호출하거나 고차 함수에 넘길 수 있으며, 인자 생략 시 `""`를 반환합니다.' },
+  Number: { label: 'Number', detail: '숫자로 변환 (`as Number` / `Number(x)`)', doc: '`Bool`(1/0), `Number`, 숫자 형태 문자열을 정/실수로 변환합니다. `Number(x)` 형태로 직접 호출하거나 고차 함수에 넘길 수 있으며, 인자 생략 시 `0`을 반환합니다.' },
+  Bool: { label: 'Bool', detail: '불리언으로 변환 (`as Bool` / `Bool(x)`)', doc: 'Falsy 8종(`dry`, `soft`, `0`, `0.0`, `""`, `[]`, `{}`, 빈 `harem()`)은 `soft`, 나머지는 `hard`. `Bool(x)` 형태로 직접 호출하거나 고차 함수에 넘길 수 있으며, 인자 생략 시 `soft`를 반환합니다.' },
+  List: { label: 'List', detail: '리스트로 변환 (`as List` / `List(x)`)', doc: '`List`, `Harem`, `Dict`(키 리스트), `String`(문자 리스트)을 `List`로 변환합니다. `List(x)` 형태로 직접 호출하거나 고차 함수에 넘길 수 있으며, 인자 생략 시 `[]`를 반환합니다.' },
+  Harem: { label: 'Harem', detail: '하렘(집합)으로 변환 (`as Harem` / `Harem(x)`)', doc: '`List`, `Harem`, `Dict`(키 기준), `String`(문자 기준)을 `Harem`으로 변환합니다. `Harem(x)` 형태로 직접 호출하거나 고차 함수에 넘길 수 있으며, 인자 생략 시 `harem()`을 반환합니다.' },
 };
 
 const FITS_TYPES = {
   Dry: { label: 'Dry', detail: '빈 값 타입 (`dry`)', doc: '`x fits Dry`는 `x == dry`인지 검사합니다.' },
-  Bool: { label: 'Bool', detail: '불리언 타입 (`hard`/`soft`)', doc: '불리언 값인지 검사합니다.' },
-  Number: { label: 'Number', detail: '정수/실수 숫자 타입', doc: '숫자(`Bool` 제외)인지 검사합니다.' },
-  String: { label: 'String', detail: '문자열 타입', doc: '문자열인지 검사합니다.' },
-  List: { label: 'List', detail: '리스트 타입', doc: '리스트인지 검사합니다.' },
+  Bool: { label: 'Bool', detail: '불리언 타입 (`hard`/`soft`)', doc: '불리언 값인지 검사합니다. `Bool(x)`로 형변환 호출 가능(인자 생략 시 `soft`).' },
+  Number: { label: 'Number', detail: '정수/실수 숫자 타입', doc: '숫자(`Bool` 제외)인지 검사합니다. `Number(x)`로 형변환 호출 가능(인자 생략 시 `0`).' },
+  String: { label: 'String', detail: '문자열 타입', doc: '문자열인지 검사합니다. `String(x)`로 형변환 호출 가능(인자 생략 시 `""`).' },
+  List: { label: 'List', detail: '리스트 타입', doc: '리스트인지 검사합니다. `List(x)`로 형변환 호출 가능(인자 생략 시 `[]`).' },
   Dict: { label: 'Dict', detail: '딕셔너리 타입', doc: '딕셔너리인지 검사합니다.' },
-  Harem: { label: 'Harem', detail: '삽입 순서 보존 집합 타입', doc: '`harem()` 객체인지 검사합니다.' },
+  Harem: { label: 'Harem', detail: '삽입 순서 보존 집합 타입', doc: '`harem()` 객체인지 검사합니다. `Harem(x)`로 형변환 호출 가능(인자 생략 시 `harem()`).' },
   Position: { label: 'Position', detail: '함수/람다/메서드 타입', doc: '호출 가능한 함수/메서드인지 검사합니다.' },
   Role: { label: 'Role', detail: '클래스(role) 정의 객체 타입', doc: '`role` 또는 `dom role` 자체인지 검사합니다.' },
   Contract: { label: 'Contract', detail: '규약(contract) 객체 타입', doc: '`contract` 정의 객체인지 검사합니다.' },
@@ -378,7 +378,7 @@ const STDLIB = {
       mth('infuse_scent', 'infuse_scent(name, value)', ['name', 'value'], '환경 변수 설정', '환경 변수 `name`을 `value`로 설정합니다.', 'chamber.infuse_scent("APP_ENV", "dev")', 'String'),
       mth('clear_scent', 'clear_scent(name)', ['name'], '환경 변수 삭제', '환경 변수 `name`을 삭제하고 존재했으면 `hard`를 반환합니다.', 'chamber.clear_scent("APP_ENV")', 'Bool'),
       mth('bed', 'bed()', [], '실행 플랫폼 문자열', '`"windows"`, `"linux"`, `"macos"`, 웹에서는 `"web"`을 반환합니다.', 'chamber.bed()', 'String'),
-      mth('edition', 'edition()', [], '인터프리터 버전 문자열', '현재 Lustyx 버전(`"1.2.0"`)을 반환합니다.', 'chamber.edition()', 'String'),
+      mth('edition', 'edition()', [], '인터프리터 버전 문자열', '현재 Lustyx 버전(`"1.2.1"`)을 반환합니다.', 'chamber.edition()', 'String'),
       mth('is_host', 'is_host()', [], '메인 실행 여부 확인', '직접 실행된 스크립트면 `hard`, `invite`된 모듈이면 `soft`를 반환합니다.', 'tease chamber.is_host() { ... }', 'Bool'),
       mth('retreat', 'retreat(code = 0)', ['code = 0'], '종료 코드로 즉시 종료', '0~255 종료 코드로 `LustExit`를 발생시킵니다(`punish`로 포착 불가).', 'chamber.retreat(0)', 'Dry'),
       mth('safewords', 'safewords()', [], '현재 실행 상한 조회', '`{"max_thrust", "max_depth", "max_range"}` 딕셔너리를 반환합니다.', 'chamber.safewords()', 'Dict'),

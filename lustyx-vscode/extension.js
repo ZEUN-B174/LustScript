@@ -552,8 +552,8 @@ function createCompletionProvider() {
               item.sortText = `0_0_${sm.label}`;
               item.insertText =
                 sm.label === 'init'
-                  ? new vscode.SnippetString('position init($1) {\n\t$0\n}')
-                  : new vscode.SnippetString('exposed position moan_as() {\n\tclimax $0\n}');
+                  ? new vscode.SnippetString('pose init($1) {\n\t$0\n}')
+                  : new vscode.SnippetString('exposed pose moan_as() {\n\tclimax $0\n}');
               items.push(item);
             }
           }

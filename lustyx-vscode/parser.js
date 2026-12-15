@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Lustyx (.lx) v1.2.0 Lexer & Recursive-Descent Parser (Pure JS)
+ * Lustyx (.lx) v1.2.1 Lexer & Recursive-Descent Parser (Pure JS)
  * Matches lustyx/lexer.py and lustyx/parser.py 1:1.
  */
 
@@ -1277,7 +1277,7 @@ class Parser {
   parseClimax() {
     const tok = this.expect('CLIMAX', "'climax'가 필요합니다.");
     if (this.funcDepth <= 0 && !this.inForeplay) {
-      this.report(tok, "LustSyntaxError: 'climax'는 position, one_night 또는 foreplay 블록 내부에서만 사용할 수 있습니다.");
+      this.report(tok, "LustSyntaxError: 'climax'는 pose(position), 화살표 함수(->) 또는 foreplay 블록 내부에서만 사용할 수 있습니다.");
     }
     let val = null;
     if (!this.check('RBRACE') && !this.check('SEMI') && !this.check('EOF') && this.sameLineAsPrev()) {
@@ -1306,8 +1306,6 @@ class Parser {
         this.validateSootheStmts(s.tryBody, inLoop);
         for (const p of s.punishClauses) this.validateSootheStmts(p.body, inLoop);
         if (s.sootheBody) this.validateSootheStmts(s.sootheBody, inLoop);
-      } else if (s.type === 'ForeplayStmt') {
-        this.validateSootheStmts(s.body, inLoop);
       }
     }
   }
@@ -1408,6 +1406,28 @@ class Parser {
   }
 
   parseExpression() {
+    if (this.check('IDENT') && this.peek(1).kind === 'ARROW') {
+      const paramTok = this.advanceToken();
+      this.advanceToken();
+      return this.parseLambdaBody([{ name: paramTok.value, tok: paramTok, defaultExpr: null }], paramTok.start, paramTok.line);
+    }
+    if (this.match('ONE_NIGHT')) {
+      const tok = this.previous();
+      const lpStart = this.check('LPAREN') ? this.current().start : tok.end;
+      const { params } = this.parseParams();
+      this.expect('ARROW', "one_night 매개변수 뒤에 '->'가 필요합니다.");
+      return this.parseLambdaBody(params, tok.start, tok.line, {
+        legacyKwStart: tok.start,
+        legacyKwEnd: tok.end,
+        legacyRemoveEnd: lpStart,
+      });
+    }
+    if (this.check('LPAREN') && this.looksLikeArrowLambda()) {
+      const tok = this.current();
+      const { params } = this.parseParams();
+      this.expect('ARROW', "화살표 함수 매개변수 뒤에 '->'가 필요합니다.");
+      return this.parseLambdaBody(params, tok.start, tok.line);
+    }
     const cond = this.parseOr();
     if (this.match('QUESTION')) {
       const tok = this.previous();
@@ -1476,7 +1496,7 @@ class Parser {
       };
     }
     let expr = this.parseBitOr();
-    while (this.match('EDGING', 'TILL', 'ALL_THE_WAY')) {
+    if (this.match('EDGING', 'TILL', 'ALL_THE_WAY')) {
       const tok = this.previous();
       const endExpr = this.parseBitOr();
       const stepExpr = this.match('PACE') ? this.parseBitOr() : null;
@@ -1591,7 +1611,7 @@ class Parser {
     if (!this.check('LBRACE')) return false;
     let i = this.pos + 1;
     if (i >= this.tokens.length) return false;
-    if (this.tokens[i].kind === 'RBRACE') return true;
+    if (this.tokens[i].kind === 'RBRACE') return false;
     const stmtStarters = new Set([
       'FOREPLAY', 'TOUCH', 'CHASTITY', 'TEASE', 'FANTASY', 'THRUST', 'CARESS',
       'DEEPER', 'SAFEWORD', 'POSE', 'POSITION', 'CLIMAX', 'BEG', 'SPANK', 'CONTRACT',
@@ -1667,11 +1687,6 @@ class Parser {
       }
       return { type: 'MoanStringExpr', exprAsts, start: tok.start, end: tok.end, line: tok.line };
     }
-    if (this.check('IDENT') && this.peek(1).kind === 'ARROW') {
-      const paramTok = this.advanceToken();
-      this.advanceToken();
-      return this.parseLambdaBody([{ name: paramTok.value, tok: paramTok, defaultExpr: null }], paramTok.start, paramTok.line);
-    }
     if (this.match('IDENT', 'SELF')) {
       return { type: 'VarExpr', name: tok.value, tok, start: tok.start, end: tok.end, line: tok.line };
     }
@@ -1680,16 +1695,6 @@ class Parser {
         this.report(tok, "LustSyntaxError: 'master'는 'master.메서드(...)' 형태로만 사용할 수 있습니다.");
       }
       return { type: 'VarExpr', name: tok.value, tok, start: tok.start, end: tok.end, line: tok.line };
-    }
-    if (this.match('ONE_NIGHT')) {
-      const lpStart = this.check('LPAREN') ? this.current().start : tok.end;
-      const { params } = this.parseParams();
-      this.expect('ARROW', "one_night 매개변수 뒤에 '->'가 필요합니다.");
-      return this.parseLambdaBody(params, tok.start, tok.line, {
-        legacyKwStart: tok.start,
-        legacyKwEnd: tok.end,
-        legacyRemoveEnd: lpStart,
-      });
     }
     if (this.check('LBRACE')) {
       return this.parseDict();
@@ -1702,11 +1707,6 @@ class Parser {
       }
       const rb = this.expect('RBRACKET', "리스트를 닫는 ']'가 필요합니다.");
       return { type: 'ListExpr', elements, start: tok.start, end: rb.end, line: tok.line };
-    }
-    if (this.check('LPAREN') && this.looksLikeArrowLambda()) {
-      const { params } = this.parseParams();
-      this.expect('ARROW', "화살표 함수 매개변수 뒤에 '->'가 필요합니다.");
-      return this.parseLambdaBody(params, tok.start, tok.line);
     }
     if (this.match('LPAREN')) {
       const expr = this.parseExpression();

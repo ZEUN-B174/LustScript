@@ -956,7 +956,7 @@ class LustPartner:
         self, raw_args: tuple[Any, ...], interpreter: Interpreter, call_kwargs: Optional[dict[str, Any]] = None
     ) -> None:
         if not raw_args:
-            raise LustTypeError("partner()에는 실행할 함수(position, one_night 또는 role 메서드)가 필요합니다.")
+            raise LustTypeError("partner()에는 실행할 함수(pose, 화살표 함수 또는 role 메서드)가 필요합니다.")
         if isinstance(raw_args[0], str):
             if not raw_args[0].strip():
                 raise LustTypeError("partner()의 이름은 비어 있지 않은 문자열이어야 합니다.")
@@ -965,8 +965,8 @@ class LustPartner:
             name, fn, call_args = raw_args[0], raw_args[1], list(raw_args[2:])
         else:
             name, fn, call_args = interpreter._next_partner_name(), raw_args[0], list(raw_args[1:])
-        if not isinstance(fn, _CALLABLE_TYPES):
-            raise LustTypeError("partner()에는 position, one_night 또는 role 메서드를 넘겨야 합니다.")
+        if not _is_callable(fn):
+            raise LustTypeError("partner()에는 pose, 화살표 함수 또는 role 메서드를 넘겨야 합니다.")
 
         self._name = name
         self._lock = threading.Lock()
@@ -1162,8 +1162,8 @@ class LustOrgy:
             }
 
     def dispatch(self, fn: Any, /, *args: Any, **kwargs: Any) -> None:
-        if not isinstance(fn, _CALLABLE_TYPES):
-            raise LustTypeError("orgy.dispatch()에는 position, one_night 또는 role 메서드를 넘겨야 합니다.")
+        if not _is_callable(fn):
+            raise LustTypeError("orgy.dispatch()에는 pose, 화살표 함수 또는 role 메서드를 넘겨야 합니다.")
         parent_gag = self._interpreter._tls.gag_depth
         parent_files = list(self._interpreter._tls.file_stack)
         parent_module_depth = self._interpreter._tls.module_depth
@@ -1302,6 +1302,11 @@ class LustFunction:
 
 
 _CALLABLE_TYPES = (LustFunction, BoundMethod, StaticMethodRef, LustBuiltin, LustRole)
+CALLABLE_CAST_TYPES: frozenset[str] = frozenset({"String", "Number", "Bool", "List", "Harem"})
+
+
+def _is_callable(obj: Any) -> bool:
+    return isinstance(obj, _CALLABLE_TYPES) or (isinstance(obj, LustType) and obj.name in CALLABLE_CAST_TYPES)
 
 
 def lust_type_name(val: Any) -> str:

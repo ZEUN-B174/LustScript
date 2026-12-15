@@ -436,7 +436,7 @@ class Parser:
     def _parse_climax(self) -> ClimaxStmt:
         tok = self._expect("CLIMAX", "'climax'가 필요합니다.")
         if self._func_depth <= 0 and not self._in_foreplay:
-            raise LustSyntaxError("'climax'는 position, one_night 또는 foreplay 블록 내부에서만 사용할 수 있습니다.", tok.line)
+            raise LustSyntaxError("'climax'는 pose(position), 화살표 함수(->) 또는 foreplay 블록 내부에서만 사용할 수 있습니다.", tok.line)
         val = None
         if not self._check("RBRACE") and not self._check("SEMI") and not self._check("EOF") and self._same_line_as_prev():
             val = self._parse_expression()
@@ -466,8 +466,6 @@ class Parser:
                     self._validate_soothe_stmts(p.body, in_loop=in_loop)
                 if s.soothe_body is not None:
                     self._validate_soothe_stmts(s.soothe_body, in_loop=in_loop)
-            elif isinstance(s, ForeplayStmt):
-                self._validate_soothe_stmts(s.body, in_loop=in_loop)
 
     def _parse_beg(self) -> BegPunishStmt:
         tok = self._expect("BEG", "'beg'가 필요합니다.")
@@ -537,6 +535,20 @@ class Parser:
         return expr
 
     def _parse_expression(self) -> Any:
+        if self._check("IDENT") and self._peek(1).kind == "ARROW":
+            param_tok = self._advance_token()
+            self._advance_token()
+            return self._parse_lambda_body([ParamSpec(param_tok.value, None)], param_tok.line)
+        if self._match("ONE_NIGHT"):
+            tok = self._previous()
+            params = self._parse_params()
+            self._expect("ARROW", "one_night 매개변수 뒤에 '->'가 필요합니다.")
+            return self._parse_lambda_body(params, tok.line)
+        if self._check("LPAREN") and self._looks_like_arrow_lambda():
+            tok = self._current()
+            params = self._parse_params()
+            self._expect("ARROW", "화살표 함수 매개변수 뒤에 '->'가 필요합니다.")
+            return self._parse_lambda_body(params, tok.line)
         cond = self._parse_or()
         if self._match("QUESTION"):
             tok = self._previous()
@@ -583,7 +595,7 @@ class Parser:
             step_expr = self._parse_bitor() if self._match("PACE") else None
             return RangeExpr(LiteralExpr(0, tok.line), end_expr, tok.kind != "EDGING", step_expr, tok.line)
         expr = self._parse_bitor()
-        while self._match("EDGING", "TILL", "ALL_THE_WAY"):
+        if self._match("EDGING", "TILL", "ALL_THE_WAY"):
             tok = self._previous()
             end_expr = self._parse_bitor()
             step_expr = self._parse_bitor() if self._match("PACE") else None
@@ -658,7 +670,7 @@ class Parser:
         if i >= len(self.tokens):
             return False
         if self.tokens[i].kind == "RBRACE":
-            return True
+            return False
         stmt_starters = {
             "FOREPLAY", "TOUCH", "CHASTITY", "TEASE", "FANTASY", "THRUST", "CARESS",
             "DEEPER", "SAFEWORD", "POSE", "POSITION", "CLIMAX", "BEG", "SPANK", "CONTRACT",
@@ -723,19 +735,11 @@ class Parser:
                 for k, p in tok.value
             ]
             return MoanStringExpr(parts, tok.line)
-        if self._check("IDENT") and self._peek(1).kind == "ARROW":
-            param_tok = self._advance_token()
-            self._advance_token()
-            return self._parse_lambda_body([ParamSpec(param_tok.value, None)], param_tok.line)
         if self._match("IDENT", "SELF"): return VarExpr(tok.value, tok.line)
         if self._match("MASTER"):
             if not self._check("DOT"):
                 raise LustSyntaxError("'master'는 'master.메서드(...)' 형태로만 사용할 수 있습니다.", tok.line)
             return VarExpr(tok.value, tok.line)
-        if self._match("ONE_NIGHT"):
-            params = self._parse_params()
-            self._expect("ARROW", "one_night 매개변수 뒤에 '->'가 필요합니다.")
-            return self._parse_lambda_body(params, tok.line)
         if self._check("LBRACE"):
             return self._parse_dict()
         if self._match("LBRACKET"):
@@ -746,10 +750,6 @@ class Parser:
                     break
             self._expect("RBRACKET", "리스트를 닫는 ']'가 필요합니다.")
             return ListExpr(elements, tok.line)
-        if self._check("LPAREN") and self._looks_like_arrow_lambda():
-            params = self._parse_params()
-            self._expect("ARROW", "화살표 함수 매개변수 뒤에 '->'가 필요합니다.")
-            return self._parse_lambda_body(params, tok.line)
         if self._match("LPAREN"):
             expr = self._parse_expression()
             self._expect("RPAREN", "괄호를 닫는 ')'가 필요합니다.")

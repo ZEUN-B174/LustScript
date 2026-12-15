@@ -1,6 +1,6 @@
 # 01. 기초 문법 & 용어 대조표
 
-이 문서는 Lustyx (`.lx`) v1.2.0의 핵심 용어 대조표, 실행 모델(전희·애프터케어), 주석·줄바꿈 규칙, 변수와 상수, 리터럴, 연산자, 롤플레이(형변환), 기본 내장 입출력 함수를 설명합니다.
+이 문서는 Lustyx (`.lx`) v1.2.1의 핵심 용어 대조표, 실행 모델(전희·애프터케어), 주석·줄바꿈 규칙, 변수와 상수, 리터럴, 연산자, 롤플레이(형변환), 기본 내장 입출력 함수를 설명합니다.
 
 ---
 
@@ -185,7 +185,7 @@ foreplay {
 | 4 | `not` | 우결합 | 논리 NOT (`Bool` 반환) |
 | 5 | `==`, `!=` | 좌결합 | 재귀 동등 비교 (`hard != 1`, `NaN != NaN`) |
 | 6 | `<`, `<=`, `>`, `>=`, `in`, `not in`, `fits` | 좌결합 | 대소 비교, 포함 검사, 타입/역할/규약/예외 판별 |
-| 7 | `edging`, `till` (+ `pace`) | 좌결합 / 전위 | 정수 범위 리스트 생성 (시작값 생략 시 `0`; `all_the_way`는 deprecated 별칭) |
+| 7 | `edging`, `till` (+ `pace`) | 비결합 / 전위 | 정수 범위 리스트 생성 (시작값 생략 시 `0`; `all_the_way`는 deprecated 별칭) |
 | 8 | `\|` | 좌결합 | 비트 OR (정수 전용) |
 | 9 | `^` | 좌결합 | 비트 XOR (정수 전용) |
 | 10 | `&` | 좌결합 | 비트 AND (정수 전용) |
@@ -204,13 +204,15 @@ foreplay {
   - `List`: 요소 동등 비교(`==`)
   - `Dict`: 키 존재 여부 (`TabooKeyError` 대상 타입은 오류 대신 `soft` 반환)
   - `Harem`: 요소 포함 여부
-  - `String`: 부분 문자열 포함 여부 (왼쪽 피연산자도 반드시 `String`이어야 함)
+  - `String` / `Scar`: 부분 문자열 포함 여부 (왼쪽 피연산자도 반드시 `String`이어야 함)
 - **`fits` 타입 검사**:
   - `x fits Number`, `x fits String`, `x fits Dry`, `inst fits Host`, `inst fits Greeter`, `err fits HardLimitError`처럼 오른쪽에 `Type`, `ErrorType`, `Role`, `Contract`를 둘 수 있습니다.
-- **롤플레이 (`as`, 명시적 형변환)**:
+- **롤플레이 (`as` 및 타입 생성자 호출, 명시적 형변환)**:
   - 대상 타입은 `String`, `Number`, `Bool`, `List`, `Harem` 5종을 지원합니다.
-  - 예: `"42" as Number`, `10 as String`, `"abc" as List` (`["a", "b", "c"]`), `{"a": 1} as Harem` (`harem(["a"])`).
-  - > **지원 중단 예정 (Deprecated):** 기존 `roleplay_as` 키워드도 하위 호환을 위해 계속 동작하지만, 향후 메이저 버전에서 제거될 수 있습니다. 신규 코드에서는 `as`를 사용하세요.
+  - **`expr as Type`** 또는 **`Type(expr)`** 형태로 변환할 수 있습니다(인자 없이 `Number()`, `String()`, `Bool()`, `List()`, `Harem()` 호출 시 각각 `0`, `""`, `soft`, `[]`, `harem()` 반환).
+  - `as`는 `**`·단항 연산자보다 우선순위가 낮으므로 `("2" as Number) ** 3`처럼 괄호를 쓰거나, 우선순위 충돌이 없는 타입 호출 `Number("2") ** 3`을 사용하세요. `Number`, `String` 등은 일급 객체이므로 `["1", "2"].dress_up(Number)`처럼 고차 함수에도 바로 넘길 수 있습니다.
+  - 예: `"42" as Number` / `Number("42")`, `10 as String` / `String(10)`, `"abc" as List` (`["a", "b", "c"]`), `{"a": 1} as Harem` (`harem(["a"])`).
+  - > **지원 중단 예정 (Deprecated):** 기존 `roleplay_as` 키워드도 하위 호환을 위해 계속 동작하지만, 향후 메이저 버전에서 제거될 수 있습니다. 신규 코드에서는 `as` 또는 타입 호출을 사용하세요.
 
 ### 복합 대입과 `harder` / `gentler`
 - 복합 대입: `+=`, `-=`, `*=`, `/=`, `~/=`, `%=`, `**=`, `&=`, `|=`, `^=`, `<<=`, `>>=`

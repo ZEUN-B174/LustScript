@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import platform
 import random
+import re
 import sys
 import threading
 import time
@@ -37,14 +38,16 @@ from .errors import (
 from .lexer import KEYWORDS
 from .parser import check_syntax
 from .values import (
-    BoundMethod, FieldSlot, LustBuiltin, LustContract, LustCuffs, LustDict,
-    LustErrorType, LustFunction, LustHarem, LustInstance, LustList, LustModule,
-    LustOrgy, LustPartner, LustRole, LustScar, LustType, MasterProxy,
-    ParamSpec, RoleMethod, StaticMethodRef, _CALLABLE_TYPES,
-    _check_member_access, _is_int, _is_number, _lust_equal,
-    _to_valid_timeout_secs, ensure_dict_key, format_lust_value, is_truthy,
-    lust_type_name,
+    BoundMethod, CALLABLE_CAST_TYPES, FieldSlot, LustBuiltin, LustContract,
+    LustCuffs, LustDict, LustErrorType, LustFunction, LustHarem, LustInstance,
+    LustList, LustModule, LustOrgy, LustPartner, LustRole, LustScar, LustType,
+    MasterProxy, ParamSpec, RoleMethod, StaticMethodRef, _check_member_access,
+    _is_callable, _is_int, _is_number, _lust_equal, _to_valid_timeout_secs,
+    ensure_dict_key, format_lust_value, is_truthy, lust_type_name,
 )
+
+
+_PLAIN_INT_RE = re.compile(r"[0-9]+(?:_[0-9]+)*")
 
 
 class _TlsState(threading.local):
@@ -219,7 +222,7 @@ class Interpreter:
 
     @staticmethod
     def _ensure_callable(fn: Any, method_name: str, line: Optional[int] = None) -> None:
-        if not isinstance(fn, _CALLABLE_TYPES):
+        if not _is_callable(fn):
             raise LustTypeError(f"{method_name}()의 첫 번째 인자는 호출 가능한 함수여야 합니다.", line)
 
     def _current_class(self) -> Optional[LustRole]:
@@ -357,25 +360,25 @@ class Interpreter:
 
         def p_smooth(x: Any, *rest: Any) -> Any:
             v = _req_num(x, "smooth()")
+            if rest and not (len(rest) == 1 and _is_int(rest[0])):
+                raise LustTypeError("smooth()의 자릿수 인자는 정수여야 합니다 (최대 2개 인자).")
+            if isinstance(v, float) and not math.isfinite(v):
+                raise LustRuntimeError("smooth() 계산 오류: 비유한 부동소수점(inf/nan)은 반올림할 수 없습니다.")
             try:
                 if not rest:
                     return round(v)
-                if len(rest) == 1 and _is_int(rest[0]):
-                    digits = rest[0]
-                    if abs(digits) > 1000:
-                        if isinstance(v, float):
-                            if not math.isfinite(v):
-                                raise ValueError("cannot round non-finite float")
-                            return 0.0 if digits < 0 else v
-                        if digits > 0:
-                            return v
-                        if v == 0 or abs(v).bit_length() < abs(digits) * 3:
-                            return 0
-                        raise OverflowError("자릿수(digits) 범위가 허용 한도를 초과했습니다.")
-                    return round(v, digits)
+                digits = rest[0]
+                if abs(digits) > 1000:
+                    if isinstance(v, float):
+                        return 0.0 if digits < 0 else v
+                    if digits > 0:
+                        return v
+                    if v == 0 or abs(v).bit_length() < abs(digits) * 3:
+                        return 0
+                    raise OverflowError("자릿수(digits) 범위가 허용 한도를 초과했습니다.")
+                return round(v, digits)
             except (ValueError, OverflowError) as err:
                 raise LustRuntimeError(f"smooth() 계산 오류: {err}")
-            raise LustTypeError("smooth()의 자릿수 인자는 정수여야 합니다 (최대 2개 인자).")
 
         def _math_unary(fn: Callable[[Any], Any], label: str) -> Callable[[Any], Any]:
             def _wrapped(x: Any) -> Any:
@@ -763,7 +766,7 @@ class Interpreter:
                 self.exec_block(stmt.body, env, reuse_env=env.is_root_scope)
                 return 0
             except _ClimaxSignal as sig:
-                code = 0 if sig.value is None else sig.value
+                code = sig.value if sig.has_value else 0
                 if not _is_int(code) or not (0 <= code <= 255):
                     err_line = sig.line if sig.line is not None else stmt.line
                     raise self._attach_error_context(
@@ -863,7 +866,8 @@ class Interpreter:
                     raise ModuleInviteError(f"모듈 '{mod.name}'에 '{orig}' 멤버가 없어 invite할 수 없습니다.", stmt.line)
                 env.define(bind, mod.get_attr(orig, stmt.line), line=stmt.line)
         elif isinstance(stmt, ClimaxStmt):
-            raise _ClimaxSignal(self.eval_expr(stmt.value, env) if stmt.value is not None else None, stmt.line)
+            has_val = stmt.value is not None
+            raise _ClimaxSignal(self.eval_expr(stmt.value, env) if has_val else None, stmt.line, has_value=has_val)
         elif isinstance(stmt, BegPunishStmt):
             self._exec_beg_punish(stmt, env)
         elif isinstance(stmt, SpankStmt):
@@ -1398,8 +1402,12 @@ class Interpreter:
             if not isinstance(needle, str):
                 raise LustTypeError(str_err_msg, line)
             return needle in container
+        if isinstance(container, LustScar):
+            if not isinstance(needle, str):
+                raise LustTypeError(str_err_msg, line)
+            return needle in container.summary
         raise LustTypeError(
-            f"'in' 연산은 List, Dict, Harem 또는 String에만 사용할 수 있습니다 (전달: {lust_type_name(container)}).", line
+            f"'in' 연산은 List, Dict, Harem, String 또는 Scar에만 사용할 수 있습니다 (전달: {lust_type_name(container)}).", line
         )
 
     def _eval_in(self, left: Any, right: Any, line: int) -> bool:
@@ -1478,7 +1486,7 @@ class Interpreter:
                 raise LustRuntimeError("수치 연산 결과가 허용 범위를 초과했습니다.", line)
         raise LustRuntimeError(f"지원하지 않는 연산자입니다: '{op}'", line)
 
-    def _eval_cast(self, val: Any, target: str, line: int) -> Any:
+    def _eval_cast(self, val: Any, target: str, line: Optional[int]) -> Any:
         if target == "String": return format_lust_value(val, _line=line)
         if target == "Bool": return is_truthy(val)
         if target == "Number":
@@ -1488,7 +1496,7 @@ class Interpreter:
                 text = val.strip()
                 if not text: raise LustTypeError(f"'{val}'을(를) Number로 roleplay할 수 없습니다.", line)
                 body = text[1:] if text[0] in "+-" else text
-                is_plain_int = bool(body) and all("0" <= c <= "9" for c in body)
+                is_plain_int = bool(_PLAIN_INT_RE.fullmatch(body))
                 try: return int(text)
                 except ValueError:
                     if is_plain_int: raise LustRuntimeError("정수 문자열의 자릿수가 허용 한도를 초과했습니다.", line)
@@ -1645,7 +1653,7 @@ class Interpreter:
                 obj.ensure_uncollared()
                 if not isinstance(reverse, bool):
                     raise LustTypeError("tame()의 두 번째 인자(reverse)는 Bool(hard/soft)이어야 합니다.")
-                if key_fn is not None and not isinstance(key_fn, _CALLABLE_TYPES):
+                if key_fn is not None and not _is_callable(key_fn):
                     raise LustTypeError("tame()의 첫 번째 인자(key_fn)는 호출 가능한 함수이거나 dry여야 합니다.")
                 snap = list(obj)
                 if not snap:
@@ -2030,6 +2038,46 @@ class Interpreter:
             return self._invoke_user_fn(f"{callee.role.name}.{fn.name}", fn, call_env, callee.method.owner_class, args, kw, line)
         if isinstance(callee, LustRole):
             return self._instantiate_role(callee, args, kw, line)
+
+        if isinstance(callee, LustType):
+            if callee.name not in CALLABLE_CAST_TYPES:
+                raise self._attach_error_context(
+                    LustTypeError(
+                        f"타입 '{callee.name}'은(는) 직접 호출할 수 없습니다 (String, Number, Bool, List, Harem만 호출 가능).",
+                        line,
+                    ),
+                    line,
+                )
+            next_depth = self._tls.call_depth + 1
+            if next_depth > self.max_depth:
+                raise self._attach_error_context(
+                    OverstimulatedError(f"호출 깊이가 너무 깊어 한도({self.max_depth}회)를 초과했습니다.", line), line
+                )
+            self._tls.call_depth = next_depth
+            caller_frame, prev_caller_line = self._push_frame(f"{callee.name}()", self._current_exec_file(), line, line)
+            try:
+                if kw:
+                    raise LustTypeError(f"'{callee.name}()'은(는) 키워드 인자를 받을 수 없습니다.", line)
+                if len(args) > 1:
+                    raise LustTypeError(
+                        f"'{callee.name}()'은(는) 최대 1개의 위치 인자만 받습니다 (전달: {len(args)}개).", line
+                    )
+                if not args:
+                    if callee.name == "String": return ""
+                    if callee.name == "Number": return 0
+                    if callee.name == "Bool": return False
+                    if callee.name == "List": return LustList()
+                    return LustHarem()
+                return self._eval_cast(args[0], callee.name, line)
+            except LustRuntimeError as err:
+                raise self._attach_error_context(err, line)
+            except RecursionError:
+                raise self._attach_error_context(
+                    OverstimulatedError("재귀 호출 깊이가 파이썬 실행 한도를 초과했습니다.", line), line
+                ) from None
+            finally:
+                self._pop_frame(caller_frame, prev_caller_line)
+                self._tls.call_depth -= 1
 
         if isinstance(callee, LustBuiltin):
             next_depth = self._tls.call_depth + 1

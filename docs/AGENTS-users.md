@@ -1,6 +1,6 @@
 # AGENTS.md — Lustyx (`.lx`) 사용자 프로젝트용 AI 에이전트 가이드
 
-이 문서는 전역 설치된 **Lustyx (`.lx`) v1.2.0** CLI(`lustyx`) 환경에서 `.lx` 스크립트를 작성·실행·디버깅할 때 사용하는 AI 에이전트 규칙서입니다.
+이 문서는 전역 설치된 **Lustyx (`.lx`) v1.2.1** CLI(`lustyx`) 환경에서 `.lx` 스크립트를 작성·실행·디버깅할 때 사용하는 AI 에이전트 규칙서입니다.
 `.lx` 코드를 작성하거나 수정할 때 **파이썬/JS 문법을 섞어 쓰지 말고 반드시 아래 규칙을 준수**하세요.
 
 ---
@@ -66,9 +66,9 @@ lustyx -h                       # 도움말 출력 (--help)
 - **연산자**:
   - 삼항 조건 `cond ? a : b` (단락 평가, 우결합)
   - 논리 `and`, `or`(단락 평가, 피연산자 값 반환), `not` (`&&`/`||`/`!` 미지원)
-  - 비교·포함·타입: `==`, `!=` (`hard != 1`, `NaN != NaN`, 컬렉션 재귀 비교), `<`, `<=`, `>`, `>=`, 멤버십 `x in col` / `x not in col` (`List`/`Dict`/`Harem`/`String`), 타입/역할/계약/예외 판별 `expr fits Type|ErrorType|Role|Contract` (`dry` 확인은 `x fits Dry`)
+  - 비교·포함·타입: `==`, `!=` (`hard != 1`, `NaN != NaN`, 컬렉션 재귀 비교), `<`, `<=`, `>`, `>=`, 멤버십 `x in col` / `x not in col` (`List`/`Dict`/`Harem`/`String`/`Scar`), 타입/역할/계약/예외 판별 `expr fits Type|ErrorType|Role|Contract` (`dry` 확인은 `x fits Dry`)
   - 산술·비트: `+`, `-`, `*`, `/`(실수), `~/`(정수 바닥 나눗셈), `%`, `**`(우결합 거듭제곱, `-2 ** 2 == -4`), 단항 `+`/`-`, 비트 연산 `&`, `|`, `^`, `~`, `<<`, `>>` (정수 전용, `Bool` 금지, 시프트·거듭제곱 100,000비트 제한)
-  - 형변환(롤플레이) `expr as String|Number|Bool|List|Harem` (`roleplay_as`는 deprecated 별칭)
+  - 형변환(롤플레이) `expr as String|Number|Bool|List|Harem` 또는 직접 타입 호출 `String(x)`/`Number(x)`/`Bool(x)`/`List(x)`/`Harem(x)` (고차함수 콜백 전달 가능, `roleplay_as`는 deprecated 별칭)
   - 복합 대입 `+=`, `-=`, `*=`, `/=`, `~/=`, `%=`, `**=`, `&=`, `|=`, `^=`, `<<=`, `>>=` / 증감 문장 `target harder`(+1) / `target gentler`(-1)
 - **제어문**:
   - `tease cond { ... } rough tease cond2 { ... } rough { ... }`
@@ -79,10 +79,10 @@ lustyx -h                       # 도움말 출력 (--help)
   - `deeper` (`continue`), `safeword` (`break`) — 반복문 외부 및 내부 함수 경계 너머 사용 시 `LustSyntaxError`
 - **함수(포지션) / 화살표 람다(원나잇) / 데코레이터**:
   - `pose fn(a, b = 10) { climax a + b }` (키워드 인자 `fn(b=2)` 지원, 기본값은 호출 시점 평가, 중복 매개변수명 정적 차단, 기본 반환 `dry`, 기본 호출 깊이 150 초과 시 `OverstimulatedError`; `position`은 deprecated 별칭)
-  - `x -> expr` / `(x = 0) -> expr` / `(a, b) -> { ... }` / `(x) -> {"k": x}` (렉시컬 클로저 지원; `one_night(...) -> ...`는 deprecated 별칭)
+  - `x -> expr` / `(x = 0) -> expr` / `(a, b) -> { ... }` / `(x) -> {"k": x}` (표현식 최하위 우선순위 — 즉시 호출 시 `(x -> { ... })(v)` 괄호 필수; `() -> {}`는 빈 블록(`dry`), 빈 Dict는 `() -> ({})`; `one_night(...) -> ...`는 deprecated 별칭)
   - **데코레이터**: `@gag` (`moan` 음소거, 하위 호출·`partner`·`orgy`에 전파; `whimper`/`whisper` 유지), `@blindfold` (탈출 `LustRuntimeError`를 위치·원인·스택 없는 `BlindfoldedError`로 은폐) — `pose` 및 `role` 메서드 전용
 - **예외 처리 · 스택 트레이스**:
-  - `beg { ... } [punish (ErrType1, ErrType2 as err) { ... }...] [punish (err) { ... }] [soothe { ... }]`: `err`는 `Scar` 객체(`.kind`, `.message`, `.line`, `.file`, `.trace`, `.trace_text` + 문자열 `+`/메서드 호환). 미포착 예외는 스택 트레이스 자동 출력.
+  - `beg { ... } [punish (ErrType1, ErrType2 as err) { ... }...] [punish (err) { ... }] [soothe { ... }]`: `err`는 `Scar` 객체(`.kind`, `.message`, `.line`, `.file`, `.trace`, `.trace_text` + 문자열 `+`/`in`/메서드 호환). 미포착 예외는 스택 트레이스 자동 출력.
   - `spank expr` (`Scar`면 원본 예외 재발생, 그 외 `SpankError`), `punish` 블록 내 단독 `spank` (원본 예외·스택 보존 재발생).
 
 ---

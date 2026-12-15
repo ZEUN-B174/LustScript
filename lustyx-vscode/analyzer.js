@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Lustyx (.lx) v1.2.0 Static Analyzer, Type Inferencer & Quick Fix Provider
+ * Lustyx (.lx) v1.2.1 Static Analyzer, Type Inferencer & Quick Fix Provider
  */
 
 const {
@@ -424,6 +424,7 @@ function inferAstType(node, ctx) {
       if (node.callee.type === 'VarExpr') {
         const name = node.callee.name;
         if (BUILTINS[name]) return BUILTINS[name].returnType || null;
+        if (Object.prototype.hasOwnProperty.call(CAST_TYPES, name)) return name;
         if (ctx.rolesByName.has(name)) return `role:${name}`;
       }
       if (node.callee.type === 'MemberExpr') {

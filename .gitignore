@@ -26,3 +26,6 @@ dist/
 *.dist/
 *.onefile-build/
 *.spec
+
+# Local audit notes
+AUDIT_v1.2.md
